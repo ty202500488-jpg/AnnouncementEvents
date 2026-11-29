@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import wmsuCampusImg from '../images/wmsu-campus.jpg';
 import '../../pages/styles/LandingScrollExperience.css';
@@ -72,18 +72,25 @@ function ChevronRun({ direction = 'right' }) {
 }
 
 const pointerRafMap = new WeakMap();
+const pointerRectMap = new WeakMap();
+
+const handleMagneticEnter = (e) => {
+  const btn = e.currentTarget;
+  btn.dataset.hovering = 'true';
+  pointerRectMap.set(btn, btn.getBoundingClientRect());
+};
 
 const handleMagneticMove = (e) => {
   const btn = e.currentTarget;
   const clientX = e.clientX;
   const clientY = e.clientY;
-  const prevRaf = pointerRafMap.get(btn);
-  if (prevRaf) cancelAnimationFrame(prevRaf);
+  if (pointerRafMap.has(btn)) return;
   pointerRafMap.set(
     btn,
     requestAnimationFrame(() => {
       pointerRafMap.delete(btn);
-      const rect = btn.getBoundingClientRect();
+      const rect = pointerRectMap.get(btn) || btn.getBoundingClientRect();
+      pointerRectMap.set(btn, rect);
       const nx = (clientX - rect.left) / Math.max(rect.width, 1) - 0.5;
       const ny = (clientY - rect.top) / Math.max(rect.height, 1) - 0.5;
       btn.style.transform = `translate3d(${(nx * 9).toFixed(1)}px, ${(ny * 7).toFixed(1)}px, 0)`;
@@ -98,20 +105,28 @@ const handleMagneticLeave = (e) => {
     cancelAnimationFrame(prevRaf);
     pointerRafMap.delete(btn);
   }
+  pointerRectMap.delete(btn);
+  delete btn.dataset.hovering;
   btn.style.transform = '';
+};
+
+const handleCardPointerEnter = (e) => {
+  const card = e.currentTarget;
+  card.dataset.hovering = 'true';
+  pointerRectMap.set(card, card.getBoundingClientRect());
 };
 
 const handleCardPointerMove = (e) => {
   const card = e.currentTarget;
   const clientX = e.clientX;
   const clientY = e.clientY;
-  const prevRaf = pointerRafMap.get(card);
-  if (prevRaf) cancelAnimationFrame(prevRaf);
+  if (pointerRafMap.has(card)) return;
   pointerRafMap.set(
     card,
     requestAnimationFrame(() => {
       pointerRafMap.delete(card);
-      const rect = card.getBoundingClientRect();
+      const rect = pointerRectMap.get(card) || card.getBoundingClientRect();
+      pointerRectMap.set(card, rect);
       const x = clientX - rect.left;
       const y = clientY - rect.top;
       const nx = x / Math.max(rect.width, 1) - 0.5;
@@ -120,7 +135,7 @@ const handleCardPointerMove = (e) => {
       if (spotlight && spotlight.classList.contains('cx-card-spotlight')) {
         spotlight.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
       }
-      card.style.transform = `perspective(950px) rotateX(${(-ny * 3.2).toFixed(2)}deg) rotateY(${(nx * 3.2).toFixed(2)}deg) translate3d(0, 0, 0)`;
+      card.style.transform = `perspective(950px) rotateX(${(-ny * 3).toFixed(2)}deg) rotateY(${(nx * 3).toFixed(2)}deg) translate3d(0, 0, 0)`;
     })
   );
 };
@@ -132,12 +147,14 @@ const handleCardPointerLeave = (e) => {
     cancelAnimationFrame(prevRaf);
     pointerRafMap.delete(card);
   }
+  pointerRectMap.delete(card);
+  delete card.dataset.hovering;
   card.style.transform = '';
 };
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
-function LandingScrollExperience({ colleges = [] }) {
+function LandingScrollExperience({ colleges = [], footer = null }) {
   const rootRef = useRef(null);
   const progressBarRef = useRef(null);
   const aboutRef = useRef(null);
@@ -147,7 +164,18 @@ function LandingScrollExperience({ colleges = [] }) {
   const horizonArcRef = useRef(null);
   const horizonCoreRef = useRef(null);
   const cardRefs = useRef([]);
-  const [activeStep, setActiveStep] = useState(0);
+  const activeStepRef = useRef(0);
+
+  const focusStepCard = (nextIdx) => {
+    if (activeStepRef.current === nextIdx) return;
+    activeStepRef.current = nextIdx;
+    cardRefs.current.forEach((el, idx) => {
+      if (!el) return;
+      const focused = idx === nextIdx;
+      el.classList.toggle('is-active', focused);
+      el.classList.toggle('is-focused', focused);
+    });
+  };
 
   useEffect(() => {
     const rootEl = rootRef.current;
@@ -171,7 +199,7 @@ function LandingScrollExperience({ colleges = [] }) {
           }
         });
       },
-      { threshold: 0.05, rootMargin: '0px 0px -24px 0px' }
+      { threshold: 0.08, rootMargin: '0px 0px -24px 0px' }
     );
 
     revealEls.forEach((el) => observer.observe(el));
@@ -195,7 +223,7 @@ function LandingScrollExperience({ colleges = [] }) {
           entry.target.dataset.inView = entry.isIntersecting ? 'true' : 'false';
         });
       },
-      { threshold: 0, rootMargin: '140px 0px 140px 0px' }
+      { threshold: 0, rootMargin: '160px 0px 160px 0px' }
     );
 
     sections.forEach((el) => observer.observe(el));
@@ -208,143 +236,121 @@ function LandingScrollExperience({ colleges = [] }) {
       window.matchMedia &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const target = { page: 0, how: 0, horizon: 0 };
-    const current = { ...target };
+    const metrics = {
+      vh: 800,
+      maxScroll: 1,
+      horizonDocTop: 0,
+      cardDocMids: [],
+      singleRowCards: true,
+    };
+
     const applied = {
       page: -1,
       horizon: -1,
     };
-
-    let lastActiveStep = 0;
-    let lastHorizonLit = false;
-    let needsCompute = true;
     let rafId = null;
 
-    const computeTargets = () => {
-      const doc = document.documentElement;
-      const vh = window.innerHeight || 800;
+    const measureLayout = () => {
       const scrollY = window.scrollY;
-      const maxScroll = Math.max(doc.scrollHeight - vh, 1);
+      metrics.vh = window.innerHeight || 800;
+      metrics.maxScroll = Math.max(document.documentElement.scrollHeight - metrics.vh, 1);
 
-      target.page = clamp01(scrollY / maxScroll);
+      if (horizonRef.current) {
+        const hr = horizonRef.current.getBoundingClientRect();
+        metrics.horizonDocTop = scrollY + hr.top;
+      }
 
-      const howEl = howRef.current;
-      let nextActiveStep = lastActiveStep;
-      if (howEl && howEl.dataset.inView !== 'false') {
-        const r = howEl.getBoundingClientRect();
-        target.how = clamp01((vh * 0.72 - r.top) / Math.max(r.height * 0.85, 1));
+      const cards = cardRefs.current;
+      const mids = [];
+      let firstTop = null;
+      let stacked = false;
+      for (let idx = 0; idx < cards.length; idx += 1) {
+        const el = cards[idx];
+        if (!el) continue;
+        const cr = el.getBoundingClientRect();
+        const docTop = scrollY + cr.top;
+        if (firstTop === null) firstTop = docTop;
+        else if (Math.abs(docTop - firstTop) > 40) stacked = true;
+        mids.push(docTop + cr.height * 0.5);
+      }
+      metrics.cardDocMids = mids;
+      metrics.singleRowCards = !stacked;
+    };
 
-        const focusY = vh * 0.52;
+    const updateOnScroll = () => {
+      rafId = null;
+      const scrollY = window.scrollY;
+      const vh = metrics.vh;
+      const pageProgress = clamp01(scrollY / metrics.maxScroll);
+
+      if (progressBarRef.current && Math.abs(pageProgress - applied.page) > 0.0004) {
+        applied.page = pageProgress;
+        progressBarRef.current.style.transform = `scaleX(${pageProgress.toFixed(4)})`;
+      }
+
+      if (!metrics.singleRowCards && howRef.current && howRef.current.dataset.inView !== 'false') {
+        const focusDocY = scrollY + vh * 0.52;
         let closestIdx = 0;
         let closestDist = Infinity;
-        const cards = cardRefs.current;
-        for (let idx = 0; idx < cards.length; idx += 1) {
-          const el = cards[idx];
-          if (!el) continue;
-          const cr = el.getBoundingClientRect();
-          const mid = cr.top + cr.height * 0.5;
-          const dist = Math.abs(mid - focusY);
+        for (let idx = 0; idx < metrics.cardDocMids.length; idx += 1) {
+          const dist = Math.abs(metrics.cardDocMids[idx] - focusDocY);
           if (dist < closestDist) {
             closestDist = dist;
             closestIdx = idx;
           }
         }
-        nextActiveStep = closestIdx;
-      }
-
-      const horizonEl = horizonRef.current;
-      let nextHorizonLit = lastHorizonLit;
-      if (horizonEl && horizonEl.dataset.inView !== 'false') {
-        const r = horizonEl.getBoundingClientRect();
-        const hp = clamp01((vh * 1.05 - r.top) / (vh * 0.82));
-        target.horizon = hp;
-        nextHorizonLit = hp >= 0.48;
-      }
-
-      return { nextActiveStep, nextHorizonLit };
-    };
-
-    const applyDirectStyles = (nextActiveStep, nextHorizonLit) => {
-      if (nextActiveStep !== lastActiveStep) {
-        lastActiveStep = nextActiveStep;
-        setActiveStep(nextActiveStep);
-        cardRefs.current.forEach((el, idx) => {
-          if (el) el.classList.toggle('is-focused', idx === nextActiveStep);
-        });
-      }
-
-      if (nextHorizonLit !== lastHorizonLit) {
-        lastHorizonLit = nextHorizonLit;
-        if (horizonRef.current) horizonRef.current.classList.toggle('is-lit', nextHorizonLit);
-      }
-
-      if (progressBarRef.current && Math.abs(current.page - applied.page) > 0.0005) {
-        applied.page = current.page;
-        progressBarRef.current.style.transform = `scaleX(${current.page.toFixed(4)})`;
+        focusStepCard(closestIdx);
       }
 
       const horizonInView = !horizonRef.current || horizonRef.current.dataset.inView !== 'false';
-      if (horizonInView && Math.abs(current.horizon - applied.horizon) > 0.002) {
-        applied.horizon = current.horizon;
-        const hp = current.horizon;
-        const inv = 1 - hp;
-        if (horizonArcRef.current) {
-          horizonArcRef.current.style.transform = `translate3d(-50%, ${(inv * 72).toFixed(1)}px, 0) scaleX(${(0.82 + hp * 0.22).toFixed(3)})`;
-          horizonArcRef.current.style.opacity = (0.35 + hp * 0.65).toFixed(2);
-        }
-        if (horizonCoreRef.current) {
-          horizonCoreRef.current.style.transform = `translate3d(-50%, ${(inv * 56).toFixed(1)}px, 0) scaleX(${(0.86 + hp * 0.18).toFixed(3)})`;
-          horizonCoreRef.current.style.opacity = (0.32 + hp * 0.68).toFixed(2);
+      if (horizonInView) {
+        const horizonViewportTop = metrics.horizonDocTop - scrollY;
+        const hp = reducedMotion ? 1 : clamp01((vh * 1.05 - horizonViewportTop) / (vh * 0.82));
+        if (Math.abs(hp - applied.horizon) > 0.002) {
+          applied.horizon = hp;
+          const inv = 1 - hp;
+          if (horizonArcRef.current) {
+            horizonArcRef.current.style.transform = `translate3d(-50%, ${(inv * 72).toFixed(1)}px, 0) scaleX(${(0.82 + hp * 0.22).toFixed(3)})`;
+            horizonArcRef.current.style.opacity = (0.35 + hp * 0.65).toFixed(2);
+          }
+          if (horizonCoreRef.current) {
+            horizonCoreRef.current.style.transform = `translate3d(-50%, ${(inv * 56).toFixed(1)}px, 0) scaleX(${(0.86 + hp * 0.18).toFixed(3)})`;
+            horizonCoreRef.current.style.opacity = (0.32 + hp * 0.68).toFixed(2);
+          }
         }
       }
     };
 
-    const tick = () => {
-      rafId = null;
-      let nextActiveStep = lastActiveStep;
-      let nextHorizonLit = lastHorizonLit;
-
-      if (needsCompute) {
-        needsCompute = false;
-        const computed = computeTargets();
-        nextActiveStep = computed.nextActiveStep;
-        nextHorizonLit = computed.nextHorizonLit;
-      }
-
-      const ease = reducedMotion ? 1 : 0.2;
-      let moving = false;
-
-      for (const key of ['page', 'how', 'horizon']) {
-        const diff = target[key] - current[key];
-        if (Math.abs(diff) > 0.001) {
-          current[key] += diff * ease;
-          moving = true;
-        } else {
-          current[key] = target[key];
-        }
-      }
-
-      applyDirectStyles(nextActiveStep, nextHorizonLit);
-
-      if (moving || needsCompute) {
-        rafId = requestAnimationFrame(tick);
-      }
-    };
-
-    const scheduleTick = () => {
-      needsCompute = true;
+    const scheduleScrollUpdate = () => {
       if (!rafId) {
-        rafId = requestAnimationFrame(tick);
+        rafId = requestAnimationFrame(updateOnScroll);
       }
     };
 
-    window.addEventListener('scroll', scheduleTick, { passive: true });
-    window.addEventListener('resize', scheduleTick, { passive: true });
-    scheduleTick();
+    const handleResize = () => {
+      measureLayout();
+      scheduleScrollUpdate();
+    };
+
+    measureLayout();
+    scheduleScrollUpdate();
+
+    let resizeObserver = null;
+    if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+      resizeObserver = new ResizeObserver(() => {
+        measureLayout();
+        scheduleScrollUpdate();
+      });
+      resizeObserver.observe(rootRef.current);
+    }
+
+    window.addEventListener('scroll', scheduleScrollUpdate, { passive: true });
+    window.addEventListener('resize', handleResize, { passive: true });
 
     return () => {
-      window.removeEventListener('scroll', scheduleTick);
-      window.removeEventListener('resize', scheduleTick);
+      window.removeEventListener('scroll', scheduleScrollUpdate);
+      window.removeEventListener('resize', handleResize);
+      if (resizeObserver) resizeObserver.disconnect();
       if (rafId) cancelAnimationFrame(rafId);
     };
   }, []);
@@ -370,7 +376,6 @@ function LandingScrollExperience({ colleges = [] }) {
 
       {/* =======================================================
           BAND 1 — RISING PURE-WHITE EDITORIAL CURTAIN + NEBULA SPLIT + 3-ROW MARQUEE
-          (Gcore 0:07 → 0:10 tailored to WMSU CRIMSON)
          ======================================================= */}
       <section id="about-wmsu" ref={aboutRef} className="cx-light-band">
         <div className="cx-inner">
@@ -405,6 +410,7 @@ function LandingScrollExperience({ colleges = [] }) {
             {/* Left: WMSU Campus Photo Showcase Card */}
             <div
               className="cx-nebula-card"
+              onMouseEnter={handleCardPointerEnter}
               onMouseMove={handleCardPointerMove}
               onMouseLeave={handleCardPointerLeave}
             >
@@ -413,6 +419,7 @@ function LandingScrollExperience({ colleges = [] }) {
                 src={wmsuCampusImg}
                 alt="Western Mindanao State University Campus"
                 className="cx-campus-photo"
+                decoding="async"
               />
               <div className="cx-campus-overlay" aria-hidden="true" />
 
@@ -422,6 +429,7 @@ function LandingScrollExperience({ colleges = [] }) {
                   target="_blank"
                   rel="noopener noreferrer"
                   className="cx-visit-btn"
+                  onMouseEnter={handleMagneticEnter}
                   onMouseMove={handleMagneticMove}
                   onMouseLeave={handleMagneticLeave}
                 >
@@ -463,7 +471,7 @@ function LandingScrollExperience({ colleges = [] }) {
       </section>
 
       {/* =======================================================
-          BAND 2 — SPLIT-SCREEN EDITORIAL STEPPER + STICKY LIVE PREVIEW STAGE
+          BAND 2 — 3-COLUMN DIAGONAL-SLASH STAGES (HOW IT WORKS)
          ======================================================= */}
       <section id="how-it-works" ref={howRef} className="cx-dark-band">
         <div className="cx-dark-ambient" aria-hidden="true" />
@@ -479,14 +487,14 @@ function LandingScrollExperience({ colleges = [] }) {
 
           <div className="cx-stages-grid">
             {PORTAL_STEPS.map((step, idx) => {
-              const isActive = activeStep === idx;
+              const isInitialActive = idx === 0;
               return (
                 <article
                   key={step.number}
                   ref={(el) => { cardRefs.current[idx] = el; }}
-                  className={`cx-stage-col cx-reveal${isActive ? ' is-active is-focused' : ''}`}
+                  className={`cx-stage-col cx-reveal${isInitialActive ? ' is-active is-focused' : ''}`}
                   style={{ '--stage-idx': idx }}
-                  onMouseEnter={() => setActiveStep(idx)}
+                  onMouseEnter={() => focusStepCard(idx)}
                 >
                   <div className="cx-stage-slash-wrap" aria-hidden="true">
                     <span className="cx-stage-big-num">{step.number}</span>
@@ -508,48 +516,42 @@ function LandingScrollExperience({ colleges = [] }) {
               );
             })}
           </div>
-
-          <div className="cx-band-divider cx-reveal" aria-hidden="true">
-            <span className="cx-band-divider-line" />
-            <span className="cx-band-divider-diamonds">
-              <span className="cx-band-divider-diamond cx-band-divider-diamond-side" />
-              <span className="cx-band-divider-diamond" />
-              <span className="cx-band-divider-diamond cx-band-divider-diamond-side" />
-            </span>
-            <span className="cx-band-divider-line" />
-          </div>
         </div>
       </section>
 
       {/* =======================================================
           BAND 3 — DOTTED DOME + BLAZING CRIMSON HORIZON FINALE
-          (Gcore 0:20 dotted globe + 0:37 glowing horizon CTA)
          ======================================================= */}
-      <section id="join-crimson" ref={horizonRef} className="cx-horizon-cta">
-        <div ref={horizonArcRef} className="cx-horizon-arc" aria-hidden="true" />
-        <div ref={horizonCoreRef} className="cx-horizon-core" aria-hidden="true" />
+      <div className="cx-final-page">
+        <section id="join-crimson" ref={horizonRef} className="cx-horizon-cta">
+          <div ref={horizonArcRef} className="cx-horizon-arc" aria-hidden="true" />
+          <div ref={horizonCoreRef} className="cx-horizon-core" aria-hidden="true" />
 
-        <div className="cx-horizon-inner cx-reveal">
-          <h2 className="cx-horizon-heading">
-            <span className="cx-horizon-word-left">JOIN</span>{' '}
-            <span className="cx-crimson-accent cx-horizon-word-right">CRIMSON</span>
-          </h2>
-          <p className="cx-horizon-sub">
-            Stay connected with official university advisories, college updates, and campus events in one unified feed.
-          </p>
-          <div className="cx-horizon-action">
-            <Link
-              to="/auth"
-              className="cx-horizon-btn"
-              onMouseMove={handleMagneticMove}
-              onMouseLeave={handleMagneticLeave}
-            >
-              <span>Get Started</span>
-              <i className="fa-solid fa-arrow-right" aria-hidden="true" />
-            </Link>
+          <div className="cx-horizon-inner cx-reveal">
+            <h2 className="cx-horizon-heading">
+              <span className="cx-horizon-word-left">JOIN</span>{' '}
+              <span className="cx-crimson-accent cx-horizon-word-right">CRIMSON</span>
+            </h2>
+            <p className="cx-horizon-sub">
+              Stay connected with official university advisories, college updates, and campus events in one unified feed.
+            </p>
+            <div className="cx-horizon-action">
+              <Link
+                to="/auth"
+                className="cx-horizon-btn"
+                onMouseEnter={handleMagneticEnter}
+                onMouseMove={handleMagneticMove}
+                onMouseLeave={handleMagneticLeave}
+              >
+                <span>Get Started</span>
+                <i className="fa-solid fa-arrow-right" aria-hidden="true" />
+              </Link>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+
+        {footer}
+      </div>
     </div>
   );
 }

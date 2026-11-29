@@ -7,11 +7,17 @@
 }
 
 .hero-interactive-bg {
+  --mx: 50%;
+  --my: 45%;
+  --px: 0;
+  --py: 0;
+  --glow-opacity: 0.45;
   position: absolute;
   inset: 0;
   pointer-events: none;
   z-index: 0;
   overflow: hidden;
+  contain: layout paint style;
 }
 
 .hero-spotlight {
@@ -72,16 +78,17 @@
   border-radius: 9999px;
   border: 1.5px solid rgba(254, 205, 211, 0.55);
   background: radial-gradient(circle, rgba(244, 63, 94, 0.22) 0%, transparent 70%);
+  will-change: transform, opacity;
   animation: heroBgRipple 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes heroBgRipple {
   0% {
-    transform: scale(0.5);
+    transform: translate3d(0, 0, 0) scale(0.5);
     opacity: 0.9;
   }
   100% {
-    transform: scale(11);
+    transform: translate3d(0, 0, 0) scale(11);
     opacity: 0;
   }
 }

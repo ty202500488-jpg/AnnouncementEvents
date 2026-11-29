@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import InteractiveCrimsonBg from '../assets/components/InteractiveCrimsonBg';
 import { useInteractiveCrimsonBg } from '../utils/useInteractiveCrimsonBg';
@@ -44,49 +44,64 @@ const WMSU_COLLEGES = [
   'College of Social Work & Community Development',
 ];
 
-export default function LandingPage() {
+const HeroCardDeck = memo(function HeroCardDeck({ activeRef }) {
   const [cycleIndex, setCycleIndex] = useState(0);
-  const [isScrolled, setIsScrolled] = useState(false);
-  const [activeNav, setActiveNav] = useState('campus-life');
-  const { hostRef: heroRef, ripples, onMouseMove: handleHeroMouseMove, onMouseLeave: handleHeroMouseLeave, onClick: handleHeroClick } =
-    useInteractiveCrimsonBg('a, button, .hero-card');
 
   useEffect(() => {
     const timer = setInterval(() => {
+      if (document.hidden || (activeRef && !activeRef.current)) return;
       setCycleIndex((prev) => (prev + 1) % HERO_IMAGES.length);
     }, 6000);
     return () => clearInterval(timer);
-  }, []);
+  }, [activeRef]);
+
+  return (
+    <div className="hero-image-wrapper">
+      <div className="circular-hero-container">
+        {HERO_IMAGES.map((img, idx) => {
+          const slotIdx = (idx - cycleIndex + HERO_IMAGES.length) % HERO_IMAGES.length;
+          const slotClass = HERO_SLOT_CLASSES[slotIdx];
+          const isMain = slotIdx === 0;
+          return (
+            <div
+              key={img.id}
+              className={`hero-card ${slotClass}`}
+              onClick={() => setCycleIndex(idx)}
+              style={{ cursor: isMain ? 'default' : 'pointer' }}
+              title={isMain ? img.alt : `Feature ${img.tag}`}
+            >
+              <img src={img.src} alt={img.alt} decoding="async" />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+});
+
+export default function LandingPage() {
+  const wrapperRef = useRef(null);
+  const headerRef = useRef(null);
+  const navLinkRefs = useRef({});
+  const isHeroActiveRef = useRef(true);
+  const {
+    hostRef: heroRef,
+    ripples,
+    onMouseMove: handleHeroMouseMove,
+    onMouseLeave: handleHeroMouseLeave,
+    onClick: handleHeroClick,
+  } = useInteractiveCrimsonBg('a, button, .hero-card');
 
   useEffect(() => {
-    const els = document.querySelectorAll('.reveal-on-scroll');
-    if (!els.length) return undefined;
+    const wrapperEl = wrapperRef.current;
+    if (!wrapperEl) return undefined;
 
-    if (typeof IntersectionObserver === 'undefined') {
-      els.forEach((el) => el.classList.add('is-visible'));
-      return undefined;
-    }
+    const handleAnchorClick = (e) => {
+      const anchor = e.target.closest('a[href^="#"]');
+      if (!anchor || !wrapperEl.contains(anchor)) return;
+      const targetId = anchor.getAttribute('href');
+      if (!targetId) return;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('is-visible');
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.08, rootMargin: '0px 0px -40px 0px' }
-    );
-
-    els.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
-  }, []);
-  useEffect(() => {
-    // Smooth scrolling for anchor links (including # back-to-top)
-    const anchors = document.querySelectorAll('a[href^="#"]');
-    const handleAnchorClick = function (e) {
-      const targetId = this.getAttribute('href');
       if (targetId === '#') {
         e.preventDefault();
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -100,22 +115,30 @@ export default function LandingPage() {
       }
     };
 
-    anchors.forEach((anchor) => {
-      anchor.addEventListener('click', handleAnchorClick);
-    });
-
+    wrapperEl.addEventListener('click', handleAnchorClick);
     return () => {
-      anchors.forEach((anchor) => anchor.removeEventListener('click', handleAnchorClick));
+      wrapperEl.removeEventListener('click', handleAnchorClick);
     };
   }, []);
 
   useEffect(() => {
+    const heroEl = heroRef.current;
     const aboutEl = document.getElementById('about-wmsu');
     const howItWorksEl = document.getElementById('how-it-works');
+    const joinEl = document.getElementById('join-crimson');
 
     if (typeof IntersectionObserver === 'undefined') {
       return undefined;
     }
+
+    let currentActiveNav = 'campus-life';
+    const setNavActive = (nextId) => {
+      if (currentActiveNav === nextId) return;
+      currentActiveNav = nextId;
+      Object.entries(navLinkRefs.current).forEach(([key, el]) => {
+        if (el) el.classList.toggle('is-active', key === nextId);
+      });
+    };
 
     // Track navbar scrolled state using a lightweight sentinel at the top of the page
     const navSentinel = document.createElement('div');
@@ -124,64 +147,104 @@ export default function LandingPage() {
 
     const navObserver = new IntersectionObserver(
       ([entry]) => {
-        setIsScrolled(!entry.isIntersecting);
+        if (headerRef.current) {
+          headerRef.current.classList.toggle('is-scrolled', !entry.isIntersecting);
+        }
       },
       { threshold: 0 }
     );
     navObserver.observe(navSentinel);
 
-    // Track active nav section without scroll-event getBoundingClientRect() calls
+    // Track which section occupies the vertical center of the viewport
     const sectionObserver = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (!entry.isIntersecting) return;
-          if (entry.target === howItWorksEl) {
-            setActiveNav('how-it-works');
+          if (entry.target === heroEl) {
+            setNavActive('campus-life');
           } else if (entry.target === aboutEl) {
-            setActiveNav('about-wmsu');
+            setNavActive('about-wmsu');
+          } else if (entry.target === howItWorksEl) {
+            setNavActive('how-it-works');
+          } else if (entry.target === joinEl) {
+            setNavActive('join-crimson');
           }
         });
       },
-      { rootMargin: '-180px 0px -65% 0px', threshold: 0 }
+      { rootMargin: '-45% 0px -45% 0px', threshold: 0 }
     );
 
-    if (aboutEl) sectionObserver.observe(aboutEl);
-    if (howItWorksEl) sectionObserver.observe(howItWorksEl);
+    [heroEl, aboutEl, howItWorksEl, joinEl].filter(Boolean).forEach((el) => {
+      sectionObserver.observe(el);
+    });
 
-    const heroObserver = new IntersectionObserver(
+    // Pause hero deck cycling only when hero leaves the viewport completely
+    const heroVisibilityObserver = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) {
-          setActiveNav('campus-life');
-        }
+        isHeroActiveRef.current = entry.isIntersecting;
       },
-      { rootMargin: '0px 0px -75% 0px', threshold: 0 }
+      { threshold: 0 }
     );
-    if (heroRef.current) heroObserver.observe(heroRef.current);
+    if (heroEl) heroVisibilityObserver.observe(heroEl);
 
     return () => {
       navObserver.disconnect();
       sectionObserver.disconnect();
-      heroObserver.disconnect();
+      heroVisibilityObserver.disconnect();
       navSentinel.remove();
     };
   }, [heroRef]);
 
+  const footerNode = useMemo(
+    () => (
+      <footer className="footer">
+        <div className="footer-container">
+          <p>&copy; 2026 CRIMSON &middot; Western Mindanao State University, Baliwasan, Zamboanga City.</p>
+          <ul className="footer-links">
+            <li><a href="https://wmsu.edu.ph/" target="_blank" rel="noopener noreferrer">wmsu.edu.ph</a></li>
+            <li><a href="#about-wmsu">About WMSU</a></li>
+            <li><a href="#colleges">Colleges</a></li>
+          </ul>
+        </div>
+      </footer>
+    ),
+    []
+  );
+
   return (
-    <div className="landing-page-wrapper">
+    <div ref={wrapperRef} className="landing-page-wrapper">
       {/* Navigation Bar */}
-      <header className={`navbar ${isScrolled ? 'is-scrolled' : ''}`}>
+      <header ref={headerRef} className="navbar">
         <div className="nav-container">
           <a href="#" className="nav-logo">
-            <img src={logo} alt="CRIMSON Logo" className="logo-img" />
+            <img src={logo} alt="CRIMSON Logo" className="logo-img" decoding="async" />
             <span className="logo-text" style={{ fontFamily: "'Unbounded', sans-serif", fontWeight: 800, letterSpacing: '0.05em' }}>
               CRIM<span className="logo-accent">SON</span>
             </span>
           </a>
 
           <nav className="nav-links" aria-label="Primary">
-            <a href="#campus-life" className={`nav-link-item ${activeNav === 'campus-life' ? 'is-active' : ''}`}>Home</a>
-            <a href="#about-wmsu" className={`nav-link-item ${activeNav === 'about-wmsu' ? 'is-active' : ''}`}>About WMSU</a>
-            <a href="#how-it-works" className={`nav-link-item ${activeNav === 'how-it-works' ? 'is-active' : ''}`}>How It Works</a>
+            <a
+              href="#campus-life"
+              ref={(el) => { navLinkRefs.current['campus-life'] = el; }}
+              className="nav-link-item is-active"
+            >
+              Home
+            </a>
+            <a
+              href="#about-wmsu"
+              ref={(el) => { navLinkRefs.current['about-wmsu'] = el; }}
+              className="nav-link-item"
+            >
+              About WMSU
+            </a>
+            <a
+              href="#how-it-works"
+              ref={(el) => { navLinkRefs.current['how-it-works'] = el; }}
+              className="nav-link-item"
+            >
+              How It Works
+            </a>
           </nav>
 
           <div className="nav-actions">
@@ -203,27 +266,7 @@ export default function LandingPage() {
         <InteractiveCrimsonBg ripples={ripples} />
 
         <div className="hero-container">
-          
-          <div className="hero-image-wrapper">
-            <div className="circular-hero-container">
-              {HERO_IMAGES.map((img, idx) => {
-                const slotIdx = (idx - cycleIndex + HERO_IMAGES.length) % HERO_IMAGES.length;
-                const slotClass = HERO_SLOT_CLASSES[slotIdx];
-                const isMain = slotIdx === 0;
-                return (
-                  <div
-                    key={img.id}
-                    className={`hero-card ${slotClass}`}
-                    onClick={() => setCycleIndex(idx)}
-                    style={{ cursor: isMain ? 'default' : 'pointer' }}
-                    title={isMain ? img.alt : `Feature ${img.tag}`}
-                  >
-                    <img src={img.src} alt={img.alt} />
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          <HeroCardDeck activeRef={isHeroActiveRef} />
 
           <div className="hero-content">
             <h1 className="hero-title">
@@ -262,19 +305,7 @@ export default function LandingPage() {
         </div>
       </main>
 
-      <LandingScrollExperience colleges={WMSU_COLLEGES} logo={logo} />
-
-      {/* Footer */}
-      <footer className="footer">
-        <div className="footer-container">
-          <p>&copy; 2026 CRIMSON &middot; Western Mindanao State University, Baliwasan, Zamboanga City.</p>
-          <ul className="footer-links">
-            <li><a href="https://wmsu.edu.ph/" target="_blank" rel="noopener noreferrer">wmsu.edu.ph</a></li>
-            <li><a href="#about-wmsu">About WMSU</a></li>
-            <li><a href="#colleges">Colleges</a></li>
-          </ul>
-        </div>
-      </footer>
+      <LandingScrollExperience colleges={WMSU_COLLEGES} footer={footerNode} />
     </div>
   );
 }
