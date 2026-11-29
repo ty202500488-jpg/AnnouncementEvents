@@ -6,6 +6,7 @@ import {
   EventPostMeta,
   EventPostActionBar,
   EventRegisterButton,
+  EventDetailsModal,
   PostAudienceBadge,
   ExpandablePostText,
   normalizePostAudience,
@@ -38,6 +39,7 @@ export default function StudentDashboard() {
   const [deletingPost, setDeletingPost] = useState(null);
   const [registeringEventId, setRegisteringEventId] = useState(null);
   const [registeringModalEvent, setRegisteringModalEvent] = useState(null);
+  const [selectedEventModal, setSelectedEventModal] = useState(null);
   const highlightedPostId = useHighlightedPost(!loading && feed.length > 0);
 
   const handleEventRegister = async (eventItem) => {
@@ -385,13 +387,13 @@ export default function StudentDashboard() {
                     </div>
 
                     <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                        <h4 style={{ fontWeight: 700, color: '#16162b', fontSize: '0.9375rem', margin: 0, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'nowrap', minWidth: 0 }}>
+                        <h4 style={{ fontWeight: 700, color: '#16162b', fontSize: '0.9375rem', margin: 0, lineHeight: 1.2, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {deptName}
                         </h4>
                         {pageId && (
                           <>
-                            <span style={{ color: '#94a3b8', fontSize: '0.75rem' }}>•</span>
+                            <span style={{ color: '#94a3b8', fontSize: '0.75rem', flexShrink: 0 }}>•</span>
                             <button
                               type="button"
                               onClick={(e) => {
@@ -408,7 +410,9 @@ export default function StudentDashboard() {
                                 fontSize: '0.8125rem',
                                 fontWeight: 600,
                                 cursor: 'pointer',
-                                lineHeight: 1.2
+                                lineHeight: 1.2,
+                                flexShrink: 0,
+                                whiteSpace: 'nowrap'
                               }}
                               title={isFollowed ? 'Click to unfollow page' : 'Click to follow page'}
                             >
@@ -530,22 +534,17 @@ export default function StudentDashboard() {
                       </div>
                     )}
 
-                    {isEvent && (
-                      <EventRegisterButton
-                        isRegistered={Boolean(item.is_registered)}
-                        registrationStatus={item.registration_status}
-                        requiresRegistration={item.requires_registration !== false}
-                        registeredCount={currentRegistered}
-                        capacity={item.max_capacity || item.capacity}
-                        isRegistering={registeringEventId === postId}
-                        onToggleRegister={() => handleEventRegister(item)}
-                      />
-                    )}
                   </div>
                 </div>
 
                 {/* 2. POST CONTENT & MEDIA CONTAINER */}
-                <div style={{ padding: postImage ? '0.25rem 1rem 0.75rem 1rem' : '0.5rem 1rem 1rem 1rem' }}>
+                <div
+                  onClick={isEvent ? () => setSelectedEventModal(item) : undefined}
+                  style={{
+                    padding: postImage ? '0.25rem 1rem 0.75rem 1rem' : '0.5rem 1rem 1rem 1rem',
+                    cursor: isEvent ? 'pointer' : 'default'
+                  }}
+                >
                   <h3 style={{ fontWeight: 800, color: '#16162b', fontSize: postImage ? '1.0625rem' : '1.125rem', lineHeight: 1.35, margin: 0, ...(postImage ? {} : { textTransform: 'uppercase', letterSpacing: '0.01em' }) }}>
                     {item.title}
                   </h3>
@@ -556,16 +555,20 @@ export default function StudentDashboard() {
                 </div>
 
                 {postImage && (
-                  <div style={{
-                    backgroundColor: '#0f172a',
-                    width: '100%',
-                    maxHeight: '450px',
-                    overflow: 'hidden',
-                    display: 'flex',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    position: 'relative'
-                  }}>
+                  <div
+                    onClick={isEvent ? () => setSelectedEventModal(item) : undefined}
+                    style={{
+                      backgroundColor: '#0f172a',
+                      width: '100%',
+                      maxHeight: '450px',
+                      overflow: 'hidden',
+                      display: 'flex',
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                      position: 'relative',
+                      cursor: isEvent ? 'pointer' : 'default'
+                    }}
+                  >
                     <img
                       src={postImage}
                       alt={item.title}
@@ -707,6 +710,24 @@ export default function StudentDashboard() {
             </div>
           </div>
         </div>
+      )}
+      {selectedEventModal && (
+        <EventDetailsModal
+          event={
+            feed.find(
+              (f) =>
+                f._type === 'Event' &&
+                (f.id || f.post_id) === (selectedEventModal.id || selectedEventModal.post_id)
+            ) || selectedEventModal
+          }
+          onClose={() => setSelectedEventModal(null)}
+          isRegistering={registeringEventId === (selectedEventModal.id || selectedEventModal.post_id)}
+          onToggleRegister={() => {
+            const target = selectedEventModal;
+            setSelectedEventModal(null);
+            handleEventRegister(target);
+          }}
+        />
       )}
     </DashboardLayout>
   );

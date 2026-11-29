@@ -12,6 +12,7 @@ import StudentNotifications from './pages/Student/Notification';
 import StudentMyEvents from './pages/Student/MyEvents';
 import StudentSettings from './pages/Student/Settings';
 import StudentQRCheckIn from './pages/Student/StudentQRCheckIn';
+import StudentFollowing from './pages/Student/Following';
 
 // Staff Imports
 import StaffDashboard from './pages/Staff/StaffDashboard';
@@ -24,6 +25,7 @@ import MyPageAnnouncements from './pages/Staff/MyPageDashboard/MyPageAnnouncemen
 import MyPageEvents from './pages/Staff/MyPageDashboard/MyPageEvents';
 import MyPageRegistration from './pages/Staff/MyPageDashboard/MyPageRegistration';
 import MyPageAttendance from './pages/Staff/MyPageDashboard/MyPageAttendance';
+import MyPageReports from './pages/Staff/MyPageDashboard/MyPageReports';
 import MyPageNotifications from './pages/Staff/MyPageDashboard/MyPageNotifications';
 import MyPageSettings from './pages/Staff/MyPageDashboard/MyPageSettings';
 import StaffProfile from './pages/Staff/StaffProfile';
@@ -64,6 +66,7 @@ function App() {
         <Route path="/student/profile" element={<ProtectedRoute allowedRoles={['student']}><StudentProfile /></ProtectedRoute>} />
         <Route path="/student/notifications" element={<ProtectedRoute allowedRoles={['student']}><StudentNotifications /></ProtectedRoute>} />
         <Route path="/student/my-events" element={<ProtectedRoute allowedRoles={['student']}><StudentMyEvents /></ProtectedRoute>} />
+        <Route path="/student/following" element={<ProtectedRoute allowedRoles={['student']}><StudentFollowing /></ProtectedRoute>} />
         <Route path="/student/settings" element={<ProtectedRoute allowedRoles={['student']}><StudentSettings /></ProtectedRoute>} />
         <Route path="/student/attendance/check-in/scan" element={<ProtectedRoute allowedRoles={['student']}><StudentQRCheckIn /></ProtectedRoute>} />
         <Route path="/student/attendance/check-in/:token" element={<ProtectedRoute allowedRoles={['student']}><StudentQRCheckIn /></ProtectedRoute>} />
@@ -73,6 +76,7 @@ function App() {
         <Route path="/staff/page/:pageId" element={<ProtectedRoute allowedRoles={['staff']}><PageView role="staff" /></ProtectedRoute>} />
         <Route path="/staff/announcements" element={<ProtectedRoute allowedRoles={['staff']}><StaffAnnouncements /></ProtectedRoute>} />
         <Route path="/staff/events" element={<ProtectedRoute allowedRoles={['staff']}><StaffEvents /></ProtectedRoute>} />
+        <Route path="/staff/following" element={<ProtectedRoute allowedRoles={['staff']}><StudentFollowing role="staff" /></ProtectedRoute>} />
         <Route path="/staff/mypage" element={<ProtectedRoute allowedRoles={['staff']}><StaffMyPage /></ProtectedRoute>} />
 
         {/* Mypage Routes (Strictly Protected for Staff Role) */}
@@ -101,8 +105,16 @@ function App() {
           element={<ProtectedRoute allowedRoles={['staff']}><MyPageAttendance onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
         />
         <Route 
+          path="/staff/mypage/reports" 
+          element={<ProtectedRoute allowedRoles={['staff']}><MyPageReports onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
+        />
+        <Route 
           path="/staff/mypage/notifications" 
           element={<ProtectedRoute allowedRoles={['staff']}><MyPageNotifications onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
+        />
+        <Route
+          path="/staff/mypage/following"
+          element={<ProtectedRoute allowedRoles={['staff']}><StudentFollowing role="mypage" /></ProtectedRoute>}
         />
         <Route
           path="/staff/mypage/settings"

@@ -571,14 +571,6 @@ export default function StaffMyPage() {
 
                       {/* Header Actions & 3-Dots Dropdown Menu */}
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
-                        {isEvent && post.requires_registration !== false && (
-                          <EventViewRegistrationsButton
-                            registeredCount={currentRegistered}
-                            capacity={post.max_capacity || post.capacity}
-                            pendingCount={post.pending_registration_count || 0}
-                            onViewRegistrations={() => setViewingRegistrationsEvent(post)}
-                          />
-                        )}
                         <div style={{ position: 'relative', flexShrink: 0 }} ref={isMenuOpen ? menuRef : null}>
                         <button 
                           type="button" 
@@ -644,6 +636,7 @@ export default function StaffMyPage() {
                         pendingCount={post.pending_registration_count || 0}
                         isOwner={true}
                         onViewRegistrations={() => setViewingRegistrationsEvent(post)}
+                        hideRegisterAction
                         hideViewRegistrations
                       />
                     )}

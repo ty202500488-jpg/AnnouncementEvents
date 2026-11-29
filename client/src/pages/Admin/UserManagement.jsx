@@ -243,6 +243,30 @@ const UserManagement = () => {
     }
   };
 
+  const handleOpenGrantStaffModal = async () => {
+    setActiveModal('grant_staff');
+    if (eligibleUsersList.length > 0 && availablePagesList.length > 0) {
+      return;
+    }
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch('/api/admin/users?tab=staff&limit=100', {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': token ? `Bearer ${token}` : ''
+        }
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.staff) setStaffAssignments(data.staff);
+      if (data.eligibleUsers) setEligibleUsersList(data.eligibleUsers);
+      if (data.availablePages) setAvailablePagesList(data.availablePages);
+    } catch (err) {
+      console.error('Failed to preload grant staff options:', err);
+    }
+  };
+
   // Grant Staff Access Submit
   const handleGrantStaffAccess = async (e) => {
     e.preventDefault();
@@ -429,16 +453,14 @@ const UserManagement = () => {
               <i className="fa-solid fa-user-plus" aria-hidden="true"></i>
               <span>Add User</span>
             </button>
-            {activeTab === 'staff' && (
-              <button
-                type="button"
-                className="btn-um-grant"
-                onClick={() => setActiveModal('grant_staff')}
-              >
-                <i className="fa-solid fa-plus" aria-hidden="true"></i>
-                <span>Grant Staff Access</span>
-              </button>
-            )}
+            <button
+              type="button"
+              className="btn-um-grant"
+              onClick={handleOpenGrantStaffModal}
+            >
+              <i className="fa-solid fa-plus" aria-hidden="true"></i>
+              <span>Grant Staff Access</span>
+            </button>
             <button
               type="button"
               className="btn-um-secondary"

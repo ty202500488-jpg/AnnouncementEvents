@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import QRCode from 'qrcode';
-import MyPageDashboardLayout from '../../../assets/components/MyPageDashboardLayout';
+import MyPageManagementLayout from '../../../assets/components/MyPageManagementLayout';
+import Pagination from '../../../assets/components/Pagination';
+import ConfirmationModal from '../../../assets/components/ConfirmationModal';
 import { toLocalDateTimeInputValue } from '../../../utils/attendanceUtils';
 import '../../styles/MyPageAttendance.css';
 
@@ -32,12 +35,13 @@ function wrapCanvasText(ctx, text, maxWidth) {
 }
 
 export default function MyPageAttendance() {
+  const navigate = useNavigate();
   const [events, setEvents] = useState([]);
   const [selectedEventId, setSelectedEventId] = useState('');
   const [eventData, setEventData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [activeTab, setActiveTab] = useState('overview');
+  const [showQrModal, setShowQrModal] = useState(false);
 
   // Attendance Records & Filters
   const [records, setRecords] = useState([]);
@@ -52,6 +56,7 @@ export default function MyPageAttendance() {
   const [qrLoading, setQrLoading] = useState(false);
   const [qrError, setQrError] = useState('');
   const [regeneratingQr, setRegeneratingQr] = useState(false);
+  const [qrSecondsLeft, setQrSecondsLeft] = useState(30);
 
   // Schedule Window State
   const [scheduleStart, setScheduleStart] = useState('');
@@ -65,8 +70,39 @@ export default function MyPageAttendance() {
   const [correctionReason, setCorrectionReason] = useState('');
   const [showCorrectionModal, setShowCorrectionModal] = useState(false);
 
+  // In-page Toast & Confirmation Modal (replaces native window.alert/confirm)
+  const [toast, setToast] = useState(null);
+  const [confirmModal, setConfirmModal] = useState({
+    isOpen: false,
+    type: null,
+    payload: null,
+    loading: false,
+  });
+
+  const showToast = useCallback((type, message) => {
+    setToast({ type, message });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const t = setTimeout(() => setToast(null), 4500);
+    return () => clearTimeout(t);
+  }, [toast]);
+
   const eventFetchIdRef = useRef(0);
   const qrFetchIdRef = useRef(0);
+  const [showQuickActions, setShowQuickActions] = useState(false);
+  const quickActionsRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (quickActionsRef.current && !quickActionsRef.current.contains(e.target)) {
+        setShowQuickActions(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const buildLocalQrDataUrl = useCallback(async (qrPayload) => {
     return QRCode.toDataURL(qrPayload, {
@@ -178,36 +214,81 @@ export default function MyPageAttendance() {
     return () => clearTimeout(timer);
   }, [scheduleFeedback]);
 
-  const handleRegenerateQr = async () => {
-    if (!selectedEventId || regeneratingQr) return;
-    const confirmed = window.confirm(
-      "Regenerate this event's QR code? Any previously shared screenshots will immediately stop working."
-    );
-    if (!confirmed) return;
-
-    setRegeneratingQr(true);
-    setQrError('');
+  const regenerateQrCredential = useCallback(async (eventId, { silent = false } = {}) => {
+    if (!eventId) return;
+    const reqId = ++qrFetchIdRef.current;
+    if (!silent) {
+      setConfirmModal((prev) => ({ ...prev, loading: true }));
+      setRegeneratingQr(true);
+      setQrError('');
+    }
     const token = localStorage.getItem('token');
     try {
-      const response = await fetch(`${API_BASE}/events/${selectedEventId}/qr-credential/regenerate`, {
+      const response = await fetch(`${API_BASE}/events/${eventId}/qr-credential/regenerate`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` }
       });
       const data = await response.json();
+      if (reqId !== qrFetchIdRef.current) return;
       if (response.ok && data.qrPayload) {
         const dataUrl = await buildLocalQrDataUrl(data.qrPayload);
+        if (reqId !== qrFetchIdRef.current) return;
         setQrDataUrl(dataUrl);
         setQrCreatedAt(data.qrCreatedAt || new Date().toISOString());
-        fetchEventAttendanceData(selectedEventId);
-      } else {
+        setQrError('');
+        if (!silent) {
+          fetchEventAttendanceData(eventId);
+          showToast('success', 'Event QR code regenerated.');
+          setConfirmModal({ isOpen: false, type: null, payload: null, loading: false });
+        }
+      } else if (!silent) {
         setQrError(data.message || 'Failed to regenerate QR code.');
+        setConfirmModal({ isOpen: false, type: null, payload: null, loading: false });
       }
     } catch (err) {
+      if (reqId !== qrFetchIdRef.current) return;
       console.error('Error regenerating QR credential:', err);
-      setQrError('Unable to regenerate QR code.');
+      if (!silent) {
+        setQrError('Unable to regenerate QR code.');
+        setConfirmModal({ isOpen: false, type: null, payload: null, loading: false });
+      }
     } finally {
-      setRegeneratingQr(false);
+      if (!silent) {
+        setRegeneratingQr(false);
+      }
     }
+  }, [buildLocalQrDataUrl, fetchEventAttendanceData, showToast]);
+
+  useEffect(() => {
+    if (!selectedEventId || !showQrModal || !eventData) return undefined;
+    setQrSecondsLeft(30);
+    const intervalId = setInterval(() => {
+      setQrSecondsLeft((prev) => {
+        if (prev <= 1) {
+          if (!regeneratingQr) {
+            regenerateQrCredential(selectedEventId, { silent: true });
+          }
+          return 30;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(intervalId);
+  }, [selectedEventId, showQrModal, eventData, regeneratingQr, regenerateQrCredential]);
+
+  const handleRegenerateQr = () => {
+    if (!selectedEventId || regeneratingQr) return;
+    setConfirmModal({
+      isOpen: true,
+      type: 'regenerate_qr',
+      payload: null,
+      loading: false,
+    });
+  };
+
+  const executeRegenerateQr = async () => {
+    if (!selectedEventId || regeneratingQr) return;
+    await regenerateQrCredential(selectedEventId, { silent: false });
   };
 
   const handleDownloadQr = () => {
@@ -292,10 +373,17 @@ export default function MyPageAttendance() {
     qrImage.src = qrDataUrl;
   };
 
-  const handleToggleAttendanceWindow = async (action) => {
-    const label = action === 'OPEN' ? 'activate' : 'deactivate';
-    if (!window.confirm(`Are you sure you want to ${label} the attendance window?`)) return;
+  const handleToggleAttendanceWindow = (action) => {
+    setConfirmModal({
+      isOpen: true,
+      type: 'window',
+      payload: action,
+      loading: false,
+    });
+  };
 
+  const executeToggleAttendanceWindow = async (action) => {
+    setConfirmModal((prev) => ({ ...prev, loading: true }));
     const token = localStorage.getItem('token');
     try {
       const response = await fetch(`${API_BASE}/events/${selectedEventId}/window`, {
@@ -309,11 +397,18 @@ export default function MyPageAttendance() {
       const data = await response.json();
       if (response.ok) {
         fetchEventAttendanceData(selectedEventId);
+        showToast(
+          'success',
+          action === 'OPEN' ? 'Attendance window activated.' : 'Attendance window deactivated.'
+        );
       } else {
-        alert(data.message || 'Action failed.');
+        showToast('error', data.message || 'Action failed.');
       }
     } catch (err) {
       console.error('Action error:', err);
+      showToast('error', 'Unable to update attendance window.');
+    } finally {
+      setConfirmModal({ isOpen: false, type: null, payload: null, loading: false });
     }
   };
 
@@ -427,7 +522,7 @@ export default function MyPageAttendance() {
   const handleSubmitCorrection = async (e) => {
     e.preventDefault();
     if (!correctionReason.trim()) {
-      alert('A reason is required for manual attendance correction.');
+      showToast('error', 'A reason is required for manual attendance correction.');
       return;
     }
 
@@ -449,11 +544,13 @@ export default function MyPageAttendance() {
         setShowCorrectionModal(false);
         setCorrectionReason('');
         fetchEventAttendanceData(selectedEventId);
+        showToast('success', 'Attendance record corrected.');
       } else {
-        alert(data.message || 'Correction failed.');
+        showToast('error', data.message || 'Correction failed.');
       }
     } catch (err) {
       console.error('Correction submission error:', err);
+      showToast('error', 'Unable to submit correction.');
     }
   };
 
@@ -465,7 +562,7 @@ export default function MyPageAttendance() {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (!response.ok) {
-        alert('Failed to export attendance CSV.');
+        showToast('error', 'Failed to export attendance CSV.');
         return;
       }
       const blob = await response.blob();
@@ -500,351 +597,327 @@ export default function MyPageAttendance() {
 
   if (loading) {
     return (
-      <MyPageDashboardLayout activeTab="attendance">
+      <MyPageManagementLayout activeTab="attendance">
         <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>
           Loading attendance module...
         </div>
-      </MyPageDashboardLayout>
+      </MyPageManagementLayout>
     );
   }
 
   return (
-    <MyPageDashboardLayout activeTab="attendance">
+    <MyPageManagementLayout activeTab="attendance">
       <div className="attendance-page-container">
-        <div className="attendance-header-card">
-          <div className="attendance-breadcrumb">
-            <span>MyPage</span> / <span className="active">Attendance</span>
-          </div>
-          <div className="attendance-title-row">
-            <div>
-              <h1>Attendance Management</h1>
-              <p>Manage static event QR codes, attendance schedules, and verified campus check-ins.</p>
+        {/* ADMIN-OVERVIEW STYLE PAGE HEADER */}
+        <div className="ov-page-header">
+          <div className="ov-page-title-block">
+            <div className="ov-breadcrumb">
+              <i className="fa-solid fa-house" aria-hidden="true"></i>
+              <span>Event Management</span>
+              <span aria-hidden="true">/</span>
+              <span className="is-current">Attendance Management</span>
             </div>
+            <h1 className="overview-title">Attendance Management</h1>
+          </div>
 
-            <div className="event-selector-box">
-              <label htmlFor="eventSelect">Select Event</label>
-              <select
-                id="eventSelect"
-                className="event-select-dropdown"
-                value={selectedEventId}
-                onChange={(e) => {
-                  setScheduleFeedback(null);
-                  setQrError('');
-                  setSelectedEventId(e.target.value);
-                }}
+          <div className="ov-page-actions">
+            <button
+              type="button"
+              className="ov-btn ov-btn-primary"
+              onClick={() => setShowQrModal(true)}
+              disabled={!selectedEventId || !eventData}
+            >
+              <i className="fa-solid fa-qrcode" aria-hidden="true"></i>
+              <span>Attendance QR</span>
+            </button>
+
+            <div className="ov-quick-actions-wrap" ref={quickActionsRef}>
+              <button
+                type="button"
+                className="ov-btn ov-btn-secondary"
+                onClick={() => setShowQuickActions((prev) => !prev)}
+                aria-expanded={showQuickActions}
               >
-                {events.length === 0 ? (
-                  <option value="">No authorized events found</option>
-                ) : (
-                  events.map((evt) => (
-                    <option key={evt.id} value={evt.id}>
-                      {evt.title} ({new Date(evt.event_date).toLocaleDateString()})
-                    </option>
-                  ))
-                )}
-              </select>
+                <i className="fa-solid fa-sliders" aria-hidden="true"></i>
+                <span>Quick Actions</span>
+                <i className="fa-solid fa-caret-down" style={{ fontSize: '0.7rem' }} aria-hidden="true"></i>
+              </button>
+
+              {showQuickActions && (
+                <div className="ov-quick-menu" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={loading}
+                    onClick={() => {
+                      setShowQuickActions(false);
+                      if (selectedEventId) {
+                        fetchEventAttendanceData(selectedEventId);
+                        fetchStaticQrCredential(selectedEventId);
+                      } else {
+                        fetchAuthorizedEvents();
+                      }
+                    }}
+                  >
+                    <i className={`fa-solid fa-rotate-right ${loading ? 'fa-spin' : ''}`} aria-hidden="true"></i>
+                    Refresh
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={!selectedEventId || !eventData}
+                    onClick={() => {
+                      setShowQuickActions(false);
+                      handleExportCSV();
+                    }}
+                  >
+                    <i className="fa-solid fa-file-csv" aria-hidden="true"></i>
+                    Export CSV
+                  </button>
+                  <div style={{ height: '1px', backgroundColor: '#e2e8f0', margin: '0.25rem 0.4rem' }} role="separator" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setShowQuickActions(false);
+                      navigate('/staff/mypage/registrations');
+                    }}
+                  >
+                    <i className="fa-solid fa-users-rectangle" aria-hidden="true"></i>
+                    Event Registrations
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setShowQuickActions(false);
+                      navigate('/staff/mypage/reports');
+                    }}
+                  >
+                    <i className="fa-solid fa-chart-column" aria-hidden="true"></i>
+                    Reports
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setShowQuickActions(false);
+                      navigate('/staff/mypage/events');
+                    }}
+                  >
+                    <i className="fa-solid fa-calendar-days" aria-hidden="true"></i>
+                    Page Events
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setShowQuickActions(false);
+                      navigate('/staff/mypage/dashboard');
+                    }}
+                  >
+                    <i className="fa-solid fa-house" aria-hidden="true"></i>
+                    Page Dashboard
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>
 
         {error && (
-          <div style={{ padding: '1rem', background: '#fef2f2', border: '1px solid #fecdd3', color: '#991b1b', borderRadius: '0.5rem' }}>
-            {error}
+          <div className="overview-alert-banner" role="alert">
+            <div className="alert-content">
+              <i className="fa-solid fa-triangle-exclamation alert-icon" aria-hidden="true"></i>
+              <span>{error}</span>
+            </div>
+          </div>
+        )}
+
+        {!eventData && events.length === 0 && (
+          <section className="ov-filter-bar-card" aria-label="Event Selector">
+            <div className="att-filter-row">
+              <div className="ov-filter-field att-event-select-field">
+                <label htmlFor="eventSelect" className="ov-filter-label">
+                  <i className="fa-solid fa-calendar-days" aria-hidden="true"></i>
+                  <span>Select Event:</span>
+                </label>
+                <select id="eventSelect" className="ov-filter-select att-event-select" value="" disabled>
+                  <option value="">No authorized events found</option>
+                </select>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {toast && (
+          <div
+            role="alert"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.75rem',
+              padding: '0.75rem 1rem',
+              borderRadius: '0.75rem',
+              backgroundColor: toast.type === 'success' ? '#ecfdf5' : '#fef2f2',
+              border: `1px solid ${toast.type === 'success' ? '#a7f3d0' : '#fecaca'}`,
+              color: toast.type === 'success' ? '#047857' : '#b91c1c',
+              fontSize: '0.84rem',
+              fontWeight: 600,
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+              <i className={`fa-solid ${toast.type === 'success' ? 'fa-circle-check' : 'fa-triangle-exclamation'}`} aria-hidden="true"></i>
+              <span>{toast.message}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              aria-label="Dismiss notification"
+              style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: '0.2rem' }}
+            >
+              <i className="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
           </div>
         )}
 
         {eventData && (
           <>
-            <div className="selected-event-card">
-              <div className="event-card-header">
-                <span className="event-category-badge">{eventData.event.category || 'General Event'}</span>
-                <span className={`status-badge ${effectiveStatus.toLowerCase()}`}>
-                  Window: {effectiveStatus}
-                </span>
-              </div>
-
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#0f172a', margin: '0 0 0.5rem 0' }}>
-                {eventData.event.title}
-              </h2>
-
-              <div className="event-info-grid">
-                <div className="event-info-item">
-                  <i className="fa-solid fa-calendar"></i>
-                  <span>{new Date(eventData.event.event_date).toLocaleString()}</span>
-                </div>
-                <div className="event-info-item">
-                  <i className="fa-solid fa-location-dot"></i>
-                  <span>{eventData.event.venue || 'Main Campus Auditorium'}</span>
-                </div>
-                <div className="event-info-item">
-                  <i className="fa-solid fa-users"></i>
-                  <span>{eventData.summary?.totalEligible || 0} Eligible Registered</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="metrics-grid">
-              <div className="metric-card present">
-                <div>
-                  <div className="metric-lbl">Present</div>
-                  <div className="metric-val">{eventData.summary?.present || 0}</div>
-                  <div className="metric-pct">{eventData.summary?.presentPct || 0}% of total</div>
-                </div>
-                <span className="metric-icon-box is-present" aria-hidden="true">
-                  <i className="fa-solid fa-circle-check"></i>
-                </span>
-              </div>
-
-              <div className="metric-card absent">
-                <div>
-                  <div className="metric-lbl">Absent</div>
-                  <div className="metric-val">{eventData.summary?.absent || 0}</div>
-                  <div className="metric-pct">{eventData.summary?.absentPct || 0}% of total</div>
-                </div>
-                <span className="metric-icon-box is-absent" aria-hidden="true">
-                  <i className="fa-solid fa-circle-xmark"></i>
-                </span>
-              </div>
-
-              <div className="metric-card unmarked">
-                <div>
-                  <div className="metric-lbl">Not Marked</div>
-                  <div className="metric-val">{eventData.summary?.unmarked || 0}</div>
-                  <div className="metric-pct">{eventData.summary?.unmarkedPct || 0}% remaining</div>
-                </div>
-                <span className="metric-icon-box is-unmarked" aria-hidden="true">
-                  <i className="fa-solid fa-clock"></i>
-                </span>
-              </div>
-            </div>
-
-            <div className="controls-card">
-              <div className="controls-top-row">
-                <div className="window-time-info">
-                  <div>
-                    <span className={`status-badge ${effectiveStatus.toLowerCase()}`}>
-                      {effectiveStatus}
-                    </span>
-                  </div>
-                  <div>
-                    <strong>Window Start:</strong>{' '}
-                    {formatDisplayDateTime(eventData.session?.scheduled_open_time || eventData.session?.open_time)}
-                  </div>
-                  <div>
-                    <strong>Window End:</strong>{' '}
-                    {formatDisplayDateTime(eventData.session?.scheduled_close_time || eventData.session?.close_time)}
-                  </div>
+            {/* ADMIN-OVERVIEW STYLE EVENT SELECTOR & WINDOW CONTROL BAR */}
+            <section className="ov-filter-bar-card" aria-label="Event Selector and Attendance Window Controls">
+              <div className="att-filter-row">
+                <div className="ov-filter-field att-event-select-field">
+                  <label htmlFor="eventSelect" className="ov-filter-label">
+                    <i className="fa-solid fa-calendar-days" aria-hidden="true"></i>
+                    <span>Select Event:</span>
+                  </label>
+                  <select
+                    id="eventSelect"
+                    className="ov-filter-select att-event-select"
+                    value={selectedEventId}
+                    onChange={(e) => {
+                      setScheduleFeedback(null);
+                      setQrError('');
+                      setSelectedEventId(e.target.value);
+                    }}
+                  >
+                    {events.map((evt) => (
+                      <option key={evt.id} value={evt.id}>
+                        {evt.title} ({new Date(evt.event_date).toLocaleDateString()})
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
-                <div className="action-buttons-group">
+                <div className="att-window-actions">
                   {effectiveStatus !== 'ACTIVE' ? (
                     <button
                       type="button"
-                      className="btn-primary-maroon"
+                      className="ov-btn ov-btn-primary"
                       onClick={() => handleToggleAttendanceWindow('OPEN')}
                     >
-                      <i className="fa-solid fa-circle-play"></i> Activate Attendance
+                      <i className="fa-solid fa-circle-play" aria-hidden="true"></i>
+                      <span>Activate Attendance</span>
                     </button>
                   ) : (
                     <button
                       type="button"
-                      className="btn-secondary-outline"
+                      className="ov-btn ov-btn-deep"
                       onClick={() => handleToggleAttendanceWindow('CLOSE')}
                     >
-                      <i className="fa-solid fa-circle-stop"></i> Deactivate Attendance
+                      <i className="fa-solid fa-circle-stop" aria-hidden="true"></i>
+                      <span>Deactivate Attendance</span>
                     </button>
                   )}
                 </div>
               </div>
+            </section>
 
-              <form className="schedule-window-form" onSubmit={handleSaveSchedule}>
-                <div className="schedule-window-header">
-                  <span className="schedule-window-title">
-                    <i className="fa-solid fa-clock"></i> Schedule Window
-                  </span>
-                  <span className="schedule-window-hint">
-                    Optional: automatically activates and closes check-ins at your chosen times.
-                  </span>
-                </div>
-
-                <div className="schedule-inputs-row">
-                  <label className="schedule-field">
-                    <span>Schedule Start</span>
-                    <input
-                      type="datetime-local"
-                      value={scheduleStart}
-                      onChange={(e) => setScheduleStart(e.target.value)}
-                    />
-                  </label>
-
-                  <label className="schedule-field">
-                    <span>Schedule End</span>
-                    <input
-                      type="datetime-local"
-                      value={scheduleEnd}
-                      onChange={(e) => setScheduleEnd(e.target.value)}
-                    />
-                  </label>
-
-                  <div className="schedule-actions">
-                    <button
-                      type="submit"
-                      className="btn-secondary-outline"
-                      style={{ borderColor: '#7B0D1E', color: '#7B0D1E' }}
-                      disabled={scheduleSaving}
-                    >
-                      <i className="fa-solid fa-floppy-disk"></i> {scheduleSaving ? 'Saving...' : 'Save Schedule'}
-                    </button>
-                    {hasSavedSchedule && (
-                      <button
-                        type="button"
-                        className="btn-secondary-outline"
-                        onClick={handleClearSchedule}
-                        disabled={scheduleSaving}
-                      >
-                        <i className="fa-solid fa-xmark"></i> Clear Schedule
-                      </button>
-                    )}
+            {/* ADMIN-OVERVIEW STYLE 4-COLUMN KPI CARDS */}
+            <section className="att-kpi-grid" aria-label="Attendance Key Performance Indicators">
+              <div className="ov-kpi-card att-kpi-static">
+                <div className="ov-kpi-top">
+                  <span className="ov-kpi-label">Total Eligible</span>
+                  <div className="ov-kpi-icon ov-icon-maroon" aria-hidden="true">
+                    <i className="fa-solid fa-users"></i>
                   </div>
                 </div>
-
-                {scheduleFeedback && (
-                  <div className={`schedule-feedback ${scheduleFeedback.type}`}>
-                    {scheduleFeedback.text}
-                  </div>
-                )}
-              </form>
-            </div>
-
-            <div className="attendance-nav-tabs-wrapper">
-              <div className="attendance-nav-tabs">
-                <button
-                  className={`tab-item ${activeTab === 'overview' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('overview')}
-                >
-                  Overview
-                </button>
-                <button
-                  className={`tab-item ${activeTab === 'qr' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('qr')}
-                >
-                  Attendance QR
-                </button>
-                <button
-                  className={`tab-item ${activeTab === 'records' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('records')}
-                >
-                  Attendance Records
-                </button>
-                <button
-                  className={`tab-item ${activeTab === 'reports' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('reports')}
-                >
-                  Reports
-                </button>
+                <div className="ov-kpi-value ov-val-maroon">
+                  {(eventData.summary?.totalEligible || 0).toLocaleString()}
+                </div>
+                <div className="ov-kpi-subtext-line">
+                  <span>Registered Students</span>
+                </div>
               </div>
-            </div>
 
-            {activeTab === 'overview' && (
-              <div className="overview-guidelines-card">
-                <h3>Attendance Guidelines</h3>
-                <ul className="overview-guidelines-list">
-                  <li>
-                    <strong>Static Shareable QR:</strong> Each event has one persistent QR code available in the <em>Attendance QR</em> tab even before the session starts, so you can download or screenshot it for assistants in advance. Regenerating the QR immediately invalidates prior copies.
-                  </li>
-                  <li>
-                    <strong>Manual or Scheduled Activation:</strong> Students can only check in while the window is <strong>ACTIVE</strong> — either activated manually or during your saved schedule window.
-                  </li>
-                  <li>
-                    <strong>On-Campus Verification:</strong> Student scans require device location verification within the <strong>WMSU Main Campus</strong> geofence.
-                  </li>
-                  <li>
-                    <strong>Automatic Absent Marking:</strong> When an active window closes (manually or at the scheduled end time), any eligible registered student who did not check in is automatically recorded as <strong>Absent</strong>.
-                  </li>
-                </ul>
-              </div>
-            )}
-
-            {activeTab === 'qr' && (
-              <div className="qr-display-container">
-                <h3 style={{ margin: 0, fontSize: '1.125rem', color: '#0f172a' }}>Static Event Attendance QR</h3>
-                <p style={{ fontSize: '0.875rem', color: '#64748b', margin: 0 }}>
-                  Display, download, or share this event QR with event assistants. Scans are accepted only when attendance is active.
-                </p>
-
-                {effectiveStatus === 'ACTIVE' && (
-                  <div className="qr-status-banner active">
+              <div className="ov-kpi-card att-kpi-static att-kpi-present">
+                <div className="ov-kpi-top">
+                  <span className="ov-kpi-label">Present</span>
+                  <div className="ov-kpi-icon" aria-hidden="true">
                     <i className="fa-solid fa-circle-check"></i>
-                    <span>Active — accepting on-campus scans (WMSU Main Campus)</span>
                   </div>
-                )}
-
-                {effectiveStatus === 'SCHEDULED' && (
-                  <div className="qr-status-banner scheduled">
-                    <i className="fa-solid fa-clock"></i>
-                    <span>
-                      Scheduled ({formatDisplayDateTime(eventData.session?.scheduled_open_time)} – {formatDisplayDateTime(eventData.session?.scheduled_close_time)}) — safe to screenshot &amp; share with assistants now; students cannot scan until it starts.
-                    </span>
-                  </div>
-                )}
-
-                {effectiveStatus === 'CLOSED' && (
-                  <div className="qr-status-banner closed">
-                    <i className="fa-solid fa-circle-pause"></i>
-                    <span>
-                      Inactive — safe to screenshot &amp; share with assistants now; students cannot scan until you activate it or set a schedule.
-                    </span>
-                  </div>
-                )}
-
-                <div className="qr-box">
-                  {qrLoading ? (
-                    <p style={{ padding: '2rem', color: '#64748b', margin: 0 }}>Generating QR Code...</p>
-                  ) : qrDataUrl ? (
-                    <img
-                      src={qrDataUrl}
-                      alt="Static Event Attendance QR Code"
-                      className="qr-rendered-image"
-                    />
-                  ) : (
-                    <p style={{ padding: '2rem', color: '#dc2626', margin: 0 }}>
-                      {qrError || 'QR Credential Unavailable'}
-                    </p>
-                  )}
                 </div>
-
-                {qrCreatedAt && (
-                  <div className="qr-meta-timestamp">
-                    QR Credential Issued: {formatDisplayDateTime(qrCreatedAt)}
-                  </div>
-                )}
-
-                {qrError && qrDataUrl && (
-                  <div className="schedule-feedback error">{qrError}</div>
-                )}
-
-                <div className="qr-actions-row">
-                  <button
-                    type="button"
-                    className="btn-primary-maroon"
-                    onClick={handleDownloadQr}
-                    disabled={!qrDataUrl || qrLoading}
-                  >
-                    <i className="fa-solid fa-download"></i> Download QR
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-secondary-outline"
-                    onClick={handleRegenerateQr}
-                    disabled={qrLoading || regeneratingQr}
-                  >
-                    <i className="fa-solid fa-rotate"></i> {regeneratingQr ? 'Regenerating...' : 'Regenerate QR'}
-                  </button>
+                <div className="ov-kpi-value">
+                  {(eventData.summary?.present || 0).toLocaleString()}
+                </div>
+                <div className="ov-kpi-subtext-line">
+                  <span>{eventData.summary?.presentPct || 0}% of total</span>
                 </div>
               </div>
-            )}
 
-            {activeTab === 'records' && (() => {
+              <div className="ov-kpi-card att-kpi-static att-kpi-absent">
+                <div className="ov-kpi-top">
+                  <span className="ov-kpi-label">Absent</span>
+                  <div className="ov-kpi-icon" aria-hidden="true">
+                    <i className="fa-solid fa-circle-xmark"></i>
+                  </div>
+                </div>
+                <div className="ov-kpi-value">
+                  {(eventData.summary?.absent || 0).toLocaleString()}
+                </div>
+                <div className="ov-kpi-subtext-line">
+                  <span>{eventData.summary?.absentPct || 0}% of total</span>
+                </div>
+              </div>
+
+              <div className="ov-kpi-card att-kpi-static att-kpi-unmarked">
+                <div className="ov-kpi-top">
+                  <span className="ov-kpi-label">Not Marked</span>
+                  <div className="ov-kpi-icon" aria-hidden="true">
+                    <i className="fa-solid fa-clock"></i>
+                  </div>
+                </div>
+                <div className="ov-kpi-value">
+                  {(eventData.summary?.unmarked || 0).toLocaleString()}
+                </div>
+                <div className="ov-kpi-subtext-line">
+                  <span>{eventData.summary?.unmarkedPct || 0}% remaining</span>
+                </div>
+              </div>
+            </section>
+
+            {/* ADMIN-OVERVIEW SECTION HEADER BAR */}
+            <div className="ov-section-bar">
+              <div className="ov-section-heading">
+                <h2>Attendance Workspace</h2>
+              </div>
+
+              <div className="ov-section-connector" aria-hidden="true">
+                <span className="ov-connector-dot" />
+                <span className="ov-connector-line" />
+                <span className="ov-connector-pill" />
+                <span className="ov-connector-line" />
+                <span className="ov-connector-dot" />
+              </div>
+
+              <div className="ov-scope-pill">
+                <i className="fa-solid fa-shield-halved" aria-hidden="true"></i>
+                <span>Status: {effectiveStatus}</span>
+              </div>
+            </div>
+
+            {(() => {
               const totalRecords = filteredRecords.length;
               const totalPages = Math.max(1, Math.ceil(totalRecords / RECORDS_PAGE_SIZE));
               const safePage = Math.min(recordsPage, totalPages);
@@ -852,33 +925,53 @@ export default function MyPageAttendance() {
               const paginatedRecords = filteredRecords.slice(startIdx, startIdx + RECORDS_PAGE_SIZE);
 
               return (
-              <div className="records-table-container">
-                <div className="records-filter-bar">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.45rem 0.8rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', backgroundColor: '#f8fafc', flex: '1 1 260px' }}>
-                    <i className="fa-solid fa-magnifying-glass" style={{ color: '#94a3b8', fontSize: '0.825rem' }}></i>
-                    <input
-                      type="text"
-                      placeholder="Search by student name or ID..."
-                      value={searchTerm}
-                      onChange={(e) => { setSearchTerm(e.target.value); setRecordsPage(1); }}
-                      style={{ flex: 1, border: 'none', outline: 'none', backgroundColor: 'transparent', fontSize: '0.84rem', color: '#0f172a', minWidth: 0 }}
-                    />
+              <div className="ov-card ov-activity-card">
+                <div className="ov-activity-header">
+                  <div className="ov-card-heading-group">
+                    <h3 className="ov-card-title">Student Attendance Records</h3>
+                    <p className="ov-card-desc">
+                      {totalRecords} {totalRecords === 1 ? 'student' : 'students'} matching current filters
+                    </p>
                   </div>
 
-                  <select
-                    value={statusFilter}
-                    onChange={(e) => { setStatusFilter(e.target.value); setRecordsPage(1); }}
-                    style={{ padding: '0.5rem 0.75rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', fontSize: '0.84rem', fontWeight: 500, color: '#0f172a' }}
-                  >
-                    <option value="ALL">All Statuses</option>
-                    <option value="PRESENT">Present</option>
-                    <option value="ABSENT">Absent</option>
-                    <option value="NOT_MARKED">Not Marked</option>
-                  </select>
+                  <div className="att-records-controls">
+                    <div className="ov-search-input-wrap att-records-search">
+                      <i className="fa-solid fa-magnifying-glass ov-search-leading-icon" aria-hidden="true"></i>
+                      <input
+                        type="text"
+                        className="ov-search-input"
+                        placeholder="Search by student name or ID..."
+                        value={searchTerm}
+                        onChange={(e) => { setSearchTerm(e.target.value); setRecordsPage(1); }}
+                      />
+                      {searchTerm && (
+                        <button
+                          type="button"
+                          className="ov-search-clear-btn"
+                          onClick={() => { setSearchTerm(''); setRecordsPage(1); }}
+                          aria-label="Clear search"
+                        >
+                          <i className="fa-solid fa-xmark" aria-hidden="true"></i>
+                        </button>
+                      )}
+                    </div>
+
+                    <select
+                      className="ov-filter-select"
+                      value={statusFilter}
+                      onChange={(e) => { setStatusFilter(e.target.value); setRecordsPage(1); }}
+                      aria-label="Filter by attendance status"
+                    >
+                      <option value="ALL">All Statuses</option>
+                      <option value="PRESENT">Present</option>
+                      <option value="ABSENT">Absent</option>
+                      <option value="NOT_MARKED">Not Marked</option>
+                    </select>
+                  </div>
                 </div>
 
-                <div className="table-responsive-wrapper">
-                  <table className="records-table">
+                <div className="table-responsive">
+                  <table className="ov-activity-table">
                     <thead>
                       <tr>
                         <th>Student ID</th>
@@ -906,7 +999,7 @@ export default function MyPageAttendance() {
                       ) : (
                         paginatedRecords.map((r) => (
                           <tr key={r.id}>
-                            <td>{r.student_id || 'N/A'}</td>
+                            <td style={{ fontWeight: 600 }}>{r.student_id || 'N/A'}</td>
                             <td style={{ fontWeight: 600, color: '#0f172a' }}>{r.student_name}</td>
                             <td>
                               <span className={`status-badge ${r.status.toLowerCase()}`}>
@@ -916,15 +1009,16 @@ export default function MyPageAttendance() {
                             <td>{r.checkin_time ? new Date(r.checkin_time).toLocaleTimeString() : '—'}</td>
                             <td style={{ textAlign: 'right' }}>
                               <button
-                                className="btn-secondary-outline"
-                                style={{ padding: '0.3rem 0.7rem', fontSize: '0.75rem', borderRadius: '9999px' }}
+                                type="button"
+                                className="ov-btn ov-btn-secondary ov-btn-sm"
                                 onClick={() => {
                                   setSelectedRecord(r);
                                   setCorrectionStatus(r.status);
                                   setShowCorrectionModal(true);
                                 }}
                               >
-                                Correct
+                                <i className="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                                <span>Correct</span>
                               </button>
                             </td>
                           </tr>
@@ -934,79 +1028,140 @@ export default function MyPageAttendance() {
                   </table>
                 </div>
 
-                {totalRecords > 0 && (
-                  <div style={{ padding: '0.75rem 1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #e2e8f0', backgroundColor: '#f8fafc', fontSize: '0.8rem', gap: '0.75rem', flexWrap: 'wrap' }}>
-                    <span style={{ color: '#64748b', fontWeight: 500 }}>
-                      Showing <strong style={{ color: '#0f172a' }}>{startIdx + 1}</strong>–
-                      <strong style={{ color: '#0f172a' }}>{Math.min(startIdx + RECORDS_PAGE_SIZE, totalRecords)}</strong> of{' '}
-                      <strong style={{ color: '#0f172a' }}>{totalRecords}</strong>
-                    </span>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                      <button
-                        type="button"
-                        disabled={safePage <= 1}
-                        onClick={() => setRecordsPage((p) => Math.max(1, p - 1))}
-                        style={{ padding: '0.32rem 0.65rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: safePage <= 1 ? '#94a3b8' : '#334155', fontSize: '0.78rem', fontWeight: 600, cursor: safePage <= 1 ? 'not-allowed' : 'pointer' }}
-                      >
-                        Prev
-                      </button>
-                      {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => {
-                        const isActive = pageNum === safePage;
-                        return (
-                          <button
-                            key={pageNum}
-                            type="button"
-                            onClick={() => setRecordsPage(pageNum)}
-                            style={{ minWidth: '1.85rem', padding: '0.32rem 0.5rem', borderRadius: '0.4rem', border: isActive ? '1px solid #7B0D1E' : '1px solid #cbd5e1', backgroundColor: isActive ? '#7B0D1E' : '#ffffff', color: isActive ? '#ffffff' : '#334155', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer' }}
-                          >
-                            {pageNum}
-                          </button>
-                        );
-                      })}
-                      <button
-                        type="button"
-                        disabled={safePage >= totalPages}
-                        onClick={() => setRecordsPage((p) => Math.min(totalPages, p + 1))}
-                        style={{ padding: '0.32rem 0.65rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: safePage >= totalPages ? '#94a3b8' : '#334155', fontSize: '0.78rem', fontWeight: 600, cursor: safePage >= totalPages ? 'not-allowed' : 'pointer' }}
-                      >
-                        Next
-                      </button>
-                    </div>
-                  </div>
-                )}
+                <Pagination
+                  currentPage={safePage}
+                  totalPages={totalPages}
+                  totalRecords={totalRecords}
+                  pageSize={RECORDS_PAGE_SIZE}
+                  onPageChange={(page) => setRecordsPage(page)}
+                  itemLabel="students"
+                />
               </div>
               );
             })()}
+          </>
+        )}
 
-            {activeTab === 'reports' && (
-              <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '0.75rem', border: '1px solid #e2e8f0' }}>
-                <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: '0 0 0.5rem 0' }}>Export Attendance Report</h3>
-                <p style={{ fontSize: '0.875rem', color: '#475569', marginBottom: '1.25rem', lineHeight: 1.5 }}>
-                  Download official attendance CSV for <strong>{eventData.event.title}</strong> including all verified check-in timestamps and audit corrections.
-                </p>
-                <button className="btn-primary-maroon" onClick={handleExportCSV}>
-                  <i className="fa-solid fa-file-csv"></i> Export Attendance CSV
+        {showQrModal && eventData && (
+          <div
+            className="modal-overlay"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowQrModal(false);
+            }}
+          >
+            <div className="modal-content att-qr-modal" role="dialog" aria-modal="true" aria-labelledby="att-qr-modal-title">
+              <div className="att-qr-modal-header">
+                <div className="att-qr-modal-title-wrap">
+                  <span className="att-qr-modal-icon" aria-hidden="true">
+                    <i className="fa-solid fa-qrcode"></i>
+                  </span>
+                  <div className="ov-card-heading-group" style={{ minWidth: 0 }}>
+                    <h3 id="att-qr-modal-title" className="ov-card-title">Event Attendance QR</h3>
+                    <p className="ov-card-desc" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {eventData.event.title}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="ov-btn ov-btn-ghost ov-btn-sm"
+                  onClick={() => setShowQrModal(false)}
+                  aria-label="Close QR modal"
+                >
+                  <i className="fa-solid fa-xmark" aria-hidden="true"></i>
                 </button>
               </div>
-            )}
-          </>
+
+              <div className="att-qr-modal-body">
+                <div className="att-qr-meta-strip">
+                  <span className={`status-badge ${effectiveStatus.toLowerCase()}`}>
+                    {effectiveStatus === 'ACTIVE' && <span className="att-live-dot" aria-hidden="true" />}
+                    <span>Window: {effectiveStatus}</span>
+                  </span>
+                  <span className="ov-scope-pill">
+                    <i className="fa-solid fa-rotate" aria-hidden="true"></i>
+                    <span>Auto-refresh in {qrSecondsLeft}s</span>
+                  </span>
+                </div>
+
+                <div className="qr-box">
+                  {qrLoading ? (
+                    <p style={{ padding: '3rem 2rem', color: '#64748b', margin: 0 }}>Generating QR Code...</p>
+                  ) : qrDataUrl ? (
+                    <img
+                      src={qrDataUrl}
+                      alt="Event Attendance QR Code"
+                      className="qr-rendered-image"
+                    />
+                  ) : (
+                    <p style={{ padding: '3rem 2rem', color: '#dc2626', margin: 0 }}>
+                      {qrError || 'QR Credential Unavailable'}
+                    </p>
+                  )}
+                </div>
+
+                {qrError && qrDataUrl && (
+                  <div className="schedule-feedback error">{qrError}</div>
+                )}
+              </div>
+
+              <div className="att-qr-modal-footer">
+                <button
+                  type="button"
+                  className="ov-btn ov-btn-ghost"
+                  onClick={() => setShowQrModal(false)}
+                >
+                  Close
+                </button>
+                <div className="qr-actions-row">
+                  <button
+                    type="button"
+                    className="ov-btn ov-btn-secondary"
+                    onClick={handleRegenerateQr}
+                    disabled={qrLoading || regeneratingQr}
+                  >
+                    <i className="fa-solid fa-rotate" aria-hidden="true"></i>
+                    <span>{regeneratingQr ? 'Regenerating...' : 'Regenerate QR'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="ov-btn ov-btn-primary"
+                    onClick={handleDownloadQr}
+                    disabled={!qrDataUrl || qrLoading}
+                  >
+                    <i className="fa-solid fa-download" aria-hidden="true"></i>
+                    <span>Download QR</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
         )}
 
         {showCorrectionModal && selectedRecord && (
           <div className="modal-overlay">
             <div className="modal-content">
-              <h3 style={{ margin: '0 0 0.5rem 0', fontSize: '1.125rem' }}>Correct Attendance Record</h3>
-              <p style={{ fontSize: '0.8125rem', color: '#64748b', marginBottom: '1rem' }}>
-                Student: <strong>{selectedRecord.student_name}</strong> ({selectedRecord.student_id})
-              </p>
+              <div className="ov-card-header" style={{ marginBottom: '0.85rem' }}>
+                <div className="ov-card-heading-group">
+                  <h3 className="ov-card-title">Correct Attendance Record</h3>
+                  <p className="ov-card-desc">
+                    Student: <strong>{selectedRecord.student_name}</strong> ({selectedRecord.student_id})
+                  </p>
+                </div>
+              </div>
 
               <form onSubmit={handleSubmitCorrection}>
-                <div style={{ marginBottom: '1rem' }}>
-                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.25rem' }}>New Status</label>
+                <div className="ov-filter-field" style={{ marginBottom: '1rem' }}>
+                  <label htmlFor="att-correction-status" className="ov-filter-label">
+                    <i className="fa-solid fa-user-check" aria-hidden="true"></i>
+                    <span>New Status</span>
+                  </label>
                   <select
+                    id="att-correction-status"
+                    className="ov-filter-select"
                     value={correctionStatus}
                     onChange={(e) => setCorrectionStatus(e.target.value)}
-                    style={{ width: '100%', padding: '0.5rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1' }}
+                    style={{ width: '100%' }}
                   >
                     <option value="PRESENT">PRESENT</option>
                     <option value="ABSENT">ABSENT</option>
@@ -1014,33 +1169,85 @@ export default function MyPageAttendance() {
                   </select>
                 </div>
 
-                <div style={{ marginBottom: '1rem' }}>
-                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.25rem' }}>
-                    Reason for Correction (Required)
+                <div className="ov-filter-field" style={{ marginBottom: '1.15rem' }}>
+                  <label htmlFor="att-correction-reason" className="ov-filter-label">
+                    <i className="fa-solid fa-comment-dots" aria-hidden="true"></i>
+                    <span>Reason for Correction (Required)</span>
                   </label>
                   <textarea
+                    id="att-correction-reason"
+                    className="att-modal-textarea"
                     rows="3"
                     value={correctionReason}
                     onChange={(e) => setCorrectionReason(e.target.value)}
                     placeholder="e.g., Student scanned late due to system delay..."
-                    style={{ width: '100%', padding: '0.5rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1' }}
                     required
                   ></textarea>
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', flexWrap: 'wrap' }}>
-                  <button type="button" className="btn-secondary-outline" onClick={() => setShowCorrectionModal(false)}>
+                  <button
+                    type="button"
+                    className="ov-btn ov-btn-secondary"
+                    onClick={() => setShowCorrectionModal(false)}
+                  >
                     Cancel
                   </button>
-                  <button type="submit" className="btn-primary-maroon">
-                    Submit Correction
+                  <button type="submit" className="ov-btn ov-btn-primary">
+                    <i className="fa-solid fa-check" aria-hidden="true"></i>
+                    <span>Submit Correction</span>
                   </button>
                 </div>
               </form>
             </div>
           </div>
         )}
+
+        <ConfirmationModal
+          isOpen={confirmModal.isOpen}
+          title={
+            confirmModal.type === 'regenerate_qr'
+              ? 'Regenerate Event QR Code?'
+              : confirmModal.payload === 'OPEN'
+              ? 'Activate Attendance Window?'
+              : 'Deactivate Attendance Window?'
+          }
+          itemName={eventData?.event?.title || ''}
+          variant={
+            confirmModal.type === 'regenerate_qr'
+              ? 'warning'
+              : confirmModal.payload === 'OPEN'
+              ? 'primary'
+              : 'danger'
+          }
+          confirmText={
+            confirmModal.type === 'regenerate_qr'
+              ? 'Regenerate QR'
+              : confirmModal.payload === 'OPEN'
+              ? 'Activate'
+              : 'Deactivate'
+          }
+          cancelText="Cancel"
+          loading={confirmModal.loading}
+          message={
+            confirmModal.type === 'regenerate_qr'
+              ? 'Any previously shared QR screenshots will immediately stop working.'
+              : `Are you sure you want to ${confirmModal.payload === 'OPEN' ? 'activate' : 'deactivate'} the attendance window for this event?`
+          }
+          onConfirm={() => {
+            if (confirmModal.type === 'regenerate_qr') {
+              executeRegenerateQr();
+            } else if (confirmModal.type === 'window') {
+              executeToggleAttendanceWindow(confirmModal.payload);
+            }
+          }}
+          onCancel={() => {
+            if (!confirmModal.loading) {
+              setConfirmModal({ isOpen: false, type: null, payload: null, loading: false });
+            }
+          }}
+        />
       </div>
-    </MyPageDashboardLayout>
+    </MyPageManagementLayout>
   );
 }

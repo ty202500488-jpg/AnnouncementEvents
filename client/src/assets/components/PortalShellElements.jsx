@@ -40,6 +40,11 @@ export function buildPortalProfileMenuItems({
   items.push(
     ...extraItems,
     {
+      label: 'Following',
+      href: isStaff ? '/staff/following' : '/student/following',
+      icon: 'fa-solid fa-building-columns',
+    },
+    {
       label: 'Settings',
       href: isStaff ? '/staff/settings' : '/student/settings',
       icon: 'fa-solid fa-gear',
@@ -255,8 +260,15 @@ export function PortalNavbar({
             <img
               src={logo}
               alt="CRIMSON Logo"
+              className="fb-brand-img"
               style={{ height: '48px', width: '48px', objectFit: 'contain', borderRadius: '50%' }}
             />
+            <span
+              className="fb-brand-wordmark"
+              style={{ fontFamily: "'Unbounded', sans-serif", fontWeight: 800, letterSpacing: '0.05em' }}
+            >
+              CRIM<span className="fb-brand-accent">SON</span>
+            </span>
           </a>
         </div>
 
@@ -467,24 +479,23 @@ export function PortalNavbar({
           </div>
 
           {/* Profile Dropdown */}
-          <div ref={profileDropdownRef} style={{ position: 'relative', flexShrink: 0, minWidth: 0 }}>
+          <div
+            ref={profileDropdownRef}
+            className="fb-profile-dropdown-wrap"
+            style={{ position: 'relative', flexShrink: 0, minWidth: 0, display: 'flex', alignItems: 'center' }}
+          >
             <button
               type="button"
               className="profile-btn fb-profile-trigger"
               onClick={onToggleProfileDropdown}
               aria-expanded={showProfileDropdown}
-              aria-label="Account menu"
+              aria-label={`Account menu for ${profileTitle || 'user'}`}
+              title={profileTitle ? `${profileTitle}${profileSubtitle ? ` · ${profileSubtitle}` : ''}` : 'Account menu'}
             >
               <span className="fb-avatar-badge" aria-hidden="true">{profileInitials}</span>
-              <div className="profile-details-text" style={{ textAlign: 'left', minWidth: 0, overflow: 'hidden' }}>
-                <div style={{ fontWeight: 600, color: 'var(--slate-800)', fontSize: '0.8125rem', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {profileTitle}
-                </div>
-                <div className="user-program" style={{ fontSize: '10px', color: 'var(--slate-500)', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {profileSubtitle}
-                </div>
-              </div>
-              <i className="fa-solid fa-chevron-down" style={{ color: 'var(--slate-400)', fontSize: '10px', flexShrink: 0 }}></i>
+              <span className="fb-profile-chevron-badge" aria-hidden="true">
+                <i className="fa-solid fa-chevron-down"></i>
+              </span>
             </button>
 
             {showProfileDropdown && (
@@ -1243,7 +1254,11 @@ export function EventRegisterButton({
   isRegistering = false,
   onToggleRegister = null,
   userAttendanceStatus = null,
+  compactOnMobile = true,
+  solidPrimary = false,
 }) {
+  const responsiveBtnClass = compactOnMobile ? 'fb-event-reg-btn' : '';
+  const responsiveLabelClass = compactOnMobile ? 'fb-event-reg-label' : '';
   const effectiveStatus = registrationStatus || (isRegistered ? 'Registered' : null);
   const normStatus = String(effectiveStatus || '').toLowerCase();
   const isConfirmed = normStatus === 'registered' || normStatus === 'attended';
@@ -1255,6 +1270,9 @@ export function EventRegisterButton({
   if (requiresRegistration === false) {
     return (
       <span
+        className={responsiveBtnClass}
+        title="No Registration Required"
+        aria-label="No Registration Required"
         style={{
           display: 'inline-flex',
           alignItems: 'center',
@@ -1268,8 +1286,8 @@ export function EventRegisterButton({
           fontWeight: 600,
         }}
       >
-        <i className="fa-solid fa-door-open"></i>
-        <span>No Registration Required</span>
+        <i className="fa-solid fa-door-open" aria-hidden="true"></i>
+        <span className={responsiveLabelClass}>No Registration Required</span>
       </span>
     );
   }
@@ -1279,6 +1297,9 @@ export function EventRegisterButton({
   if (isConfirmed) {
     return isAttended ? (
       <span
+        className={responsiveBtnClass}
+        title="Attended"
+        aria-label="Attended"
         style={{
           display: 'inline-flex',
           alignItems: 'center',
@@ -1292,14 +1313,17 @@ export function EventRegisterButton({
           fontWeight: 600,
         }}
       >
-        <i className="fa-solid fa-circle-check"></i>
-        <span>Attended</span>
+        <i className="fa-solid fa-circle-check" aria-hidden="true"></i>
+        <span className={responsiveLabelClass}>Attended</span>
       </span>
     ) : (
       <button
         type="button"
+        className={responsiveBtnClass}
         onClick={onToggleRegister}
         disabled={isRegistering}
+        title="Unregister"
+        aria-label="Unregister"
         style={{
           background: 'transparent',
           border: '1px solid #fecdd3',
@@ -1315,11 +1339,11 @@ export function EventRegisterButton({
         }}
       >
         {isRegistering ? (
-          <i className="fa-solid fa-spinner fa-spin"></i>
+          <i className="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
         ) : (
           <>
-            <i className="fa-solid fa-circle-xmark"></i>
-            <span>Unregister</span>
+            <i className="fa-solid fa-circle-xmark" aria-hidden="true"></i>
+            <span className={responsiveLabelClass}>Unregister</span>
           </>
         )}
       </button>
@@ -1330,6 +1354,9 @@ export function EventRegisterButton({
     return (
       <>
         <span
+          className={responsiveBtnClass}
+          title="Pending Approval"
+          aria-label="Pending Approval"
           style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -1343,13 +1370,16 @@ export function EventRegisterButton({
             fontWeight: 600,
           }}
         >
-          <i className="fa-solid fa-clock"></i>
-          <span>Pending Approval</span>
+          <i className="fa-solid fa-clock" aria-hidden="true"></i>
+          <span className={responsiveLabelClass}>Pending Approval</span>
         </span>
         <button
           type="button"
+          className={responsiveBtnClass}
           onClick={onToggleRegister}
           disabled={isRegistering}
+          title="Cancel Request"
+          aria-label="Cancel Request"
           style={{
             background: 'transparent',
             border: '1px solid #cbd5e1',
@@ -1365,9 +1395,12 @@ export function EventRegisterButton({
           }}
         >
           {isRegistering ? (
-            <i className="fa-solid fa-spinner fa-spin"></i>
+            <i className="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
           ) : (
-            <span>Cancel Request</span>
+            <>
+              <i className="fa-solid fa-xmark" aria-hidden="true"></i>
+              <span className={responsiveLabelClass}>Cancel Request</span>
+            </>
           )}
         </button>
       </>
@@ -1378,7 +1411,10 @@ export function EventRegisterButton({
     return (
       <button
         type="button"
+        className={responsiveBtnClass}
         disabled
+        title="Event Full"
+        aria-label="Event Full"
         style={{
           backgroundColor: '#f1f5f9',
           color: '#64748b',
@@ -1393,8 +1429,8 @@ export function EventRegisterButton({
           gap: '0.35rem',
         }}
       >
-        <i className="fa-solid fa-ban"></i>
-        <span>Event Full</span>
+        <i className="fa-solid fa-ban" aria-hidden="true"></i>
+        <span className={responsiveLabelClass}>Event Full</span>
       </button>
     );
   }
@@ -1402,13 +1438,16 @@ export function EventRegisterButton({
   return (
     <button
       type="button"
+      className={responsiveBtnClass}
       onClick={onToggleRegister}
       disabled={isRegistering}
+      title="Register"
+      aria-label="Register"
       style={{
-        background: 'transparent',
-        border: '1px solid #7B0D1E',
-        color: '#7B0D1E',
-        padding: '0.45rem 0.875rem',
+        background: solidPrimary ? '#881337' : 'transparent',
+        border: solidPrimary ? '1px solid #881337' : '1px solid #7B0D1E',
+        color: solidPrimary ? '#ffffff' : '#7B0D1E',
+        padding: '0.45rem 0.95rem',
         borderRadius: '0.5rem',
         fontSize: '0.8rem',
         fontWeight: 600,
@@ -1420,14 +1459,207 @@ export function EventRegisterButton({
       }}
     >
       {isRegistering ? (
-        <i className="fa-solid fa-spinner fa-spin"></i>
+        <i className="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
       ) : (
         <>
-          <i className="fa-solid fa-circle-plus"></i>
-          <span>Register</span>
+          <i className="fa-solid fa-circle-plus" aria-hidden="true"></i>
+          <span className={responsiveLabelClass}>Register</span>
         </>
       )}
     </button>
+  );
+}
+
+/**
+ * Shared Event Details Modal shown when clicking an event card in the feed.
+ */
+export function EventDetailsModal({
+  event,
+  onClose,
+  onToggleRegister,
+  isRegistering = false,
+}) {
+  useEffect(() => {
+    if (!event) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [event, onClose]);
+
+  if (!event) return null;
+
+  const deptName = event.department_name || event.page_name || 'University Event';
+  const postImage = event.image_url || event.image || null;
+  const currentRegistered = event.registered_count ?? event.current_registered ?? 0;
+  const maxCapacity = event.max_capacity || event.capacity || 'Unlimited';
+  const eventDate = formatPostTimestamp(event.event_date || event.date || event.created_at);
+
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={event.title || event.event_title || 'Event Details'}
+      onClick={onClose}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 1200,
+        backgroundColor: 'rgba(15, 23, 42, 0.58)',
+        backdropFilter: 'blur(4px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '1rem',
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: '100%',
+          maxWidth: '680px',
+          maxHeight: '90vh',
+          backgroundColor: '#ffffff',
+          borderRadius: '1rem',
+          border: '1px solid #e2e8f0',
+          boxShadow: '0 24px 55px rgba(15, 23, 42, 0.24)',
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.75rem',
+            padding: '1rem 1.25rem',
+            borderBottom: '1px solid #e2e8f0',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
+            <PostPageAvatar
+              avatarUrl={event.page_avatar_url || event.avatar_url}
+              label={deptName}
+              fallbackCode={event.code || event.department_code}
+              size="2.5rem"
+            />
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {deptName}
+              </div>
+              <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                Event • {eventDate}
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close event modal"
+            style={{
+              width: '32px',
+              height: '32px',
+              borderRadius: '50%',
+              border: '1px solid #e2e8f0',
+              backgroundColor: '#f8fafc',
+              color: '#475569',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          >
+            <i className="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <div style={{ overflowY: 'auto', flex: 1 }}>
+          {postImage && (
+            <div style={{ backgroundColor: '#0f172a', width: '100%' }}>
+              <img
+                src={postImage}
+                alt={event.title || event.event_title || 'Event'}
+                style={{ width: '100%', maxHeight: '300px', objectFit: 'cover', display: 'block' }}
+              />
+            </div>
+          )}
+
+          <div style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+            <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.35 }}>
+              {event.title || event.event_title}
+            </h2>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+              {event.location && (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.3rem 0.7rem', borderRadius: '9999px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', fontSize: '0.76rem', color: '#334155', fontWeight: 600 }}>
+                  <i className="fa-solid fa-location-dot" style={{ color: '#881337' }} aria-hidden="true"></i>
+                  <span>{event.location}</span>
+                </span>
+              )}
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.3rem 0.7rem', borderRadius: '9999px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', fontSize: '0.76rem', color: '#334155', fontWeight: 600 }}>
+                <i className="fa-solid fa-users" style={{ color: '#881337' }} aria-hidden="true"></i>
+                <span>
+                  {event.requires_registration === false
+                    ? 'Open Attendance'
+                    : `${currentRegistered} / ${maxCapacity} Slots`}
+                </span>
+              </span>
+            </div>
+
+            <p style={{ margin: 0, fontSize: '0.9rem', color: '#334155', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>
+              {event.description || event.content}
+            </p>
+          </div>
+        </div>
+
+        <div
+          style={{
+            padding: '0.9rem 1.25rem',
+            borderTop: '1px solid #e2e8f0',
+            backgroundColor: '#f8fafc',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'flex-end',
+            gap: '0.65rem',
+            flexWrap: 'wrap',
+          }}
+        >
+          <button
+            type="button"
+            onClick={onClose}
+            style={{
+              padding: '0.45rem 0.95rem',
+              borderRadius: '0.5rem',
+              border: '1px solid #cbd5e1',
+              backgroundColor: '#ffffff',
+              color: '#334155',
+              fontSize: '0.8rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Close
+          </button>
+          <EventRegisterButton
+            isRegistered={Boolean(event.is_registered)}
+            registrationStatus={event.registration_status}
+            requiresRegistration={event.requires_registration !== false}
+            registeredCount={currentRegistered}
+            capacity={event.max_capacity || event.capacity}
+            isRegistering={isRegistering}
+            onToggleRegister={onToggleRegister}
+            compactOnMobile={false}
+            solidPrimary
+          />
+        </div>
+      </div>
+    </div>,
+    document.body
   );
 }
 

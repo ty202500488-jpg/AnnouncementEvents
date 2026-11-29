@@ -254,14 +254,12 @@ async function fetchUserRegistrationPrefill(db, userId) {
   const courseParts = [row.course_name, row.year_level]
     .map((p) => (p || '').trim())
     .filter(Boolean);
-  let courseAndYear = courseParts.join(' • ');
-  if (!courseAndYear && String(row.role_name || '').toLowerCase() !== 'student') {
-    courseAndYear = 'Staff / Campus Member';
-  }
+  const courseAndYear = courseParts.join(' • ');
 
   return {
     full_name: fullName,
     email: row.email || '',
+    role_name: row.role_name || '',
     student_number: row.student_number || '',
     course_and_year: courseAndYear,
     student_id_image_url: row.student_id_image_url || null,

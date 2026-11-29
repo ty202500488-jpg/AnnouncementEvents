@@ -856,6 +856,27 @@ function requiresPublicAdminApproval(audience, user) {
     return !['followers', 'followers only', 'only followers', 'private'].includes(normalized);
 }
 
+async function assertPageApprovedForPosting(res, pageId) {
+    const pageRes = await pool.query(
+        `SELECT page_id, page_name, status FROM pages WHERE page_id = $1 LIMIT 1`,
+        [pageId]
+    );
+    const pageRow = pageRes.rows[0];
+    const normalizedStatus = String(pageRow?.status || '').trim().toLowerCase();
+    if (normalizedStatus === 'approved' || normalizedStatus === 'active') {
+        return true;
+    }
+    const statusLabel = pageRow?.status || 'Pending';
+    res.status(403).json({
+        message:
+            normalizedStatus === 'pending'
+                ? 'Your page must be approved by an administrator before you can publish posts.'
+                : `Posting is disabled because this page is currently ${statusLabel}.`,
+        pageStatus: statusLabel
+    });
+    return false;
+}
+
 // -------- CREATE ANNOUNCEMENT (UNIFIED POSTS TABLE) -------- //
 router.post('/announcements', async (req, res) => {
     try {
@@ -902,6 +923,10 @@ router.post('/announcements', async (req, res) => {
                 isSecurityEvent: true
             });
             return res.status(403).json({ message: 'Forbidden: You are not authorized to publish announcements for this page.' });
+        }
+
+        if (!(await assertPageApprovedForPosting(res, targetPageId))) {
+            return;
         }
 
         const finalCategoryId = category_id ? Number(category_id) : await getDefaultCategoryId();
@@ -1072,6 +1097,10 @@ router.post('/events', async (req, res) => {
                 isSecurityEvent: true
             });
             return res.status(403).json({ message: 'Forbidden: You are not authorized to publish events for this page.' });
+        }
+
+        if (!(await assertPageApprovedForPosting(res, targetPageId))) {
+            return;
         }
 
         const finalCategoryId = category_id ? Number(category_id) : await getDefaultCategoryId();
@@ -1595,16 +1624,25 @@ router.delete('/events/:id', async (req, res) => {
 // -------- GET APPROVED PAGES -------- //
 router.get('/approved-pages', async (req, res) => {
     try {
+        const authUser = await optionalAuthenticateUser(req);
+        const userId = authUser?.user_id || null;
+
         const result = await pool.query(
-            `SELECT page_id AS id,
-                    page_name AS name,
-                    page_code AS code,
-                    page_description AS description,
-                    avatar_url,
-                    status
-             FROM pages
-             WHERE LOWER(status) IN ('approved', 'active')
-             ORDER BY CASE WHEN page_code IN ('WMSU', 'ADMIN') OR LOWER(page_name) = 'western mindanao state university' THEN 0 ELSE 1 END, page_name ASC`
+            `SELECT p.page_id AS id,
+                    p.page_name AS name,
+                    p.page_code AS code,
+                    p.page_description AS description,
+                    p.avatar_url,
+                    p.status,
+                    COALESCE((SELECT COUNT(*)::int FROM page_follows pf WHERE pf.page_id = p.page_id), 0) AS followers_count,
+                    CASE WHEN $1::int IS NOT NULL AND EXISTS(
+                        SELECT 1 FROM page_follows pf
+                        WHERE pf.page_id = p.page_id AND pf.follower_user_id = $1
+                    ) THEN TRUE ELSE FALSE END AS is_followed
+             FROM pages p
+             WHERE LOWER(p.status) IN ('approved', 'active')
+             ORDER BY CASE WHEN p.page_code IN ('WMSU', 'ADMIN') OR LOWER(p.page_name) = 'western mindanao state university' THEN 0 ELSE 1 END, p.page_name ASC`,
+            [userId]
         );
         return res.status(200).json({ pages: result.rows });
     } catch (err) {

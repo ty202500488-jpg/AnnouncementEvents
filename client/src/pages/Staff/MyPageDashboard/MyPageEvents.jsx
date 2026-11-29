@@ -3,7 +3,7 @@ import MyPageDashboardLayout from '../../../assets/components/MyPageDashboardLay
 import {
   EventPostMeta,
   EventPostActionBar,
-  EventRegisterButton,
+  EventDetailsModal,
   EventViewRegistrationsButton,
   PostOwnerActionMenu,
   ExpandablePostText,
@@ -23,6 +23,7 @@ export default function MyPageEvents() {
   const [registeringEventId, setRegisteringEventId] = useState(null);
   const [registeringModalEvent, setRegisteringModalEvent] = useState(null);
   const [viewingRegistrationsEvent, setViewingRegistrationsEvent] = useState(null);
+  const [selectedEventModal, setSelectedEventModal] = useState(null);
   const [activeMenuKey, setActiveMenuKey] = useState(null);
   const [editingPost, setEditingPost] = useState(null);
   const [postTitle, setPostTitle] = useState('');
@@ -182,13 +183,18 @@ export default function MyPageEvents() {
                 <article 
                   key={item.id || index} 
                   className="card card-interactive" 
+                  onClick={(e) => {
+                    if (e.target.closest('button, a, input, select, textarea, [role="button"]')) return;
+                    setSelectedEventModal(item);
+                  }}
                   style={{ 
                     padding: '1rem 0', 
                     borderRadius: '1.25rem',
                     border: '1px solid var(--slate-200, #e2e8f0)',
                     backgroundColor: '#ffffff',
                     boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.04)',
-                    overflow: 'hidden'
+                    overflow: 'hidden',
+                    cursor: 'pointer'
                   }}
                 >
                   {/* Standard Header */}
@@ -234,25 +240,6 @@ export default function MyPageEvents() {
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
-                      {item.is_owner && item.requires_registration !== false && (
-                        <EventViewRegistrationsButton
-                          registeredCount={currentRegistered}
-                          capacity={item.max_capacity || item.capacity}
-                          pendingCount={item.pending_registration_count || 0}
-                          onViewRegistrations={() => setViewingRegistrationsEvent(item)}
-                        />
-                      )}
-                      {!item.is_owner && (
-                        <EventRegisterButton
-                          isRegistered={Boolean(item.is_registered)}
-                          registrationStatus={item.registration_status}
-                          requiresRegistration={item.requires_registration !== false}
-                          registeredCount={currentRegistered}
-                          capacity={item.max_capacity || item.capacity}
-                          isRegistering={registeringEventId === (item.id || item.post_id)}
-                          onToggleRegister={() => handleEventRegister(item)}
-                        />
-                      )}
                       <PostOwnerActionMenu
                         isOpen={activeMenuKey === (item.id || item.post_id || index)}
                         onToggle={() => {
@@ -361,6 +348,21 @@ export default function MyPageEvents() {
         onCloseDelete={() => setDeletingPost(null)}
         onConfirmDelete={handleDeletePost}
       />
+      {selectedEventModal && (
+        <EventDetailsModal
+          event={
+            events.find((ev) => (ev.id || ev.post_id) === (selectedEventModal.id || selectedEventModal.post_id)) ||
+            selectedEventModal
+          }
+          onClose={() => setSelectedEventModal(null)}
+          isRegistering={registeringEventId === (selectedEventModal.id || selectedEventModal.post_id)}
+          onToggleRegister={() => {
+            const target = selectedEventModal;
+            setSelectedEventModal(null);
+            handleEventRegister(target);
+          }}
+        />
+      )}
     </MyPageDashboardLayout>
   );
 }

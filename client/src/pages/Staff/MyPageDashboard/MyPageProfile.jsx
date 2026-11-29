@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import '../../styles/PageView.css';
 import '../../styles/StudentDashboard.css';
 import { PortalNavbar, PortalToast, buildPortalProfileMenuItems, EventPostMeta, EventPostActionBar, EventViewRegistrationsButton, PostAudienceBadge, getInitials, ExpandablePostText } from '../../../assets/components/PortalShellElements';
@@ -72,6 +72,26 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
   const notifDropdownRef = useRef(null);
 
   const token = localStorage.getItem('token');
+
+  const normalizedApprovalStatus = String(pageData?.approvalStatus || '').trim().toLowerCase();
+  const isPageApproved =
+    !pageData ||
+    normalizedApprovalStatus === 'approved' ||
+    normalizedApprovalStatus === 'active';
+
+  const handleOpenCreatePost = () => {
+    if (!isPageApproved) {
+      showToast(
+        'Page Approval Required',
+        normalizedApprovalStatus === 'pending'
+          ? 'Your page is still pending Admin approval. You can create posts once your page is approved.'
+          : `Posting is unavailable while your page status is ${pageData?.approvalStatus || 'Pending'}.`,
+        'info'
+      );
+      return;
+    }
+    setIsCreatingPost(true);
+  };
 
   useEffect(() => {
     fetchPageData();
@@ -517,6 +537,13 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
 
   return (
     <div className="pageview-wrapper">
+      <style>{`
+        @media (min-width: 1024px) {
+          .mobile-bottom-nav {
+            display: none !important;
+          }
+        }
+      `}</style>
       <PortalToast toast={toast} onClose={() => setToast(null)} />
       {/* 1. TOP NAVIGATION BAR (Same as MyPage Navbar) */}
       {navbarBlock}
@@ -562,8 +589,10 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
             <div className="fb-actions-group">
               <button
                 type="button"
-                onClick={() => setIsCreatingPost(true)}
+                onClick={handleOpenCreatePost}
                 className="btn-fb btn-fb-primary"
+                title={!isPageApproved ? 'Your page must be approved by an Admin before posting' : undefined}
+                style={!isPageApproved ? { opacity: 0.65, cursor: 'not-allowed' } : undefined}
               >
                 <i className="fa-solid fa-plus"></i>
                 <span>Create Post</span>
@@ -685,9 +714,13 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
                 </p>
                 <button
                   type="button"
-                  onClick={() => setIsCreatingPost(true)}
+                  onClick={handleOpenCreatePost}
                   className="btn-fb btn-fb-primary"
-                  style={{ marginTop: '1rem' }}
+                  title={!isPageApproved ? 'Your page must be approved by an Admin before posting' : undefined}
+                  style={{
+                    marginTop: '1rem',
+                    ...(!isPageApproved ? { opacity: 0.65, cursor: 'not-allowed' } : {}),
+                  }}
                 >
                   <i className="fa-solid fa-plus"></i>
                   <span>Create Post</span>
@@ -769,14 +802,6 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
                       </div>
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', position: 'relative', flexShrink: 0 }}>
-                        {isEvent && item.requires_registration !== false && (
-                          <EventViewRegistrationsButton
-                            registeredCount={currentRegistered}
-                            capacity={item.max_capacity || item.capacity}
-                            pendingCount={item.pending_registration_count || 0}
-                            onViewRegistrations={() => setViewingRegistrationsEvent(item)}
-                          />
-                        )}
                         <button
                           type="button"
                           aria-label="Post options"
@@ -1214,6 +1239,101 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
           </div>
         </div>
       )}
+
+      {/* MOBILE BOTTOM NAVIGATION BAR (ICONS ONLY) */}
+      <nav
+        className="mobile-bottom-nav"
+        aria-label="Mobile Page Navigation"
+        style={{
+          position: 'fixed',
+          bottom: 0,
+          left: 0,
+          right: 0,
+          height: '56px',
+          backgroundColor: '#ffffff',
+          borderTop: '1px solid var(--slate-200, #e2e8f0)',
+          display: 'flex',
+          justifyContent: 'space-around',
+          alignItems: 'center',
+          zIndex: 40,
+          boxShadow: '0 -2px 10px rgba(0, 0, 0, 0.05)',
+        }}
+      >
+        <Link
+          to="/staff/mypage/dashboard"
+          aria-label="Page Dashboard"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '0.5rem',
+            textDecoration: 'none',
+            color: 'var(--slate-500, #64748b)',
+          }}
+        >
+          <i className="fa-solid fa-house" style={{ fontSize: '1.25rem' }} aria-hidden="true"></i>
+        </Link>
+
+        <Link
+          to="/staff/mypage/announcements"
+          aria-label="Announcements"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '0.5rem',
+            textDecoration: 'none',
+            color: 'var(--slate-500, #64748b)',
+          }}
+        >
+          <i className="fa-solid fa-bullhorn" style={{ fontSize: '1.25rem' }} aria-hidden="true"></i>
+        </Link>
+
+        <Link
+          to="/staff/mypage/events"
+          aria-label="Events"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '0.5rem',
+            textDecoration: 'none',
+            color: 'var(--slate-500, #64748b)',
+          }}
+        >
+          <i className="fa-solid fa-calendar-days" style={{ fontSize: '1.25rem' }} aria-hidden="true"></i>
+        </Link>
+
+        <Link
+          to="/staff/mypage/attendance"
+          aria-label="Attendance"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '0.5rem',
+            textDecoration: 'none',
+            color: 'var(--slate-500, #64748b)',
+          }}
+        >
+          <i className="fa-solid fa-clipboard-user" style={{ fontSize: '1.25rem' }} aria-hidden="true"></i>
+        </Link>
+
+        <Link
+          to="/staff/mypage/registrations"
+          aria-label="Registrations"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '0.5rem',
+            textDecoration: 'none',
+            color: 'var(--slate-500, #64748b)',
+          }}
+        >
+          <i className="fa-solid fa-users-rectangle" style={{ fontSize: '1.25rem' }} aria-hidden="true"></i>
+        </Link>
+      </nav>
     </div>
   );
 }

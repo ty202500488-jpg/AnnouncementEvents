@@ -253,6 +253,9 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
       case 'attendance':
         navigate('/staff/mypage/attendance');
         break;
+      case 'following':
+        navigate('/staff/mypage/following');
+        break;
       case 'settings':
         navigate('/staff/mypage/settings');
         break;
@@ -419,7 +422,9 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
                   className={`nav-item ${activeTab === 'announcements' ? 'active btn-nav' : ''}`}
                 >
                   <div className="nav-item-content">
-                    <i className="fa-solid fa-bullhorn nav-icon"></i>
+                    <svg className="nav-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ width: '20px', height: '20px' }}>
+                      <path d="M20.2 3.2c.5-.2 1.1.2 1.1.8v14c0 .6-.6 1-1.1.8l-7.7-3.1H9v3.6c0 .8-.7 1.5-1.5 1.5h-1c-.8 0-1.5-.7-1.5-1.5v-3.6H4.5C3.1 15.7 2 14.6 2 13.2V9.8C2 8.4 3.1 7.3 4.5 7.3h8l7.7-4.1z" />
+                    </svg>
                     <span>Announcements</span>
                   </div>
                 </a>
@@ -491,6 +496,16 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
                   <div className="nav-item-content">
                     <i className="fa-solid fa-id-badge nav-icon"></i>
                     <span>Page Profile</span>
+                  </div>
+                </a>
+                <a 
+                  href="/staff/mypage/following" 
+                  onClick={(e) => { e.preventDefault(); handleNavigation('following'); }}
+                  className={`nav-item ${activeTab === 'following' ? 'active btn-nav' : ''}`}
+                >
+                  <div className="nav-item-content">
+                    <i className="fa-solid fa-building-columns nav-icon"></i>
+                    <span>Following</span>
                   </div>
                 </a>
               </nav>
@@ -579,22 +594,6 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
         </a>
 
         <a 
-          href="/staff/mypage/notifications" 
-          onClick={(e) => { e.preventDefault(); handleNavigation('notifications'); }}
-          aria-label="Notifications"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '0.5rem',
-            textDecoration: 'none',
-            color: activeTab === 'notifications' ? '#881337' : 'var(--slate-500, #64748b)'
-          }}
-        >
-          <i className="fa-solid fa-bell" style={{ fontSize: '1.25rem' }}></i>
-        </a>
-
-        <a 
           href="/staff/mypage/announcements" 
           onClick={(e) => { e.preventDefault(); handleNavigation('announcements'); }}
           aria-label="Announcements"
@@ -624,6 +623,22 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
           }}
         >
           <i className="fa-solid fa-calendar-days" style={{ fontSize: '1.25rem' }}></i>
+        </a>
+
+        <a 
+          href="/staff/mypage/attendance" 
+          onClick={(e) => { e.preventDefault(); handleNavigation('attendance'); }}
+          aria-label="Attendance"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '0.5rem',
+            textDecoration: 'none',
+            color: activeTab === 'attendance' ? '#881337' : 'var(--slate-500, #64748b)'
+          }}
+        >
+          <i className="fa-solid fa-clipboard-user" style={{ fontSize: '1.25rem' }}></i>
         </a>
 
         <a 

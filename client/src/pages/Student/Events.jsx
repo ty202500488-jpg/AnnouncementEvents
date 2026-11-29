@@ -5,6 +5,7 @@ import {
   EventPostMeta,
   EventPostActionBar,
   EventRegisterButton,
+  EventDetailsModal,
   PostOwnerActionMenu,
   ExpandablePostText,
   PostEditDeleteModals,
@@ -23,6 +24,7 @@ export default function Events() {
   const [loading, setLoading] = useState(true);
   const [registeringEventId, setRegisteringEventId] = useState(null);
   const [registeringModalEvent, setRegisteringModalEvent] = useState(null);
+  const [selectedEventModal, setSelectedEventModal] = useState(null);
   const [activeMenuKey, setActiveMenuKey] = useState(null);
   const [editingPost, setEditingPost] = useState(null);
   const [postTitle, setPostTitle] = useState('');
@@ -287,8 +289,8 @@ export default function Events() {
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
-                      {item.is_owner && (
+                    {item.is_owner && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
                         <PostOwnerActionMenu
                           isOpen={activeMenuKey === (item.id || item.post_id || index)}
                           onToggle={() => {
@@ -301,21 +303,15 @@ export default function Events() {
                             setActiveMenuKey(null);
                           }}
                         />
-                      )}
-                      <EventRegisterButton
-                        isRegistered={Boolean(item.is_registered)}
-                        registrationStatus={item.registration_status}
-                        requiresRegistration={item.requires_registration !== false}
-                        registeredCount={currentRegistered}
-                        capacity={item.max_capacity || item.capacity}
-                        isRegistering={registeringEventId === (item.id || item.post_id)}
-                        onToggleRegister={() => handleEventRegister(item)}
-                      />
-                    </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Post Content & Media */}
-                  <div style={{ padding: postImage ? '0.25rem 1rem 0.75rem 1rem' : '0.5rem 1rem 1rem 1rem' }}>
+                  <div
+                    onClick={() => setSelectedEventModal(item)}
+                    style={{ padding: postImage ? '0.25rem 1rem 0.75rem 1rem' : '0.5rem 1rem 1rem 1rem', cursor: 'pointer' }}
+                  >
                     <h3 style={{ fontWeight: 800, color: '#16162b', fontSize: postImage ? '1.0625rem' : '1.125rem', lineHeight: 1.35, margin: 0, ...(postImage ? {} : { textTransform: 'uppercase', letterSpacing: '0.01em' }) }}>
                       {item.title}
                     </h3>
@@ -384,6 +380,21 @@ export default function Events() {
         onCloseDelete={() => setDeletingPost(null)}
         onConfirmDelete={handleDeletePost}
       />
+      {selectedEventModal && (
+        <EventDetailsModal
+          event={
+            events.find((ev) => (ev.id || ev.post_id) === (selectedEventModal.id || selectedEventModal.post_id)) ||
+            selectedEventModal
+          }
+          onClose={() => setSelectedEventModal(null)}
+          isRegistering={registeringEventId === (selectedEventModal.id || selectedEventModal.post_id)}
+          onToggleRegister={() => {
+            const target = selectedEventModal;
+            setSelectedEventModal(null);
+            handleEventRegister(target);
+          }}
+        />
+      )}
     </DashboardLayout>
   );
 }

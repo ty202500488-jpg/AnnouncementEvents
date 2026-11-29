@@ -5,6 +5,7 @@ import {
   EventPostMeta,
   EventPostActionBar,
   EventRegisterButton,
+  EventDetailsModal,
   EventViewRegistrationsButton,
   PostOwnerActionMenu,
   ExpandablePostText,
@@ -25,6 +26,7 @@ export default function StaffEvents() {
   const [loading, setLoading] = useState(true);
   const [registeringEventId, setRegisteringEventId] = useState(null);
   const [registeringModalEvent, setRegisteringModalEvent] = useState(null);
+  const [selectedEventModal, setSelectedEventModal] = useState(null);
   const [viewingRegistrationsEvent, setViewingRegistrationsEvent] = useState(null);
   const [activeMenuKey, setActiveMenuKey] = useState(null);
   const [editingPost, setEditingPost] = useState(null);
@@ -286,46 +288,13 @@ export default function StaffEvents() {
                       </div>
                     </div>
 
-                    {item.is_owner ? (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
-                        {item.requires_registration !== false && (
-                          <EventViewRegistrationsButton
-                            registeredCount={currentRegistered}
-                            capacity={item.max_capacity || item.capacity}
-                            pendingCount={item.pending_registration_count || 0}
-                            onViewRegistrations={() => setViewingRegistrationsEvent(item)}
-                          />
-                        )}
-                        <PostOwnerActionMenu
-                          isOpen={activeMenuKey === (item.id || item.post_id || index)}
-                          onToggle={() => {
-                            const key = item.id || item.post_id || index;
-                            setActiveMenuKey((prev) => (prev === key ? null : key));
-                          }}
-                          onEdit={() => handleOpenEditPost(item)}
-                          onDelete={() => {
-                            setDeletingPost(item);
-                            setActiveMenuKey(null);
-                          }}
-                        />
-                      </div>
-                    ) : (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
-                        <EventRegisterButton
-                          isRegistered={Boolean(item.is_registered)}
-                          registrationStatus={item.registration_status}
-                          requiresRegistration={item.requires_registration !== false}
-                          registeredCount={currentRegistered}
-                          capacity={item.max_capacity || item.capacity}
-                          isRegistering={registeringEventId === (item.id || item.post_id)}
-                          onToggleRegister={() => handleEventRegister(item)}
-                        />
-                      </div>
-                    )}
                   </div>
 
                   {/* Post Content & Media */}
-                  <div style={{ padding: postImage ? '0.25rem 1rem 0.75rem 1rem' : '0.5rem 1rem 1rem 1rem' }}>
+                  <div
+                    onClick={() => setSelectedEventModal(item)}
+                    style={{ padding: postImage ? '0.25rem 1rem 0.75rem 1rem' : '0.5rem 1rem 1rem 1rem', cursor: 'pointer' }}
+                  >
                     <h3 style={{ fontWeight: 800, color: '#16162b', fontSize: postImage ? '1.0625rem' : '1.125rem', lineHeight: 1.35, margin: 0, ...(postImage ? {} : { textTransform: 'uppercase', letterSpacing: '0.01em' }) }}>
                       {item.title}
                     </h3>
@@ -417,6 +386,21 @@ export default function StaffEvents() {
         onCloseDelete={() => setDeletingPost(null)}
         onConfirmDelete={handleDeletePost}
       />
+      {selectedEventModal && (
+        <EventDetailsModal
+          event={
+            events.find((ev) => (ev.id || ev.post_id) === (selectedEventModal.id || selectedEventModal.post_id)) ||
+            selectedEventModal
+          }
+          onClose={() => setSelectedEventModal(null)}
+          isRegistering={registeringEventId === (selectedEventModal.id || selectedEventModal.post_id)}
+          onToggleRegister={() => {
+            const target = selectedEventModal;
+            setSelectedEventModal(null);
+            handleEventRegister(target);
+          }}
+        />
+      )}
     </StaffDashboardLayout>
   );
 }

@@ -11,6 +11,7 @@ export default function NotificationFeedView({ endpoint }) {
     loading,
     filteredNotifications,
     handleMarkAsRead,
+    handleMarkAllAsRead,
     handleDelete,
     handleDeleteMany,
     handleNotificationClick
@@ -20,8 +21,10 @@ export default function NotificationFeedView({ endpoint }) {
   const [selectedIds, setSelectedIds] = useState([]);
   const [confirmTargetIds, setConfirmTargetIds] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isMarkingAll, setIsMarkingAll] = useState(false);
 
   const visibleNotifications = filteredNotifications.filter((notif) => !notif.is_archived);
+  const unreadCount = visibleNotifications.filter((notif) => !notif.is_read).length;
   const visibleIds = visibleNotifications.map((notif) => notif.id);
   const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
 
@@ -104,7 +107,12 @@ export default function NotificationFeedView({ endpoint }) {
                 </span>
               </label>
             ) : (
-              <h2 className="notif-toolbar-title">Notifications</h2>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                <h2 className="notif-toolbar-title">Notifications</h2>
+                {unreadCount > 0 && (
+                  <span className="notif-badge-count">{unreadCount} unread</span>
+                )}
+              </div>
             )}
           </div>
 
@@ -129,14 +137,34 @@ export default function NotificationFeedView({ endpoint }) {
                 </button>
               </>
             ) : (
-              <button
-                type="button"
-                className="notif-toolbar-btn"
-                onClick={() => setIsEditing(true)}
-              >
-                <i className="fa-solid fa-pen-to-square" aria-hidden="true"></i>
-                <span>Edit</span>
-              </button>
+              <>
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    className="notif-mark-read-btn"
+                    disabled={isMarkingAll}
+                    onClick={async () => {
+                      setIsMarkingAll(true);
+                      try {
+                        await handleMarkAllAsRead();
+                      } finally {
+                        setIsMarkingAll(false);
+                      }
+                    }}
+                  >
+                    <i className={`fa-solid ${isMarkingAll ? 'fa-spinner fa-spin' : 'fa-check-double'}`} aria-hidden="true"></i>
+                    <span>{isMarkingAll ? 'Marking...' : 'Mark all as read'}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="notif-toolbar-btn"
+                  onClick={() => setIsEditing(true)}
+                >
+                  <i className="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                  <span>Edit</span>
+                </button>
+              </>
             )}
           </div>
         </div>

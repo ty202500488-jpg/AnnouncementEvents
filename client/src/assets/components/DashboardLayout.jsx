@@ -309,7 +309,7 @@ export default function DashboardLayout({ children, activePage }) {
                     {user.firstName} {user.lastName}
                   </span>
                   <span style={{ fontSize: '11px', color: 'var(--slate-600)', display: 'block', marginTop: '2px', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {user.program}
+                    {String(user.program || '').replace(/\s*\([^)]*\)/g, '').trim()}
                   </span>
                 </div>
               </div>
@@ -344,7 +344,9 @@ export default function DashboardLayout({ children, activePage }) {
                   style={shouldReveal ? { '--dr-stagger-index': 1 } : undefined}
                 >
                   <div className="nav-item-content">
-                    <i className="fa-solid fa-bullhorn nav-icon"></i>
+                    <svg className="nav-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ width: '20px', height: '20px' }}>
+                      <path d="M20.2 3.2c.5-.2 1.1.2 1.1.8v14c0 .6-.6 1-1.1.8l-7.7-3.1H9v3.6c0 .8-.7 1.5-1.5 1.5h-1c-.8 0-1.5-.7-1.5-1.5v-3.6H4.5C3.1 15.7 2 14.6 2 13.2V9.8C2 8.4 3.1 7.3 4.5 7.3h8l7.7-4.1z" />
+                    </svg>
                     <span>Announcements</span>
                   </div>
                 </a>
@@ -395,8 +397,18 @@ export default function DashboardLayout({ children, activePage }) {
                   style={shouldReveal ? { '--dr-stagger-index': 5 } : undefined}
                 >
                   <div className="nav-item-content">
-                    <i className="fa-solid fa-calendar-days nav-icon"></i>
+                    <i className="fa-solid fa-calendar-check nav-icon"></i>
                     <span>My Events</span>
+                  </div>
+                </a>
+                <a
+                  href="/student/following"
+                  className={`nav-item ${activePage === 'following' ? 'active btn-nav' : ''} ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
+                  style={shouldReveal ? { '--dr-stagger-index': 6 } : undefined}
+                >
+                  <div className="nav-item-content">
+                    <i className="fa-solid fa-building-columns nav-icon"></i>
+                    <span>Following</span>
                   </div>
                 </a>
               </nav>
@@ -408,7 +420,7 @@ export default function DashboardLayout({ children, activePage }) {
                 <a
                   href="/student/settings"
                   className={`nav-item ${activePage === 'settings' ? 'active btn-nav' : ''} ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
-                  style={shouldReveal ? { '--dr-stagger-index': 6 } : undefined}
+                  style={shouldReveal ? { '--dr-stagger-index': 7 } : undefined}
                 >
                   <div className="nav-item-content">
                     <i className="fa-solid fa-gear nav-icon"></i>
@@ -418,7 +430,7 @@ export default function DashboardLayout({ children, activePage }) {
                 <a
                   href="/"
                   className={`nav-item nav-item-logout ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
-                  style={shouldReveal ? { '--dr-stagger-index': 7 } : undefined}
+                  style={shouldReveal ? { '--dr-stagger-index': 8 } : undefined}
                   onClick={(e) => {
                     e.preventDefault();
                     handleLogout();
@@ -455,85 +467,54 @@ export default function DashboardLayout({ children, activePage }) {
       </div>
 
       {/* MOBILE BOTTOM NAVIGATION BAR */}
-      <nav 
-        className="mobile-bottom-nav"
-        style={{
-          position: 'fixed',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          height: '56px',
-          backgroundColor: '#ffffff',
-          borderTop: '1px solid var(--slate-200, #e2e8f0)',
-          display: 'flex',
-          justifyContent: 'space-around',
-          alignItems: 'center',
-          zIndex: 40,
-          boxShadow: '0 -2px 10px rgba(0, 0, 0, 0.05)'
-        }}
-      >
-        <a 
-          href="/student/dashboard" 
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: '2px',
-            textDecoration: 'none',
-            fontSize: '10px',
-            fontWeight: activePage === 'home' ? 700 : 500,
-            color: activePage === 'home' ? '#881337' : 'var(--slate-500, #64748b)'
-          }}
+      <nav className="mobile-bottom-nav" aria-label="Mobile Navigation">
+        <a
+          href="/student/dashboard"
+          className={`mobile-nav-item ${activePage === 'home' ? 'is-active' : ''}`}
         >
-          <i className="fa-solid fa-house" style={{ fontSize: '1.1rem' }}></i>
+          <i className="fa-solid fa-house" aria-hidden="true"></i>
+          <span>Home</span>
         </a>
 
-        <a 
-          href="/student/announcements" 
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: '2px',
-            textDecoration: 'none',
-            fontSize: '10px',
-            fontWeight: activePage === 'announcements' ? 700 : 500,
-            color: activePage === 'announcements' ? '#881337' : 'var(--slate-500, #64748b)'
-          }}
+        <a
+          href="/student/announcements"
+          className={`mobile-nav-item ${activePage === 'announcements' ? 'is-active' : ''}`}
         >
-          <i className="fa-solid fa-bullhorn" style={{ fontSize: '1.1rem' }}></i>
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ width: '1.1rem', height: '1.1rem' }}>
+            <path d="M20.2 3.2c.5-.2 1.1.2 1.1.8v14c0 .6-.6 1-1.1.8l-7.7-3.1H9v3.6c0 .8-.7 1.5-1.5 1.5h-1c-.8 0-1.5-.7-1.5-1.5v-3.6H4.5C3.1 15.7 2 14.6 2 13.2V9.8C2 8.4 3.1 7.3 4.5 7.3h8l7.7-4.1z" />
+          </svg>
+          <span>Updates</span>
         </a>
 
-        <a 
-          href="/student/events" 
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: '2px',
-            textDecoration: 'none',
-            fontSize: '10px',
-            fontWeight: activePage === 'events' ? 700 : 500,
-            color: activePage === 'events' ? '#881337' : 'var(--slate-500, #64748b)'
-          }}
+        <a
+          href="/student/events"
+          className={`mobile-nav-item ${activePage === 'events' ? 'is-active' : ''}`}
         >
-          <i className="fa-solid fa-calendar-days" style={{ fontSize: '1.1rem' }}></i>
+          <i className="fa-solid fa-calendar-days" aria-hidden="true"></i>
+          <span>Events</span>
         </a>
 
-        <a 
-          href="/student/profile" 
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: '2px',
-            textDecoration: 'none',
-            fontSize: '10px',
-            fontWeight: activePage === 'profile' ? 700 : 500,
-            color: activePage === 'profile' ? '#881337' : 'var(--slate-500, #64748b)'
-          }}
+        <a
+          href="/student/notifications"
+          className={`mobile-nav-item ${activePage === 'notifications' ? 'is-active' : ''}`}
         >
-          <i className="fa-solid fa-user" style={{ fontSize: '1.1rem' }}></i>
+          <span className="mobile-nav-icon-wrap">
+            <i className="fa-solid fa-bell" aria-hidden="true"></i>
+            {unreadNotifCount > 0 && (
+              <span className="mobile-nav-badge" aria-label={`${unreadNotifCount} unread notifications`}>
+                {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
+              </span>
+            )}
+          </span>
+          <span>Alerts</span>
+        </a>
+
+        <a
+          href="/student/profile"
+          className={`mobile-nav-item ${activePage === 'profile' ? 'is-active' : ''}`}
+        >
+          <i className="fa-solid fa-user" aria-hidden="true"></i>
+          <span>Profile</span>
         </a>
       </nav>
     </div>

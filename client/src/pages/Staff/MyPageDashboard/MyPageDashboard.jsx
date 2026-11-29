@@ -6,7 +6,7 @@ import {
   PostPageAvatar,
   EventPostMeta,
   EventPostActionBar,
-  EventRegisterButton,
+  EventDetailsModal,
   EventViewRegistrationsButton,
   PostAudienceBadge,
   EventRequirementsPicker,
@@ -38,6 +38,7 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
   const [registeringEventId, setRegisteringEventId] = useState(null);
   const [registeringModalEvent, setRegisteringModalEvent] = useState(null);
   const [viewingRegistrationsEvent, setViewingRegistrationsEvent] = useState(null);
+  const [selectedEventModal, setSelectedEventModal] = useState(null);
 
   const handleEventRegister = async (eventItem) => {
     const eventId = eventItem.id || eventItem.post_id;
@@ -81,6 +82,26 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
     toastTimerRef.current = setTimeout(() => setToast(null), 4500);
   };
 
+  const openComposerModal = (type = null, triggerPhoto = false) => {
+    const normStatus = String(pageApprovalStatus || '').trim().toLowerCase();
+    if (pageApprovalStatus && normStatus !== 'approved' && normStatus !== 'active') {
+      showToast(
+        'Page Approval Required',
+        normStatus === 'pending'
+          ? 'Your page is still pending Admin approval. You can create posts once your page is approved.'
+          : `Posting is unavailable while your page status is ${pageApprovalStatus}.`,
+        'error'
+      );
+      return;
+    }
+    setEditingPost(null);
+    if (type) setPostType(type);
+    setIsModalOpen(true);
+    if (triggerPhoto) {
+      setTimeout(() => fileInputRef.current?.click(), 100);
+    }
+  };
+
   // Modal & Form State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [postType, setPostType] = useState('announcement');
@@ -110,6 +131,7 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
   const [pageCode, setPageCode] = useState('SAO');
   const [pageAvatarUrl, setPageAvatarUrl] = useState('');
   const [myPageId, setMyPageId] = useState(null);
+  const [pageApprovalStatus, setPageApprovalStatus] = useState(null);
   const [userName, setUserName] = useState('Staff User');
   const [togglingPageId, setTogglingPageId] = useState(null);
   const [hiddenPosts, setHiddenPosts] = useState({});
@@ -154,6 +176,7 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
             setPageAvatarUrl(statusData.profile_image || statusData.logo || statusData.image_url);
           }
           if (statusData.pageId || statusData.id) setMyPageId(statusData.pageId || statusData.id);
+          setPageApprovalStatus(statusData.status || 'Pending');
         }
       }
     } catch (err) {
@@ -615,15 +638,13 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
                 onChange={(e) => setQuickBody(e.target.value)}
                 onClick={() => {
                   if (!quickBody.trim()) {
-                    setEditingPost(null);
-                    setIsModalOpen(true);
+                    openComposerModal();
                   }
                 }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
-                    setEditingPost(null);
-                    setIsModalOpen(true);
+                    openComposerModal();
                   }
                 }}
               />
@@ -632,7 +653,7 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
                 <button
                   type="button"
                   className="mypage-composer-icon-btn"
-                  onClick={() => { setEditingPost(null); setPostType('announcement'); setIsModalOpen(true); }}
+                  onClick={() => openComposerModal('announcement')}
                   title="Create Announcement"
                   aria-label="Create Announcement"
                   style={{ color: '#be123c' }}
@@ -642,7 +663,7 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
                 <button
                   type="button"
                   className="mypage-composer-icon-btn"
-                  onClick={() => { setEditingPost(null); setPostType('event'); setIsModalOpen(true); }}
+                  onClick={() => openComposerModal('event')}
                   title="Create Event"
                   aria-label="Create Event"
                   style={{ color: '#b45309' }}
@@ -652,7 +673,7 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
                 <button
                   type="button"
                   className="mypage-composer-icon-btn"
-                  onClick={() => { setEditingPost(null); setIsModalOpen(true); setTimeout(() => fileInputRef.current?.click(), 100); }}
+                  onClick={() => openComposerModal(null, true)}
                   title="Add Photo"
                   aria-label="Add Photo"
                   style={{ color: '#15803d' }}
@@ -1103,6 +1124,11 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
               <article 
                 key={item.id || index} 
                 className="card card-interactive" 
+                onClick={(e) => {
+                  if (!isEvent) return;
+                  if (e.target.closest('button, a, input, select, textarea, [role="button"]')) return;
+                  setSelectedEventModal(item);
+                }}
                 style={{ 
                   padding: '1rem 0', 
                   borderRadius: '1.25rem',
@@ -1110,7 +1136,8 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
                   backgroundColor: '#ffffff',
                   boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.04)',
                   overflow: 'hidden',
-                  flexShrink: 0
+                  flexShrink: 0,
+                  cursor: isEvent ? 'pointer' : 'default'
                 }}
               >
                 {/* 1. POST HEADER */}
@@ -1173,14 +1200,6 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
-                    {isEvent && (isMyOwnPage || item.is_owner) && item.requires_registration !== false && (
-                      <EventViewRegistrationsButton
-                        registeredCount={currentRegistered}
-                        capacity={item.max_capacity || item.capacity}
-                        pendingCount={item.pending_registration_count || 0}
-                        onViewRegistrations={() => setViewingRegistrationsEvent(item)}
-                      />
-                    )}
                     {(isMyOwnPage || item.is_owner) && (
                       <div style={{ position: 'relative' }}>
                         <button
@@ -1272,18 +1291,6 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
                           </div>
                         )}
                       </div>
-                    )}
-
-                    {isEvent && !(isMyOwnPage || item.is_owner) && (
-                      <EventRegisterButton
-                        isRegistered={Boolean(item.is_registered)}
-                        registrationStatus={item.registration_status}
-                        requiresRegistration={item.requires_registration !== false}
-                        registeredCount={currentRegistered}
-                        capacity={item.max_capacity || item.capacity}
-                        isRegistering={registeringEventId === postId}
-                        onToggleRegister={() => handleEventRegister(item)}
-                      />
                     )}
                   </div>
                 </div>
@@ -1412,6 +1419,21 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
             </div>
           </div>
         </div>
+      )}
+      {selectedEventModal && (
+        <EventDetailsModal
+          event={
+            feed.find((ev) => (ev.id || ev.post_id) === (selectedEventModal.id || selectedEventModal.post_id)) ||
+            selectedEventModal
+          }
+          onClose={() => setSelectedEventModal(null)}
+          isRegistering={registeringEventId === (selectedEventModal.id || selectedEventModal.post_id)}
+          onToggleRegister={() => {
+            const target = selectedEventModal;
+            setSelectedEventModal(null);
+            handleEventRegister(target);
+          }}
+        />
       )}
     </MyPageDashboardLayout>
   );

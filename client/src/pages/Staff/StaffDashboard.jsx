@@ -6,6 +6,7 @@ import {
   EventPostMeta,
   EventPostActionBar,
   EventRegisterButton,
+  EventDetailsModal,
   EventViewRegistrationsButton,
   PostAudienceBadge,
   ExpandablePostText,
@@ -40,6 +41,7 @@ export default function StaffDashboard() {
   const [deletingPost, setDeletingPost] = useState(null);
   const [registeringEventId, setRegisteringEventId] = useState(null);
   const [registeringModalEvent, setRegisteringModalEvent] = useState(null);
+  const [selectedEventModal, setSelectedEventModal] = useState(null);
   const [viewingRegistrationsEvent, setViewingRegistrationsEvent] = useState(null);
   const highlightedPostId = useHighlightedPost(!loading && feed.length > 0);
 
@@ -379,13 +381,13 @@ export default function StaffDashboard() {
                     </div>
 
                     <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                        <h4 style={{ fontWeight: 700, color: '#16162b', fontSize: '0.9375rem', margin: 0, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'nowrap', minWidth: 0 }}>
+                        <h4 style={{ fontWeight: 700, color: '#16162b', fontSize: '0.9375rem', margin: 0, lineHeight: 1.2, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {deptName}
                         </h4>
                         {pageId && (
                           <>
-                            <span style={{ color: '#94a3b8', fontSize: '0.75rem' }}>•</span>
+                            <span style={{ color: '#94a3b8', fontSize: '0.75rem', flexShrink: 0 }}>•</span>
                             <button
                               type="button"
                               onClick={(e) => {
@@ -402,7 +404,9 @@ export default function StaffDashboard() {
                                 fontSize: '0.8125rem',
                                 fontWeight: 600,
                                 cursor: 'pointer',
-                                lineHeight: 1.2
+                                lineHeight: 1.2,
+                                flexShrink: 0,
+                                whiteSpace: 'nowrap'
                               }}
                               title={isFollowed ? 'Click to unfollow page' : 'Click to follow page'}
                             >
@@ -431,121 +435,16 @@ export default function StaffDashboard() {
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0, position: 'relative' }}>
-                    {isEvent && item.is_owner && item.requires_registration !== false && (
-                      <EventViewRegistrationsButton
-                        registeredCount={currentRegistered}
-                        capacity={item.max_capacity || item.capacity}
-                        pendingCount={item.pending_registration_count || 0}
-                        onViewRegistrations={() => setViewingRegistrationsEvent(item)}
-                      />
-                    )}
-                    {item.is_owner && (
-                      <div style={{ position: 'relative' }}>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setActiveMenuKey(prev => (prev === postKey ? null : postKey));
-                          }}
-                          style={{
-                            background: 'transparent',
-                            border: 'none',
-                            color: '#64748b',
-                            cursor: 'pointer',
-                            padding: '0.35rem',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            borderRadius: '9999px'
-                          }}
-                          title="Manage post"
-                        >
-                          <i className="fa-solid fa-ellipsis-vertical" style={{ fontSize: '0.95rem' }}></i>
-                        </button>
-
-                        {activeMenuKey === postKey && (
-                          <div
-                            onClick={(e) => e.stopPropagation()}
-                            style={{
-                              position: 'absolute',
-                              top: '100%',
-                              right: 0,
-                              marginTop: '0.25rem',
-                              backgroundColor: '#ffffff',
-                              border: '1px solid #e2e8f0',
-                              borderRadius: '0.625rem',
-                              boxShadow: '0 10px 25px rgba(15, 23, 42, 0.12)',
-                              minWidth: '130px',
-                              zIndex: 30,
-                              overflow: 'hidden'
-                            }}
-                          >
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEditPost(item)}
-                              style={{
-                                width: '100%',
-                                padding: '0.55rem 0.85rem',
-                                background: 'transparent',
-                                border: 'none',
-                                textAlign: 'left',
-                                fontSize: '0.8125rem',
-                                fontWeight: 600,
-                                color: '#1e293b',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.5rem'
-                              }}
-                            >
-                              <i className="fa-solid fa-pen-to-square"></i> Edit
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setDeletingPost(item);
-                                setActiveMenuKey(null);
-                              }}
-                              style={{
-                                width: '100%',
-                                padding: '0.55rem 0.85rem',
-                                background: 'transparent',
-                                border: 'none',
-                                borderTop: '1px solid #f1f5f9',
-                                textAlign: 'left',
-                                fontSize: '0.8125rem',
-                                fontWeight: 600,
-                                color: '#b91c1c',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.5rem'
-                              }}
-                            >
-                              <i className="fa-solid fa-trash-can"></i> Delete
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {isEvent && !item.is_owner && (
-                      <EventRegisterButton
-                        isRegistered={Boolean(item.is_registered)}
-                        registrationStatus={item.registration_status}
-                        requiresRegistration={item.requires_registration !== false}
-                        registeredCount={currentRegistered}
-                        capacity={item.max_capacity || item.capacity}
-                        isRegistering={registeringEventId === postId}
-                        onToggleRegister={() => handleEventRegister(item)}
-                      />
-                    )}
-                  </div>
                 </div>
 
                 {/* 2. POST CONTENT & MEDIA CONTAINER */}
-                <div style={{ padding: postImage ? '0.25rem 1rem 0.75rem 1rem' : '0.5rem 1rem 1rem 1rem' }}>
+                <div
+                  onClick={isEvent ? () => setSelectedEventModal(item) : undefined}
+                  style={{
+                    padding: postImage ? '0.25rem 1rem 0.75rem 1rem' : '0.5rem 1rem 1rem 1rem',
+                    cursor: isEvent ? 'pointer' : 'default'
+                  }}
+                >
                   <h3 style={{ fontWeight: 800, color: '#16162b', fontSize: postImage ? '1.0625rem' : '1.125rem', lineHeight: 1.35, margin: 0, ...(postImage ? {} : { textTransform: 'uppercase', letterSpacing: '0.01em' }) }}>
                     {item.title}
                   </h3>
@@ -555,16 +454,20 @@ export default function StaffDashboard() {
                   />
                 </div>
                 {postImage && (
-                  <div style={{
-                    backgroundColor: '#0f172a',
-                    width: '100%',
-                    maxHeight: '450px',
-                    overflow: 'hidden',
-                    display: 'flex',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    position: 'relative'
-                  }}>
+                  <div
+                    onClick={isEvent ? () => setSelectedEventModal(item) : undefined}
+                    style={{
+                      backgroundColor: '#0f172a',
+                      width: '100%',
+                      maxHeight: '450px',
+                      overflow: 'hidden',
+                      display: 'flex',
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                      position: 'relative',
+                      cursor: isEvent ? 'pointer' : 'default'
+                    }}
+                  >
                     <img
                       src={postImage}
                       alt={item.title}
@@ -729,6 +632,24 @@ export default function StaffDashboard() {
             </div>
           </div>
         </div>
+      )}
+      {selectedEventModal && (
+        <EventDetailsModal
+          event={
+            feed.find(
+              (f) =>
+                f._type === 'Event' &&
+                (f.id || f.post_id) === (selectedEventModal.id || selectedEventModal.post_id)
+            ) || selectedEventModal
+          }
+          onClose={() => setSelectedEventModal(null)}
+          isRegistering={registeringEventId === (selectedEventModal.id || selectedEventModal.post_id)}
+          onToggleRegister={() => {
+            const target = selectedEventModal;
+            setSelectedEventModal(null);
+            handleEventRegister(target);
+          }}
+        />
       )}
     </StaffDashboardLayout>
   );

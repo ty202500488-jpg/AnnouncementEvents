@@ -1,6 +1,228 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { normalizeEventRequirements } from './PortalShellElements';
+
+const WMSU_COURSES = [
+  'BS Laws',
+  'BS Agriculture',
+  'BS Food Technology',
+  'BS Agribusiness',
+  'Bachelor of Agricultural Technology',
+  'BS Accountancy',
+  'BA History',
+  'BA English',
+  'BA Political Science',
+  'BA Mass Communication – Journalism',
+  'BA Mass Communication – Broadcasting',
+  'BS Economics',
+  'BS Psychology',
+  'BS Architecture',
+  'BS Nursing',
+  'Asian and Islamic Studies',
+  'BS Computer Science (BSCS)',
+  'BS Information Technology (BSIT)',
+  'ACT AD',
+  'ACT NT',
+  'BS Forestry',
+  'BS Agroforestry',
+  'BS Environmental Science',
+  'Criminal Justice Education',
+  'BS Home Economics',
+  'BS Nutrition & Dietetics',
+  'BS Hospitality Management',
+  'Agricultural and Biosystems Engineering',
+  'BS Civil Engineering',
+  'BS Computer Engineering',
+  'BS Electrical Engineering',
+  'BS Electronics Engineering',
+  'BS Environmental Engineering',
+  'BS Geodetic Engineering',
+  'BS Industrial Engineering',
+  'BS Mechanical Engineering',
+  'BS Sanitary Engineering',
+  'Doctor of Medicine',
+  'BS Public Administration',
+  'BS Physical Education',
+  'BS Exercise & Sports Sciences',
+  'BS Biology',
+  'BS Chemistry',
+  'BS Mathematics',
+  'BS Statistics',
+  'BS Physics',
+  'BS Social Work',
+  'BS Community Development',
+  'Bachelor of Culture and Arts Education',
+  'Bachelor of Early Childhood Education',
+  'Bachelor of Elementary Education',
+  'Bachelor of Secondary Education – English',
+  'Bachelor of Secondary Education – Filipino',
+  'Bachelor of Secondary Education – Mathematics',
+  'Bachelor of Secondary Education – Sciences',
+  'Bachelor of Secondary Education – Social Studies',
+  'Bachelor of Secondary Education – Values Education',
+  'Bachelor of Special Needs Education',
+];
+
+const YEAR_LEVELS = [
+  '1st Year',
+  '2nd Year',
+  '3rd Year',
+  '4th Year',
+  '5th Year',
+];
+
+function SearchableDropdownField({ label, value, options, placeholder, autoFilled = false, onChange }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const containerRef = useRef(null);
+
+  useEffect(() => {
+    const onOutsideClick = (e) => {
+      if (containerRef.current && !containerRef.current.contains(e.target)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onOutsideClick);
+    return () => document.removeEventListener('mousedown', onOutsideClick);
+  }, []);
+
+  const filteredOptions = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return options;
+    return options.filter((opt) => opt.toLowerCase().includes(q));
+  }, [options, query]);
+
+  return (
+    <div ref={containerRef} style={{ position: 'relative' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem', gap: '0.5rem' }}>
+        <label style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#0f172a' }}>
+          {label} <span style={{ color: '#e11d48' }}>*</span>
+        </label>
+        {autoFilled && (
+          <span style={{ fontSize: '0.7rem', fontWeight: 600, color: '#047857', whiteSpace: 'nowrap' }}>
+            <i className="fa-solid fa-check-circle" style={{ marginRight: '0.25rem' }}></i>
+            Auto-filled from profile
+          </span>
+        )}
+      </div>
+      <div style={{ position: 'relative' }}>
+        <input
+          type="text"
+          value={isOpen ? query : value}
+          placeholder={value || placeholder}
+          onFocus={() => {
+            setQuery('');
+            setIsOpen(true);
+          }}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            if (!isOpen) setIsOpen(true);
+          }}
+          style={{
+            width: '100%',
+            padding: '0.6rem 2rem 0.6rem 0.75rem',
+            borderRadius: '0.5rem',
+            border: isOpen ? '1px solid #881337' : '1px solid #cbd5e1',
+            backgroundColor: '#ffffff',
+            color: '#0f172a',
+            fontSize: '0.875rem',
+            boxSizing: 'border-box',
+            outline: 'none',
+          }}
+        />
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label={`Toggle ${label} dropdown`}
+          onClick={() => {
+            setQuery('');
+            setIsOpen((prev) => !prev);
+          }}
+          style={{
+            position: 'absolute',
+            right: '0.5rem',
+            top: '50%',
+            transform: 'translateY(-50%)',
+            background: 'none',
+            border: 'none',
+            color: '#64748b',
+            cursor: 'pointer',
+            padding: '0.2rem',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <i className={`fa-solid fa-chevron-${isOpen ? 'up' : 'down'}`} style={{ fontSize: '0.75rem' }} aria-hidden="true"></i>
+        </button>
+      </div>
+
+      {isOpen && (
+        <div
+          role="listbox"
+          aria-label={label}
+          style={{
+            position: 'absolute',
+            top: 'calc(100% + 4px)',
+            left: 0,
+            right: 0,
+            maxHeight: '210px',
+            overflowY: 'auto',
+            backgroundColor: '#ffffff',
+            border: '1px solid #cbd5e1',
+            borderRadius: '0.625rem',
+            boxShadow: '0 14px 28px rgba(15, 23, 42, 0.14)',
+            zIndex: 50,
+            padding: '0.25rem',
+          }}
+        >
+          {filteredOptions.length === 0 ? (
+            <div style={{ padding: '0.6rem 0.75rem', fontSize: '0.8rem', color: '#64748b', textAlign: 'center' }}>
+              No matches found
+            </div>
+          ) : (
+            filteredOptions.map((opt) => {
+              const isSelected = opt === value;
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  role="option"
+                  aria-selected={isSelected}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    onChange(opt);
+                    setQuery('');
+                    setIsOpen(false);
+                  }}
+                  style={{
+                    width: '100%',
+                    textAlign: 'left',
+                    padding: '0.5rem 0.75rem',
+                    borderRadius: '0.45rem',
+                    border: 'none',
+                    backgroundColor: isSelected ? '#fff1f2' : 'transparent',
+                    color: isSelected ? '#881337' : '#0f172a',
+                    fontWeight: isSelected ? 700 : 500,
+                    fontSize: '0.82rem',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.5rem',
+                  }}
+                >
+                  <span>{opt}</span>
+                  {isSelected && <i className="fa-solid fa-check" style={{ fontSize: '0.72rem' }} aria-hidden="true"></i>}
+                </button>
+              );
+            })
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function compressImageFile(file, maxWidth = 1280, quality = 0.82) {
   return new Promise((resolve, reject) => {
@@ -50,6 +272,7 @@ export default function EventRegistrationModal({ event, onClose, onSuccess }) {
   const [prefill, setPrefill] = useState(null);
   const [loadingPrefill, setLoadingPrefill] = useState(() => Boolean(localStorage.getItem('token') && eventId));
   const [values, setValues] = useState({});
+  const [autoFilledFields, setAutoFilledFields] = useState({ course: false, year_level: false });
   const [useProfileImage, setUseProfileImage] = useState({ student_id: false, cor: false });
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -73,12 +296,54 @@ export default function EventRegistrationModal({ event, onClose, onSuccess }) {
         const initialProfileToggles = { student_id: false, cor: false };
 
         for (const req of requirements) {
+          let storedUser = {};
+          try {
+            storedUser = JSON.parse(localStorage.getItem('user') || '{}');
+          } catch (_) {}
+
           if (req.id === 'full_name') {
-            initialValues[req.id] = pf.full_name || '';
+            const fallbackName = [storedUser.first_name, storedUser.middle_initial, storedUser.last_name]
+              .map((p) => String(p || '').trim())
+              .filter(Boolean)
+              .join(' ');
+            initialValues[req.id] = pf.full_name || fallbackName || '';
           } else if (req.id === 'school_email') {
-            initialValues[req.id] = pf.email || '';
+            initialValues[req.id] = pf.email || storedUser.email || '';
           } else if (req.id === 'course_and_year') {
-            initialValues[req.id] = pf.course_and_year || '';
+            let resolvedCourse = '';
+            let resolvedYear = '';
+            const rawCourseAndYear = pf.course_and_year && pf.course_and_year !== 'Staff / Campus Member'
+              ? pf.course_and_year
+              : '';
+
+            if (rawCourseAndYear) {
+              const parts = rawCourseAndYear.split('•').map((p) => p.trim()).filter(Boolean);
+              resolvedCourse = parts[0] || '';
+              resolvedYear = parts[1] || '';
+            }
+
+            const userRole = String(pf.role_name || storedUser.role_name || storedUser.role || '').toLowerCase();
+            const isStaffUser = userRole === 'staff' || Number(storedUser.role_id) === 2;
+
+            if (!resolvedCourse) {
+              resolvedCourse =
+                storedUser.program_name ||
+                storedUser.course ||
+                storedUser.program ||
+                storedUser.department_name ||
+                (isStaffUser ? 'BS Computer Science' : '');
+            }
+            if (!resolvedYear) {
+              resolvedYear = storedUser.year_level || (isStaffUser ? '1st Year' : '');
+            }
+
+            initialValues.course = resolvedCourse;
+            initialValues.year_level = resolvedYear;
+            initialValues.course_and_year = [resolvedCourse, resolvedYear].filter(Boolean).join(' • ');
+            setAutoFilledFields({
+              course: Boolean(resolvedCourse),
+              year_level: Boolean(resolvedYear),
+            });
           } else if (req.id === 'student_id' && pf.has_saved_student_id_image) {
             initialProfileToggles.student_id = true;
           } else if (req.id === 'cor' && pf.has_saved_cor_image) {
@@ -144,6 +409,20 @@ export default function EventRegistrationModal({ event, onClose, onSuccess }) {
           setErrorMsg(`Please provide: ${req.label}.`);
           return;
         }
+      } else if (req.id === 'course_and_year') {
+        const courseVal = String(values.course || '').trim();
+        const yearVal = String(values.year_level || '').trim();
+        if (!courseVal) {
+          setErrorMsg('Please select your Course.');
+          return;
+        }
+        if (!yearVal) {
+          setErrorMsg('Please select your Year Level.');
+          return;
+        }
+        submissionData.course = courseVal;
+        submissionData.year_level = yearVal;
+        submissionData.course_and_year = `${courseVal} • ${yearVal}`;
       } else {
         const val = String(values[req.id] || '').trim();
         if (!val) {
@@ -199,7 +478,7 @@ export default function EventRegistrationModal({ event, onClose, onSuccess }) {
           backgroundColor: '#ffffff',
           borderRadius: '1rem',
           width: '100%',
-          maxWidth: '540px',
+          maxWidth: '660px',
           maxHeight: '90vh',
           display: 'flex',
           flexDirection: 'column',
@@ -215,33 +494,13 @@ export default function EventRegistrationModal({ event, onClose, onSuccess }) {
             padding: '1rem 1.25rem',
             borderBottom: '1px solid #e2e8f0',
             display: 'flex',
-            alignItems: 'flex-start',
+            alignItems: 'center',
             justifyContent: 'space-between',
             gap: '0.75rem',
             backgroundColor: '#fafafa',
           }}
         >
           <div style={{ minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.25rem' }}>
-              <span
-                style={{
-                  fontSize: '0.7rem',
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.04em',
-                  padding: '0.18rem 0.55rem',
-                  borderRadius: '9999px',
-                  backgroundColor: registrationMode === 'manual_approval' ? '#fef3c7' : '#d1fae5',
-                  color: registrationMode === 'manual_approval' ? '#b45309' : '#047857',
-                }}
-              >
-                {registrationMode === 'manual_approval' ? 'Requires Organizer Approval' : 'First Come, First Serve'}
-              </span>
-              <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>
-                <i className="fa-solid fa-users" style={{ marginRight: '0.25rem' }}></i>
-                {registeredCount} / {capacity || 'Unlimited'} Slots
-              </span>
-            </div>
             <h3 style={{ margin: 0, fontSize: '1.0625rem', fontWeight: 800, color: '#0f172a' }}>
               Register for {event.title || event.event_title}
             </h3>
@@ -349,7 +608,52 @@ export default function EventRegistrationModal({ event, onClose, onSuccess }) {
                 );
               }
 
-              const isLocked = Boolean(req.locked);
+              if (req.id === 'course_and_year') {
+                return (
+                  <div
+                    key={req.id}
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+                      gap: '0.75rem',
+                    }}
+                  >
+                    <SearchableDropdownField
+                      label="Course"
+                      value={values.course || ''}
+                      options={WMSU_COURSES}
+                      placeholder="Search course..."
+                      autoFilled={autoFilledFields.course}
+                      onChange={(selectedCourse) =>
+                        setValues((prev) => ({
+                          ...prev,
+                          course: selectedCourse,
+                          course_and_year: [selectedCourse, prev.year_level].filter(Boolean).join(' • '),
+                        }))
+                      }
+                    />
+                    <SearchableDropdownField
+                      label="Year Level"
+                      value={values.year_level || ''}
+                      options={YEAR_LEVELS}
+                      placeholder="Select year..."
+                      autoFilled={autoFilledFields.year_level}
+                      onChange={(selectedYear) =>
+                        setValues((prev) => ({
+                          ...prev,
+                          year_level: selectedYear,
+                          course_and_year: [prev.course, selectedYear].filter(Boolean).join(' • '),
+                        }))
+                      }
+                    />
+                  </div>
+                );
+              }
+
+              const isAutoFilledField =
+                (req.id === 'full_name' || req.id === 'school_email') &&
+                Boolean(values[req.id]);
+              const isLocked = Boolean(req.locked) || isAutoFilledField;
               return (
                 <div key={req.id}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem' }}>

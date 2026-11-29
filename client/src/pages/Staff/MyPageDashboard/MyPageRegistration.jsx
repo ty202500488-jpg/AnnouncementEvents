@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
-import MyPageDashboardLayout from '../../../assets/components/MyPageDashboardLayout';
+import MyPageManagementLayout from '../../../assets/components/MyPageManagementLayout';
 import { RegistrationSubmissionPreview } from '../../../assets/components/EventRegistrationsManagerModal';
+import Pagination from '../../../assets/components/Pagination';
 
 export default function MyPageRegistration({ onSwitchToStaffDashboard }) {
   // Stats & Event Options State
@@ -25,6 +26,13 @@ export default function MyPageRegistration({ onSwitchToStaffDashboard }) {
   const [reasonPrompt, setReasonPrompt] = useState(null); // { reg, action: 'reject' | 'remove' }
   const [reasonText, setReasonText] = useState('');
   const [reviewSaving, setReviewSaving] = useState(false);
+  const [toast, setToast] = useState(null);
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const t = setTimeout(() => setToast(null), 4500);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   // Authentication Headers
   const getAuthHeaders = () => {
@@ -152,14 +160,14 @@ export default function MyPageRegistration({ onSwitchToStaffDashboard }) {
       a.click();
       a.remove();
     } catch (err) {
-      alert('Failed to export CSV: ' + err.message);
+      setToast({ type: 'error', message: 'Failed to export CSV: ' + err.message });
     }
   };
 
   const handleReviewStatus = async (reg, action, reason = '') => {
     if (!selectedEventId || !reg || reviewSaving) return;
     if ((action === 'reject' || action === 'remove') && !reason.trim()) {
-      alert('Please provide a reason.');
+      setToast({ type: 'error', message: 'Please provide a reason.' });
       return;
     }
     setReviewSaving(true);
@@ -174,7 +182,7 @@ export default function MyPageRegistration({ onSwitchToStaffDashboard }) {
       );
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        alert(data.message || 'Failed to update registration status.');
+        setToast({ type: 'error', message: data.message || 'Failed to update registration status.' });
         return;
       }
       setReasonPrompt(null);
@@ -188,9 +196,13 @@ export default function MyPageRegistration({ onSwitchToStaffDashboard }) {
             }
           : prev
       );
+      setToast({
+        type: 'success',
+        message: action === 'approve' ? 'Registration approved.' : 'Registration updated.',
+      });
       await Promise.all([fetchSummary(), fetchEvents(), fetchRegistrations()]);
     } catch {
-      alert('Network error while updating registration.');
+      setToast({ type: 'error', message: 'Network error while updating registration.' });
     } finally {
       setReviewSaving(false);
     }
@@ -211,115 +223,134 @@ export default function MyPageRegistration({ onSwitchToStaffDashboard }) {
   };
 
   return (
-    <MyPageDashboardLayout activeTab="registrations" onSwitchToStaffDashboard={onSwitchToStaffDashboard}>
-      <main className="lg-col-6" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+    <MyPageManagementLayout activeTab="registrations" onSwitchToStaffDashboard={onSwitchToStaffDashboard}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', width: '100%' }}>
         
-        {/* PAGE HEADER & SUMMARY STATS CARD */}
-        <div className="card" style={{ borderRadius: '1rem', padding: '1.25rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
-            <div>
-              <h1 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--slate-900)', margin: 0 }}>
-                Event Registrations
-              </h1>
-              <p style={{ fontSize: '0.8125rem', color: 'var(--slate-500)', margin: '4px 0 0 0' }}>
-                View and manage students registered for your events.
-              </p>
+        {/* ADMIN-OVERVIEW STYLE PAGE HEADER */}
+        <div className="ov-page-header">
+          <div className="ov-page-title-block">
+            <div className="ov-breadcrumb">
+              <i className="fa-solid fa-house" aria-hidden="true"></i>
+              <span>Event Management</span>
+              <span aria-hidden="true">/</span>
+              <span className="is-current">Event Registrations</span>
             </div>
+            <h1 className="overview-title">Event Registrations</h1>
+          </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={() => {
-                  fetchSummary();
-                  fetchEvents();
-                  fetchRegistrations();
-                }}
-                disabled={loading}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                  padding: '0.55rem 1rem',
-                  borderRadius: '9999px',
-                  border: '1px solid #cbd5e1',
-                  backgroundColor: '#ffffff',
-                  color: '#475569',
-                  fontSize: '0.8125rem',
-                  fontWeight: 600,
-                  cursor: loading ? 'not-allowed' : 'pointer'
-                }}
-              >
-                <i className={`fa-solid fa-rotate-right ${loading ? 'fa-spin' : ''}`}></i>
-                <span>Refresh</span>
-              </button>
+          <div className="ov-page-actions">
+            <button
+              type="button"
+              className="ov-btn ov-btn-secondary"
+              onClick={() => {
+                fetchSummary();
+                fetchEvents();
+                fetchRegistrations();
+              }}
+              disabled={loading}
+            >
+              <i className={`fa-solid fa-rotate-right ${loading ? 'fa-spin' : ''}`} aria-hidden="true"></i>
+              <span>Refresh</span>
+            </button>
 
-              <button
-                type="button"
-                disabled={!selectedEventId || registrations.length === 0}
-                onClick={handleExportCSV}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                  padding: '0.55rem 1.1rem',
-                  borderRadius: '9999px',
-                  border: 'none',
-                  backgroundColor: '#7B0D1E',
-                  color: '#ffffff',
-                  fontSize: '0.8125rem',
-                  fontWeight: 700,
-                  opacity: selectedEventId && registrations.length > 0 ? 1 : 0.5,
-                  cursor: selectedEventId && registrations.length > 0 ? 'pointer' : 'not-allowed',
-                  boxShadow: selectedEventId && registrations.length > 0 ? '0 2px 6px rgba(123, 13, 30, 0.2)' : 'none'
-                }}
-              >
-                <i className="fa-solid fa-file-csv"></i>
-                <span>Export CSV</span>
-              </button>
+            <button
+              type="button"
+              className="ov-btn ov-btn-primary"
+              disabled={!selectedEventId || registrations.length === 0}
+              onClick={handleExportCSV}
+              style={{
+                opacity: selectedEventId && registrations.length > 0 ? 1 : 0.5,
+                cursor: selectedEventId && registrations.length > 0 ? 'pointer' : 'not-allowed',
+              }}
+            >
+              <i className="fa-solid fa-file-csv" aria-hidden="true"></i>
+              <span>Export CSV</span>
+            </button>
+          </div>
+        </div>
+
+        {toast && (
+          <div
+            role="alert"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.75rem',
+              padding: '0.75rem 1rem',
+              borderRadius: '0.75rem',
+              backgroundColor: toast.type === 'success' ? '#ecfdf5' : '#fef2f2',
+              border: `1px solid ${toast.type === 'success' ? '#a7f3d0' : '#fecaca'}`,
+              color: toast.type === 'success' ? '#047857' : '#b91c1c',
+              fontSize: '0.84rem',
+              fontWeight: 600,
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+              <i className={`fa-solid ${toast.type === 'success' ? 'fa-circle-check' : 'fa-triangle-exclamation'}`} aria-hidden="true"></i>
+              <span>{toast.message}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              aria-label="Dismiss notification"
+              style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: '0.2rem' }}
+            >
+              <i className="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+          </div>
+        )}
+
+        {/* ADMIN-OVERVIEW STYLE KPI CARDS */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+            gap: '12px',
+            width: '100%',
+          }}
+        >
+          <div className="ov-kpi-card" style={{ cursor: 'default' }}>
+            <div className="ov-kpi-top">
+              <span className="ov-kpi-label">Total Registrations</span>
+              <div className="ov-kpi-icon ov-icon-maroon" aria-hidden="true">
+                <i className="fa-solid fa-users"></i>
+              </div>
+            </div>
+            <div className="ov-kpi-value ov-val-maroon">
+              {(Number(summary.total_registrations) || 0).toLocaleString()}
+            </div>
+            <div className="ov-kpi-subtext-line">
+              <span>All Event Sign-ups</span>
             </div>
           </div>
 
-          {/* SUMMARY STATS GRID */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-              gap: '0.85rem',
-              marginTop: '1.15rem',
-              paddingTop: '1rem',
-              borderTop: '1px solid #f1f5f9'
-            }}
-          >
-            <div style={{ padding: '0.85rem 1rem', backgroundColor: '#f8fafc', borderRadius: '0.75rem', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
-              <div>
-                <div style={{ fontSize: '0.74rem', color: '#64748b', fontWeight: 600 }}>Total Registrations</div>
-                <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#7B0D1E', marginTop: '0.15rem' }}>
-                  {summary.total_registrations}
-                </div>
-              </div>
-              <span style={{ width: '2.5rem', height: '2.5rem', borderRadius: '0.75rem', backgroundColor: '#f3e4e7', color: '#7B0D1E', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '1rem', flexShrink: 0 }}>
-                <i className="fa-solid fa-users"></i>
-              </span>
-            </div>
-
-            <div style={{ padding: '0.85rem 1rem', backgroundColor: '#f8fafc', borderRadius: '0.75rem', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
-              <div>
-                <div style={{ fontSize: '0.74rem', color: '#64748b', fontWeight: 600 }}>Events With Registrations</div>
-                <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#7B0D1E', marginTop: '0.15rem' }}>
-                  {summary.total_events_with_registrations}
-                </div>
-              </div>
-              <span style={{ width: '2.5rem', height: '2.5rem', borderRadius: '0.75rem', backgroundColor: '#f3e4e7', color: '#7B0D1E', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '1rem', flexShrink: 0 }}>
+          <div className="ov-kpi-card" style={{ cursor: 'default' }}>
+            <div className="ov-kpi-top">
+              <span className="ov-kpi-label">Events With Registrations</span>
+              <div className="ov-kpi-icon ov-icon-maroon" aria-hidden="true">
                 <i className="fa-solid fa-calendar-check"></i>
-              </span>
+              </div>
+            </div>
+            <div className="ov-kpi-value ov-val-maroon">
+              {(Number(summary.total_events_with_registrations) || 0).toLocaleString()}
+            </div>
+            <div className="ov-kpi-subtext-line">
+              <span>Active Events</span>
             </div>
           </div>
         </div>
 
-        {/* SEARCH & FILTERS CARD */}
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem', borderRadius: '1rem', padding: '1.15rem 1.25rem' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.6fr) minmax(0, 1fr)', gap: '0.75rem' }}>
-            
+        {/* SINGLE-ROW SEARCH & FILTERS BAR */}
+        <div className="ov-filter-bar-card">
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+              gap: '0.75rem',
+              alignItems: 'end',
+            }}
+          >
             {/* Event Selector */}
             <div style={{ minWidth: 0 }}>
               <label htmlFor="reg-event-select" style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', letterSpacing: '0.04em', display: 'block', marginBottom: '0.35rem' }}>
@@ -332,7 +363,8 @@ export default function MyPageRegistration({ onSwitchToStaffDashboard }) {
                 style={{
                   width: '100%',
                   maxWidth: '100%',
-                  padding: '0.55rem 0.75rem',
+                  height: '38px',
+                  padding: '0 0.75rem',
                   borderRadius: '0.5rem',
                   border: '1px solid #cbd5e1',
                   backgroundColor: '#ffffff',
@@ -363,7 +395,8 @@ export default function MyPageRegistration({ onSwitchToStaffDashboard }) {
                 style={{
                   width: '100%',
                   maxWidth: '100%',
-                  padding: '0.55rem 0.75rem',
+                  height: '38px',
+                  padding: '0 0.75rem',
                   borderRadius: '0.5rem',
                   border: '1px solid #cbd5e1',
                   backgroundColor: '#ffffff',
@@ -381,67 +414,84 @@ export default function MyPageRegistration({ onSwitchToStaffDashboard }) {
                 <option value="cancelled">Cancelled</option>
               </select>
             </div>
-          </div>
 
-          {/* Search Field */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', padding: '0.5rem 0.85rem', border: '1px solid #cbd5e1', borderRadius: '0.5rem', backgroundColor: '#f8fafc' }}>
-            <i className="fa-solid fa-magnifying-glass" style={{ color: '#94a3b8', fontSize: '0.825rem' }}></i>
-            <input
-              type="text"
-              placeholder="Search by student name, ID, or email..."
-              value={searchTerm}
-              onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
-              style={{
-                flex: 1,
-                border: 'none',
-                outline: 'none',
-                backgroundColor: 'transparent',
-                color: '#0f172a',
-                fontSize: '0.84rem',
-                fontFamily: 'inherit'
-              }}
-            />
+            {/* Search Field */}
+            <div style={{ minWidth: 0 }}>
+              <label htmlFor="reg-search-input" style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', letterSpacing: '0.04em', display: 'block', marginBottom: '0.35rem' }}>
+                SEARCH REGISTRANT
+              </label>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', height: '38px', padding: '0 0.85rem', border: '1px solid #cbd5e1', borderRadius: '0.5rem', backgroundColor: '#f8fafc', boxSizing: 'border-box' }}>
+                <i className="fa-solid fa-magnifying-glass" style={{ color: '#94a3b8', fontSize: '0.825rem' }}></i>
+                <input
+                  id="reg-search-input"
+                  type="text"
+                  placeholder="Search by student name, ID, or email..."
+                  value={searchTerm}
+                  onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    border: 'none',
+                    outline: 'none',
+                    backgroundColor: 'transparent',
+                    color: '#0f172a',
+                    fontSize: '0.84rem',
+                    fontFamily: 'inherit'
+                  }}
+                />
+              </div>
+            </div>
           </div>
         </div>
 
         {/* REGISTRATIONS TABLE CARD */}
-        <div className="card" style={{ padding: 0, overflow: 'hidden', borderRadius: '1rem' }}>
+        <div
+          className="ov-card ov-activity-card"
+          style={{
+            padding: 0,
+            overflow: 'hidden',
+            borderRadius: '14px',
+            border: '1px solid #cbd5e1',
+            backgroundColor: '#ffffff',
+            boxShadow: '0 2px 10px rgba(15, 23, 42, 0.04)'
+          }}
+        >
           {error && (
-            <div style={{ padding: '0.85rem 1rem', color: '#be123c', backgroundColor: '#fff1f2', borderBottom: '1px solid #fecdd3', fontSize: '0.8125rem', fontWeight: 600 }}>
+            <div style={{ padding: '0.85rem 1.25rem', color: '#be123c', backgroundColor: '#fff1f2', borderBottom: '1px solid #fecdd3', fontSize: '0.8125rem', fontWeight: 600 }}>
               {error}
             </div>
           )}
 
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.8125rem' }}>
+          <div className="table-responsive">
+            <table className="ov-activity-table" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.8125rem' }}>
               <thead>
-                <tr style={{ backgroundColor: '#7B0D1E', color: '#ffffff' }}>
-                  <th style={{ padding: '0.75rem 1rem', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>Student</th>
-                  <th style={{ padding: '0.75rem 1rem', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>Student ID</th>
-                  <th style={{ padding: '0.75rem 1rem', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>College / Program</th>
-                  <th style={{ padding: '0.75rem 1rem', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>Registered Date</th>
-                  <th style={{ padding: '0.75rem 1rem', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>Status</th>
-                  <th style={{ padding: '0.75rem 1rem', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', textAlign: 'right' }}>Actions</th>
+                <tr>
+                  <th style={{ borderTop: 'none', padding: '0.85rem 1.25rem' }}>Student</th>
+                  <th style={{ borderTop: 'none', padding: '0.85rem 1rem' }}>Student ID</th>
+                  <th style={{ borderTop: 'none', padding: '0.85rem 1rem' }}>College / Program</th>
+                  <th style={{ borderTop: 'none', padding: '0.85rem 1rem', whiteSpace: 'nowrap' }}>Registered Date</th>
+                  <th style={{ borderTop: 'none', padding: '0.85rem 1rem' }}>Status</th>
+                  <th style={{ borderTop: 'none', padding: '0.85rem 1.25rem', textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan="6" style={{ padding: '2.5rem 1rem', textAlign: 'center', color: '#64748b' }}>
-                      <i className="fa-solid fa-circle-notch fa-spin" style={{ color: '#7B0D1E', marginRight: '0.5rem' }}></i>
+                    <td colSpan="6" style={{ padding: '3rem 1rem', textAlign: 'center', color: '#64748b', borderBottom: 'none' }}>
+                      <i className="fa-solid fa-circle-notch fa-spin" style={{ color: '#881337', marginRight: '0.5rem' }}></i>
                       Loading registration records...
                     </td>
                   </tr>
                 ) : registrations.length === 0 ? (
                   <tr>
-                    <td colSpan="6" style={{ padding: '2.75rem 1rem', textAlign: 'center' }}>
-                      <div style={{ display: 'inline-flex', width: '2.75rem', height: '2.75rem', borderRadius: '9999px', backgroundColor: '#f1f5f9', color: '#94a3b8', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', marginBottom: '0.6rem' }}>
+                    <td colSpan="6" style={{ padding: '3.25rem 1rem', textAlign: 'center', borderBottom: 'none' }}>
+                      <div style={{ display: 'inline-flex', width: '3rem', height: '3rem', borderRadius: '9999px', backgroundColor: '#fff1f2', border: '1px solid #fecdd3', color: '#881337', alignItems: 'center', justifyContent: 'center', fontSize: '1.15rem', marginBottom: '0.7rem' }}>
                         <i className="fa-solid fa-users"></i>
                       </div>
-                      <div style={{ fontSize: '0.875rem', fontWeight: 700, color: '#334155' }}>
+                      <div style={{ fontSize: '0.92rem', fontWeight: 700, color: '#0f172a' }}>
                         No student registrations found
                       </div>
-                      <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '0.2rem' }}>
+                      <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '0.25rem' }}>
                         Registered students for the selected event and filter will appear here.
                       </div>
                     </td>
@@ -450,42 +500,37 @@ export default function MyPageRegistration({ onSwitchToStaffDashboard }) {
                   registrations.map((reg) => {
                     const badge = getStatusBadge(reg.status);
                     return (
-                      <tr
-                        key={reg.id}
-                        style={{ borderBottom: '1px solid var(--slate-100)', transition: 'background-color 0.15s ease' }}
-                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--slate-50)')}
-                        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
-                      >
-                        <td style={{ padding: '0.75rem 1rem' }}>
-                          <div style={{ fontWeight: 600, color: 'var(--slate-800)' }}>{reg.student_name}</div>
-                          <div style={{ fontSize: '11px', color: 'var(--slate-400)' }}>{reg.email}</div>
+                      <tr key={reg.id} style={{ transition: 'background-color 0.15s ease' }}>
+                        <td style={{ padding: '0.85rem 1.25rem' }}>
+                          <div style={{ fontWeight: 700, color: '#0f172a' }}>{reg.student_name}</div>
+                          <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '1px' }}>{reg.email}</div>
                         </td>
 
-                        <td style={{ padding: '0.75rem 1rem', color: 'var(--slate-600)' }}>
+                        <td style={{ padding: '0.85rem 1rem', color: '#334155', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
                           {reg.student_id || 'N/A'}
                         </td>
 
-                        <td style={{ padding: '0.75rem 1rem' }}>
-                          <div style={{ color: 'var(--slate-800)' }}>{reg.program || 'N/A'}</div>
-                          <div style={{ fontSize: '11px', color: 'var(--slate-400)' }}>{reg.college || ''}</div>
+                        <td style={{ padding: '0.85rem 1rem' }}>
+                          <div style={{ color: '#0f172a', fontWeight: 600 }}>{reg.program || 'N/A'}</div>
+                          <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '1px' }}>{reg.college || ''}</div>
                         </td>
 
-                        <td style={{ padding: '0.75rem 1rem', color: 'var(--slate-500)', fontSize: '0.75rem' }}>
+                        <td style={{ padding: '0.85rem 1rem', color: '#475569', fontSize: '0.78rem', whiteSpace: 'nowrap' }}>
                           {reg.registered_at ? new Date(reg.registered_at).toLocaleDateString() : 'N/A'}
                         </td>
 
-                        <td style={{ padding: '0.75rem 1rem' }}>
+                        <td style={{ padding: '0.85rem 1rem' }}>
                           <span
                             style={{
                               display: 'inline-flex',
                               alignItems: 'center',
-                              gap: '0.25rem',
+                              gap: '0.3rem',
                               backgroundColor: badge.bg,
                               color: badge.color,
-                              padding: '0.2rem 0.5rem',
+                              padding: '0.22rem 0.6rem',
                               borderRadius: '9999px',
-                              fontSize: '11px',
-                              fontWeight: 600
+                              fontSize: '0.72rem',
+                              fontWeight: 700
                             }}
                           >
                             <i className={`fa-solid ${badge.icon}`} style={{ fontSize: '9px' }}></i>
@@ -493,7 +538,7 @@ export default function MyPageRegistration({ onSwitchToStaffDashboard }) {
                           </span>
                         </td>
 
-                        <td style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>
+                        <td style={{ padding: '0.85rem 1.25rem', textAlign: 'right' }}>
                           <button
                             type="button"
                             className="action-btn"
@@ -503,17 +548,17 @@ export default function MyPageRegistration({ onSwitchToStaffDashboard }) {
                               display: 'inline-flex',
                               alignItems: 'center',
                               gap: '0.35rem',
-                              border: '1px solid #e2e8f0',
+                              border: '1px solid #cbd5e1',
                               backgroundColor: '#ffffff',
-                              color: '#334155',
+                              color: '#0f172a',
                               borderRadius: '9999px',
-                              padding: '0.3rem 0.75rem',
+                              padding: '0.32rem 0.8rem',
                               fontSize: '0.75rem',
-                              fontWeight: 600,
+                              fontWeight: 700,
                               cursor: 'pointer'
                             }}
                           >
-                            <i className="fa-solid fa-eye"></i>
+                            <i className="fa-solid fa-eye" style={{ color: '#881337' }}></i>
                             <span>View</span>
                           </button>
                         </td>
@@ -526,96 +571,15 @@ export default function MyPageRegistration({ onSwitchToStaffDashboard }) {
           </div>
 
           {/* PAGINATION */}
-          {!loading && registrations.length > 0 && (() => {
-            const totalRecords = paginationInfo.totalRecords ?? registrations.length;
-            const totalPages = Math.max(1, paginationInfo.totalPages || 1);
-            const safePage = Math.min(currentPage, totalPages);
-            const startIdx = (safePage - 1) * 10 + 1;
-            const endIdx = Math.min(safePage * 10, totalRecords);
-
-            return (
-              <div
-                style={{
-                  padding: '0.75rem 1rem',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  borderTop: '1px solid #e2e8f0',
-                  backgroundColor: '#f8fafc',
-                  fontSize: '0.8rem',
-                  gap: '0.75rem',
-                  flexWrap: 'wrap'
-                }}
-              >
-                <span style={{ color: '#64748b', fontWeight: 500 }}>
-                  Showing <strong style={{ color: '#0f172a' }}>{startIdx}</strong>–
-                  <strong style={{ color: '#0f172a' }}>{endIdx}</strong> of{' '}
-                  <strong style={{ color: '#0f172a' }}>{totalRecords}</strong>
-                </span>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                  <button
-                    type="button"
-                    disabled={safePage <= 1}
-                    onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                    style={{
-                      padding: '0.32rem 0.65rem',
-                      borderRadius: '0.4rem',
-                      border: '1px solid #cbd5e1',
-                      backgroundColor: '#ffffff',
-                      color: safePage <= 1 ? '#94a3b8' : '#334155',
-                      fontSize: '0.78rem',
-                      fontWeight: 600,
-                      cursor: safePage <= 1 ? 'not-allowed' : 'pointer'
-                    }}
-                  >
-                    Prev
-                  </button>
-
-                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => {
-                    const isActive = pageNum === safePage;
-                    return (
-                      <button
-                        key={pageNum}
-                        type="button"
-                        onClick={() => setCurrentPage(pageNum)}
-                        style={{
-                          minWidth: '1.85rem',
-                          padding: '0.32rem 0.5rem',
-                          borderRadius: '0.4rem',
-                          border: isActive ? '1px solid #7B0D1E' : '1px solid #cbd5e1',
-                          backgroundColor: isActive ? '#7B0D1E' : '#ffffff',
-                          color: isActive ? '#ffffff' : '#334155',
-                          fontSize: '0.78rem',
-                          fontWeight: 700,
-                          cursor: 'pointer'
-                        }}
-                      >
-                        {pageNum}
-                      </button>
-                    );
-                  })}
-
-                  <button
-                    type="button"
-                    disabled={safePage >= totalPages}
-                    onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                    style={{
-                      padding: '0.32rem 0.65rem',
-                      borderRadius: '0.4rem',
-                      border: '1px solid #cbd5e1',
-                      backgroundColor: '#ffffff',
-                      color: safePage >= totalPages ? '#94a3b8' : '#334155',
-                      fontSize: '0.78rem',
-                      fontWeight: 600,
-                      cursor: safePage >= totalPages ? 'not-allowed' : 'pointer'
-                    }}
-                  >
-                    Next
-                  </button>
-                </div>
-              </div>
-            );
-          })()}
+          <Pagination
+            currentPage={currentPage}
+            totalPages={Math.max(1, paginationInfo.totalPages || 1)}
+            totalRecords={paginationInfo.totalRecords ?? registrations.length}
+            pageSize={10}
+            onPageChange={(page) => setCurrentPage(page)}
+            loading={loading}
+            itemLabel="registrations"
+          />
         </div>
 
         {/* DETAILS MODAL */}
@@ -630,126 +594,308 @@ export default function MyPageRegistration({ onSwitchToStaffDashboard }) {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              padding: '1rem'
+              padding: '0.75rem',
+              backdropFilter: 'blur(3px)'
+            }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setSelectedRegistrant(null);
             }}
           >
             <div
-              className="card"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="reg-details-modal-title"
               style={{
-                maxWidth: '580px',
+                maxWidth: '620px',
                 width: '100%',
-                maxHeight: '90vh',
-                overflowY: 'auto',
-                padding: '1.5rem',
-                boxShadow: 'var(--shadow-lg)'
+                maxHeight: 'calc(100dvh - 1.5rem)',
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
+                backgroundColor: '#ffffff',
+                borderRadius: '16px',
+                border: '1px solid #e2e8f0',
+                boxShadow: '0 20px 40px -8px rgba(15, 23, 42, 0.22)'
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                <h3 style={{ fontWeight: 700, fontSize: '1.125rem', color: 'var(--slate-900)' }}>
-                  Registration Details
-                </h3>
+              {/* Modal Header */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '1rem',
+                  padding: '1rem 1.35rem',
+                  borderBottom: '1px solid #e2e8f0',
+                  background: 'linear-gradient(180deg, #fff1f2 0%, #ffffff 100%)',
+                  flexShrink: 0
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
+                  <span
+                    style={{
+                      width: '38px',
+                      height: '38px',
+                      borderRadius: '10px',
+                      backgroundColor: '#7B0D1E',
+                      color: '#ffffff',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: '1rem',
+                      flexShrink: 0
+                    }}
+                    aria-hidden="true"
+                  >
+                    <i className="fa-solid fa-id-card"></i>
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <h3 id="reg-details-modal-title" className="ov-card-title" style={{ margin: 0 }}>
+                      Registration Details
+                    </h3>
+                    <p
+                      className="ov-card-desc"
+                      style={{ margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+                    >
+                      {selectedRegistrant.event_title || 'Event Registration'}
+                    </p>
+                  </div>
+                </div>
                 <button
                   type="button"
+                  className="ov-btn ov-btn-ghost ov-btn-sm"
                   onClick={() => setSelectedRegistrant(null)}
-                  style={{ background: 'none', border: 'none', color: 'var(--slate-400)', cursor: 'pointer', fontSize: '1.1rem' }}
+                  aria-label="Close registration details"
                 >
-                  <i className="fa-solid fa-xmark"></i>
+                  <i className="fa-solid fa-xmark" aria-hidden="true"></i>
                 </button>
               </div>
 
-              {detailLoading ? (
-                <p style={{ color: 'var(--slate-400)', fontSize: '0.8125rem' }}>Loading details...</p>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem', fontSize: '0.8125rem' }}>
-                  <div style={{ padding: '0.75rem', backgroundColor: 'var(--slate-50)', borderRadius: '0.5rem', border: '1px solid var(--slate-100)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                    <div>
-                      <div style={{ fontWeight: 700, fontSize: '0.975rem', color: 'var(--slate-800)' }}>
-                        {selectedRegistrant.student_name}
+              {/* Scrollable Modal Body */}
+              <div
+                style={{
+                  padding: '1.25rem 1.35rem',
+                  overflowY: 'auto',
+                  backgroundColor: '#f8fafc',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '1rem',
+                  fontSize: '0.8125rem'
+                }}
+              >
+                {detailLoading ? (
+                  <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>
+                    Loading registration details...
+                  </div>
+                ) : (
+                  <>
+                    {/* Student Identity & Status Card */}
+                    <div
+                      style={{
+                        padding: '0.95rem 1.1rem',
+                        backgroundColor: '#ffffff',
+                        borderRadius: '12px',
+                        border: '1px solid #e2e8f0',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '0.75rem',
+                        boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)'
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
+                        <span
+                          style={{
+                            width: '40px',
+                            height: '40px',
+                            borderRadius: '9999px',
+                            backgroundColor: '#fff1f2',
+                            color: '#881337',
+                            border: '1px solid #fecdd3',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontWeight: 800,
+                            fontSize: '0.85rem',
+                            flexShrink: 0
+                          }}
+                          aria-hidden="true"
+                        >
+                          {String(selectedRegistrant.student_name || 'ST')
+                            .trim()
+                            .split(/\s+/)
+                            .slice(0, 2)
+                            .map((w) => w[0]?.toUpperCase() || '')
+                            .join('') || 'ST'}
+                        </span>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 700, fontSize: '0.975rem', color: '#0f172a' }}>
+                            {selectedRegistrant.student_name}
+                          </div>
+                          <div style={{ color: '#64748b', fontSize: '0.75rem', marginTop: '2px', wordBreak: 'break-word' }}>
+                            ID: {selectedRegistrant.student_id || 'N/A'} • {selectedRegistrant.email}
+                          </div>
+                        </div>
                       </div>
-                      <div style={{ color: 'var(--slate-500)', fontSize: '0.75rem', marginTop: '2px' }}>
-                        ID: {selectedRegistrant.student_id || 'N/A'} • {selectedRegistrant.email}
+
+                      {(() => {
+                        const statusLower = String(selectedRegistrant.status || '').toLowerCase();
+                        const badgeStyle =
+                          statusLower === 'registered'
+                            ? { backgroundColor: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0' }
+                            : statusLower === 'pending'
+                              ? { backgroundColor: '#fffbeb', color: '#b45309', border: '1px solid #fde68a' }
+                              : { backgroundColor: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca' };
+                        return (
+                          <span
+                            style={{
+                              ...badgeStyle,
+                              padding: '0.28rem 0.7rem',
+                              borderRadius: '9999px',
+                              fontSize: '0.72rem',
+                              fontWeight: 700,
+                              textTransform: 'uppercase',
+                              letterSpacing: '0.03em',
+                              whiteSpace: 'nowrap'
+                            }}
+                          >
+                            {selectedRegistrant.status}
+                          </span>
+                        );
+                      })()}
+                    </div>
+
+                    {/* Structured Info Grid */}
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+                        gap: '0.75rem'
+                      }}
+                    >
+                      <div style={{ padding: '0.8rem 0.95rem', backgroundColor: '#ffffff', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                        <span className="ov-filter-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.7rem', fontWeight: 700, color: '#64748b', marginBottom: '0.25rem' }}>
+                          <i className="fa-solid fa-building-columns" style={{ color: '#881337' }} aria-hidden="true"></i>
+                          <span>COLLEGE</span>
+                        </span>
+                        <div style={{ fontWeight: 600, color: '#0f172a', lineHeight: 1.4 }}>
+                          {selectedRegistrant.college || 'N/A'}
+                        </div>
+                      </div>
+
+                      <div style={{ padding: '0.8rem 0.95rem', backgroundColor: '#ffffff', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                        <span className="ov-filter-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.7rem', fontWeight: 700, color: '#64748b', marginBottom: '0.25rem' }}>
+                          <i className="fa-solid fa-graduation-cap" style={{ color: '#881337' }} aria-hidden="true"></i>
+                          <span>PROGRAM &amp; YEAR</span>
+                        </span>
+                        <div style={{ fontWeight: 600, color: '#0f172a', lineHeight: 1.4 }}>
+                          {selectedRegistrant.program || 'N/A'} {selectedRegistrant.year_level ? `(${selectedRegistrant.year_level})` : ''}
+                        </div>
+                      </div>
+
+                      <div style={{ padding: '0.8rem 0.95rem', backgroundColor: '#ffffff', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                        <span className="ov-filter-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.7rem', fontWeight: 700, color: '#64748b', marginBottom: '0.25rem' }}>
+                          <i className="fa-solid fa-calendar-days" style={{ color: '#881337' }} aria-hidden="true"></i>
+                          <span>EVENT</span>
+                        </span>
+                        <div style={{ fontWeight: 600, color: '#0f172a', lineHeight: 1.4 }}>
+                          {selectedRegistrant.event_title}
+                        </div>
+                      </div>
+
+                      <div style={{ padding: '0.8rem 0.95rem', backgroundColor: '#ffffff', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                        <span className="ov-filter-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.7rem', fontWeight: 700, color: '#64748b', marginBottom: '0.25rem' }}>
+                          <i className="fa-regular fa-clock" style={{ color: '#881337' }} aria-hidden="true"></i>
+                          <span>REGISTRATION DATE</span>
+                        </span>
+                        <div style={{ fontWeight: 600, color: '#0f172a', lineHeight: 1.4 }}>
+                          {selectedRegistrant.registered_at ? new Date(selectedRegistrant.registered_at).toLocaleString() : 'N/A'}
+                        </div>
                       </div>
                     </div>
-                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                      {String(selectedRegistrant.status).toLowerCase() === 'pending' && (
-                        <>
-                          <button
-                            type="button"
-                            disabled={reviewSaving}
-                            onClick={() => handleReviewStatus(selectedRegistrant, 'approve')}
-                            style={{ padding: '0.4rem 0.8rem', borderRadius: '0.45rem', border: 'none', backgroundColor: '#059669', color: '#ffffff', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer' }}
-                          >
-                            Approve
-                          </button>
-                          <button
-                            type="button"
-                            disabled={reviewSaving}
-                            onClick={() => { setReasonPrompt({ reg: selectedRegistrant, action: 'reject' }); setReasonText(''); }}
-                            style={{ padding: '0.4rem 0.8rem', borderRadius: '0.45rem', border: 'none', backgroundColor: '#e11d48', color: '#ffffff', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer' }}
-                          >
-                            Reject
-                          </button>
-                        </>
-                      )}
-                      {String(selectedRegistrant.status).toLowerCase() === 'registered' && (
+
+                    {selectedRegistrant.rejection_reason && (
+                      <div style={{ padding: '0.75rem 0.95rem', borderRadius: '10px', backgroundColor: '#fff1f2', border: '1px solid #fecdd3', color: '#9f1239' }}>
+                        <strong>Decline / Removal Reason:</strong> {selectedRegistrant.rejection_reason}
+                      </div>
+                    )}
+
+                    {/* Submitted Requirements Card */}
+                    <div style={{ padding: '0.95rem 1.05rem', backgroundColor: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: '#475569', fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.04em', marginBottom: '0.65rem' }}>
+                        <i className="fa-solid fa-file-circle-check" style={{ color: '#881337' }} aria-hidden="true"></i>
+                        <span>SUBMITTED REQUIREMENTS</span>
+                      </span>
+                      <RegistrationSubmissionPreview
+                        submissionData={selectedRegistrant.submission_data}
+                        requirements={selectedRegistrant.registration_requirements || []}
+                      />
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* Sticky Modal Footer */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '0.75rem',
+                  flexWrap: 'wrap',
+                  padding: '0.95rem 1.35rem',
+                  borderTop: '1px solid #e2e8f0',
+                  backgroundColor: '#ffffff',
+                  flexShrink: 0
+                }}
+              >
+                <button
+                  type="button"
+                  className="ov-btn ov-btn-ghost"
+                  onClick={() => setSelectedRegistrant(null)}
+                >
+                  Close
+                </button>
+
+                {!detailLoading && (
+                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    {String(selectedRegistrant.status).toLowerCase() === 'pending' && (
+                      <>
                         <button
                           type="button"
+                          className="ov-btn ov-btn-deep"
                           disabled={reviewSaving}
-                          onClick={() => { setReasonPrompt({ reg: selectedRegistrant, action: 'remove' }); setReasonText(''); }}
-                          style={{ padding: '0.4rem 0.8rem', borderRadius: '0.45rem', border: '1px solid #fecdd3', backgroundColor: '#fff1f2', color: '#be123c', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer' }}
+                          onClick={() => { setReasonPrompt({ reg: selectedRegistrant, action: 'reject' }); setReasonText(''); }}
                         >
-                          Remove Registration
+                          <i className="fa-solid fa-xmark" aria-hidden="true"></i>
+                          <span>Reject</span>
                         </button>
-                      )}
-                    </div>
+                        <button
+                          type="button"
+                          className="ov-btn ov-btn-primary"
+                          disabled={reviewSaving}
+                          onClick={() => handleReviewStatus(selectedRegistrant, 'approve')}
+                        >
+                          <i className="fa-solid fa-check" aria-hidden="true"></i>
+                          <span>Approve</span>
+                        </button>
+                      </>
+                    )}
+                    {String(selectedRegistrant.status).toLowerCase() === 'registered' && (
+                      <button
+                        type="button"
+                        className="ov-btn ov-btn-deep"
+                        disabled={reviewSaving}
+                        onClick={() => { setReasonPrompt({ reg: selectedRegistrant, action: 'remove' }); setReasonText(''); }}
+                      >
+                        <i className="fa-solid fa-user-minus" aria-hidden="true"></i>
+                        <span>Remove Registration</span>
+                      </button>
+                    )}
                   </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-                    <div>
-                      <span style={{ color: 'var(--slate-400)', display: 'block', fontSize: '11px' }}>COLLEGE</span>
-                      <span style={{ fontWeight: 600, color: 'var(--slate-700)' }}>{selectedRegistrant.college || 'N/A'}</span>
-                    </div>
-                    <div>
-                      <span style={{ color: 'var(--slate-400)', display: 'block', fontSize: '11px' }}>PROGRAM & YEAR</span>
-                      <span style={{ fontWeight: 600, color: 'var(--slate-700)' }}>
-                        {selectedRegistrant.program || 'N/A'} {selectedRegistrant.year_level ? `(${selectedRegistrant.year_level})` : ''}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div>
-                    <span style={{ color: 'var(--slate-400)', display: 'block', fontSize: '11px' }}>EVENT</span>
-                    <span style={{ fontWeight: 600, color: 'var(--slate-800)' }}>{selectedRegistrant.event_title}</span>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-                    <div>
-                      <span style={{ color: 'var(--slate-400)', display: 'block', fontSize: '11px' }}>REGISTRATION DATE</span>
-                      <span style={{ color: 'var(--slate-700)' }}>
-                        {selectedRegistrant.registered_at ? new Date(selectedRegistrant.registered_at).toLocaleString() : 'N/A'}
-                      </span>
-                    </div>
-                    <div>
-                      <span style={{ color: 'var(--slate-400)', display: 'block', fontSize: '11px' }}>STATUS</span>
-                      <span style={{ fontWeight: 700, color: 'var(--slate-800)' }}>{selectedRegistrant.status}</span>
-                    </div>
-                  </div>
-
-                  {selectedRegistrant.rejection_reason && (
-                    <div style={{ padding: '0.65rem', borderRadius: '0.5rem', backgroundColor: '#fff1f2', border: '1px solid #fecdd3', color: '#9f1239' }}>
-                      <strong>Decline / Removal Reason:</strong> {selectedRegistrant.rejection_reason}
-                    </div>
-                  )}
-
-                  <div>
-                    <span style={{ color: 'var(--slate-400)', display: 'block', fontSize: '11px', marginBottom: '0.4rem' }}>SUBMITTED REQUIREMENTS</span>
-                    <RegistrationSubmissionPreview
-                      submissionData={selectedRegistrant.submission_data}
-                      requirements={selectedRegistrant.registration_requirements || []}
-                    />
-                  </div>
-                </div>
-              )}
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -808,7 +954,7 @@ export default function MyPageRegistration({ onSwitchToStaffDashboard }) {
           </div>
         )}
 
-      </main>
-    </MyPageDashboardLayout>
+      </div>
+    </MyPageManagementLayout>
   );
 }

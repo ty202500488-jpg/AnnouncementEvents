@@ -382,7 +382,7 @@ export default function AdminProfile() {
                 </div>
               ) : (
                 <div className="content-feed-container">
-                  <div className="csf-main">
+                  <div className="csf-main" style={{ gridTemplateColumns: '1fr' }}>
                     {filteredPosts.map((item, idx) => {
                       const postKey = `${item.type}-${item.id || idx}`;
                       return (
