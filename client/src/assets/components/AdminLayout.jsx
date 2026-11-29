@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import logo from '../../assets/images/logo.jpg';
+import logo from '../../assets/images/wmsu-logo.png';
 import { PostPageAvatar, getInitials } from './PortalShellElements';
 import { formatPostTimestamp } from '../../utils/dateUtils';
 import { formatNotificationDisplay } from '../../utils/notificationUtils';
@@ -559,6 +559,7 @@ const AdminLayout = ({ children, headerCenter = null, fullBleed = false }) => {
                         <Link
                           to={item.path}
                           className={`nav-item-link ${isActive ? 'active' : ''}`}
+                          title={item.label}
                           onClick={() => setIsMobileMenuOpen(false)}
                         >
                           <div className="nav-item-content">
@@ -583,10 +584,11 @@ const AdminLayout = ({ children, headerCenter = null, fullBleed = false }) => {
             <button
               type="button"
               className="admin-sidebar-logout-btn"
+              title="Logout"
               onClick={handleLogout}
             >
               <i className="fa-solid fa-right-from-bracket nav-icon" aria-hidden="true"></i>
-              <span>Logout</span>
+              <span className="nav-item-text">Logout</span>
             </button>
           </div>
         </aside>

@@ -11,7 +11,8 @@ import {
   hasSpotlightExpirationChanged,
   validateSpotlightExpirationAdjustment,
 } from '../../utils/spotlightExpirationUtils';
-import { DepartmentPagesSidebarList, PostPageAvatar, getInitials } from '../../assets/components/PortalShellElements';
+import { DepartmentPagesSidebarList, PostPageAvatar, EventPostMeta, PostAudienceBadge, getInitials } from '../../assets/components/PortalShellElements';
+import { formatPostTimestamp } from '../../utils/dateUtils';
 import '../styles/ContentFeed.css';
 
 /** Normalize image URLs across base64 data URIs, relative /uploads paths, and remote URLs. */
@@ -63,6 +64,7 @@ const ContentFeed = () => {
   const [failedImages, setFailedImages] = useState({});
   const [expiresAtReason, setExpiresAtReason] = useState('');
   const [expiresAtError, setExpiresAtError] = useState('');
+  const [modalError, setModalError] = useState('');
 
   const markImageFailed = useCallback((key) => {
     setFailedImages(prev => (prev[key] ? prev : { ...prev, [key]: true }));
@@ -82,6 +84,7 @@ const ContentFeed = () => {
     description: '',
     category: 'General',
     audience: 'All Campus',
+    is_university_wide: false,
     scheduled_at: '',
     expires_at: '',
     event_start: '',
@@ -99,6 +102,16 @@ const ContentFeed = () => {
       setQuickComposerText('');
     }
     setActiveModal(mode);
+  };
+
+  const openSpotlightCreateModal = () => {
+    setFormData(prev => ({
+      ...prev,
+      is_university_wide: true,
+      expires_at: prev.expires_at || toLocalDateTimeInput(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)),
+    }));
+    setExpiresAtError('');
+    setActiveModal('create_announcement');
   };
 
   const officialPageName = officialPage?.page_name || 'Western Mindanao State University';
@@ -305,11 +318,13 @@ const ContentFeed = () => {
     setSelectedItem(item);
     setExpiresAtReason('');
     setExpiresAtError('');
+    setModalError('');
     setFormData({
       title: item.title || '',
       description: item.description || item.body || '',
       category: item.category || 'General',
       audience: item.audience || 'All Campus',
+      is_university_wide: Boolean(item.is_university_wide),
       scheduled_at: toLocalDateTimeInput(item.scheduled_at),
       expires_at: item.is_university_wide ? (item.expires_at || '') : toLocalDateTimeInput(item.expires_at),
       event_start: toLocalDateTimeInput(item.event_start),
@@ -329,11 +344,13 @@ const ContentFeed = () => {
     setModalPickerView(null);
     setExpiresAtReason('');
     setExpiresAtError('');
+    setModalError('');
     setFormData({
       title: '',
       description: '',
       category: 'General',
       audience: 'All Campus',
+      is_university_wide: false,
       scheduled_at: '',
       expires_at: '',
       event_start: '',
@@ -349,8 +366,22 @@ const ContentFeed = () => {
   const handleSubmitForm = async (e) => {
     e.preventDefault();
 
+    const isCreateMode = activeModal === 'create_announcement' || activeModal === 'create_event';
     const isEditingSpotlight = Boolean(activeModal === 'edit' && selectedItem?.is_university_wide);
     const spotlightExpiryChanged = isEditingSpotlight && hasSpotlightExpirationChanged(selectedItem.expires_at, formData.expires_at);
+
+    if (isCreateMode && formData.is_university_wide) {
+      if (!formData.expires_at) {
+        setExpiresAtError('Please select an expiration date/time ("Active Until") for University-Wide Spotlight.');
+        return;
+      }
+      const parsedExp = new Date(formData.expires_at);
+      if (Number.isNaN(parsedExp.getTime()) || parsedExp.getTime() <= Date.now()) {
+        setExpiresAtError('University-Wide Spotlight expiration date must be in the future.');
+        return;
+      }
+      setExpiresAtError('');
+    }
 
     if (isEditingSpotlight) {
       const check = validateSpotlightExpirationAdjustment({
@@ -367,6 +398,7 @@ const ContentFeed = () => {
     }
 
     setSubmitting(true);
+    setModalError('');
     const token = localStorage.getItem('token');
 
     let endpoint = '/api/admin/content-feed';
@@ -378,6 +410,7 @@ const ContentFeed = () => {
     };
     const payload = {
       ...formData,
+      is_university_wide: Boolean(formData.is_university_wide),
       scheduled_at: toIsoOrNull(formData.scheduled_at),
       expires_at: toIsoOrNull(formData.expires_at),
       event_start: toIsoOrNull(formData.event_start),
@@ -407,7 +440,10 @@ const ContentFeed = () => {
         body: JSON.stringify(payload)
       });
 
-      const data = await response.json();
+      const contentType = response.headers.get('content-type') || '';
+      const data = contentType.includes('application/json')
+        ? await response.json()
+        : { message: await response.text() };
 
       if (response.ok) {
         setFeedback({ type: 'success', message: data.message || 'Action executed successfully.' });
@@ -415,10 +451,11 @@ const ContentFeed = () => {
         fetchFeedData();
         window.dispatchEvent(new Event('spotlight:refresh'));
       } else {
-        throw new Error(data.message || 'Operation failed.');
+        throw new Error(data.message || `Operation failed (HTTP ${response.status}).`);
       }
     } catch (err) {
       console.error('Submit Form Error:', err);
+      setModalError(err.message || 'Failed to submit post.');
       setFeedback({ type: 'error', message: err.message });
     } finally {
       setSubmitting(false);
@@ -430,6 +467,7 @@ const ContentFeed = () => {
     if (!selectedItem) return;
 
     setSubmitting(true);
+    setModalError('');
     const token = localStorage.getItem('token');
     const actionType = activeModal; // 'archive', 'takedown', 'restore', 'delete'
 
@@ -465,6 +503,7 @@ const ContentFeed = () => {
         setFeedback({ type: 'success', message: data.message || `Content successfully updated.` });
         handleCloseModal();
         fetchFeedData();
+        window.dispatchEvent(new Event('spotlight:refresh'));
       } else {
         throw new Error(data.message || 'Failed to execute status update.');
       }
@@ -602,7 +641,7 @@ const ContentFeed = () => {
 
               {/* TOP WORKSPACE FILTER & VIEW TABS BAR */}
               <div className="acf-top-controls">
-                {/* Horizontal View Tabs + Collapsible Filters Trigger */}
+                {/* Horizontal Editorial View Tabs + Actions */}
                 <div className="acf-views-toolbar">
                   <nav className="acf-views-tabs" aria-label="Content views">
                     {viewNavItems.map((tab) => {
@@ -617,26 +656,36 @@ const ContentFeed = () => {
                             setPagination(prev => ({ ...prev, page: 1 }));
                           }}
                         >
-                          <i className={tab.icon} aria-hidden="true"></i>
                           <span>{tab.label}</span>
                         </button>
                       );
                     })}
                   </nav>
 
-                  <button
-                    type="button"
-                    className={`acf-filters-toggle-btn ${showFiltersPanel || activeFilterCount > 0 ? 'is-active' : ''}`}
-                    onClick={() => setShowFiltersPanel(prev => !prev)}
-                    aria-expanded={showFiltersPanel}
-                  >
-                    <i className="fa-solid fa-sliders"></i>
-                    <span>Filters</span>
-                    {activeFilterCount > 0 && (
-                      <span className="acf-filter-count-pill">{activeFilterCount}</span>
-                    )}
-                    <i className={`fa-solid ${showFiltersPanel ? 'fa-chevron-up' : 'fa-chevron-down'}`} style={{ fontSize: '0.68rem' }}></i>
-                  </button>
+                  <div className="acf-toolbar-actions">
+                    <button
+                      type="button"
+                      className={`acf-filters-toggle-btn ${showFiltersPanel || activeFilterCount > 0 ? 'is-active' : ''}`}
+                      onClick={() => setShowFiltersPanel(prev => !prev)}
+                      aria-expanded={showFiltersPanel}
+                    >
+                      <i className="fa-solid fa-sliders"></i>
+                      <span>Filters</span>
+                      {activeFilterCount > 0 && (
+                        <span className="acf-filter-count-pill">{activeFilterCount}</span>
+                      )}
+                      <i className={`fa-solid ${showFiltersPanel ? 'fa-chevron-up' : 'fa-chevron-down'}`} style={{ fontSize: '0.68rem' }}></i>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="btn-feed-primary acf-create-post-btn"
+                      onClick={() => openCreateModal('create_announcement')}
+                    >
+                      <i className="fa-solid fa-plus" aria-hidden="true"></i>
+                      <span>Create Post</span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* Collapsible Filters Panel */}
@@ -782,74 +831,6 @@ const ContentFeed = () => {
                 )}
               </div>
 
-              {/* Student/Staff-Matched Compact Horizontal Posting Composer */}
-              <div className="mypage-composer">
-                <div className="mypage-composer-row">
-                  <div className="mypage-composer-avatar" aria-hidden="true">
-                    {officialAvatarUrl ? (
-                      <img src={officialAvatarUrl} alt={officialPageName} />
-                    ) : (
-                      adminInitials
-                    )}
-                  </div>
-
-                  <div className="mypage-composer-input-wrap">
-                    <input
-                      type="text"
-                      className="mypage-composer-input"
-                      placeholder="What's on your mind?"
-                      aria-label="What's on your mind?"
-                      value={quickComposerText}
-                      onChange={(e) => setQuickComposerText(e.target.value)}
-                      onClick={() => {
-                        if (!quickComposerText.trim()) {
-                          openCreateModal('create_announcement');
-                        }
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          openCreateModal('create_announcement');
-                        }
-                      }}
-                    />
-
-                    <div className="mypage-composer-actions">
-                      <button
-                        type="button"
-                        className="mypage-composer-icon-btn"
-                        onClick={() => openCreateModal('create_announcement')}
-                        title="Create Announcement"
-                        aria-label="Create Announcement"
-                        style={{ color: '#be123c' }}
-                      >
-                        <i className="fa-solid fa-bullhorn"></i>
-                      </button>
-                      <button
-                        type="button"
-                        className="mypage-composer-icon-btn"
-                        onClick={() => openCreateModal('create_event')}
-                        title="Create Event"
-                        aria-label="Create Event"
-                        style={{ color: '#b45309' }}
-                      >
-                        <i className="fa-solid fa-calendar-days"></i>
-                      </button>
-                      <button
-                        type="button"
-                        className="mypage-composer-icon-btn"
-                        onClick={() => openCreateModal('create_announcement')}
-                        title="Add Photo"
-                        aria-label="Add Photo"
-                        style={{ color: '#15803d' }}
-                      >
-                        <i className="fa-solid fa-image"></i>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
               {/* Mobile Spotlight slot (< 1080px) */}
               <div className="acf-mobile-spotlight-slot">
                 <UniversityWideSpotlight role="admin" variant="mobile" />
@@ -926,7 +907,11 @@ const ContentFeed = () => {
 
           {/* RIGHT BORDERLESS RAIL: UNIVERSITY-WIDE SPOTLIGHT, DEPARTMENT PAGES & MODERATION */}
           <aside className="acf-right-rail">
-            <UniversityWideSpotlight role="admin" variant="desktop" />
+            <UniversityWideSpotlight
+              role="admin"
+              variant="desktop"
+              onCreateSpotlight={openSpotlightCreateModal}
+            />
 
             <div className="acf-right-divider">
               <DepartmentPagesSidebarList
@@ -1009,11 +994,13 @@ const ContentFeed = () => {
                   <h3 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#0f172a', textAlign: 'center', width: '100%', margin: 0 }}>
                     {modalPickerView === 'postType'
                       ? 'Post Type'
-                      : modalPickerView === 'category'
-                        ? 'Select Category'
-                        : isEditMode
-                          ? 'Edit Post'
-                          : 'Create Post'}
+                      : modalPickerView === 'audience'
+                        ? 'Audience & Spotlight'
+                        : modalPickerView === 'category'
+                          ? 'Select Category'
+                          : isEditMode
+                            ? 'Edit Post'
+                            : 'Create Post'}
                   </h3>
                   <button
                     type="button"
@@ -1032,12 +1019,19 @@ const ContentFeed = () => {
                           { value: 'announcement', label: 'Announcement', desc: 'Share campus news, updates, or reminders.', icon: 'fa-solid fa-bullhorn' },
                           { value: 'event', label: 'Event', desc: 'Host an event with date, venue, and registration.', icon: 'fa-solid fa-calendar-days' },
                         ]
-                      : categoryOptions
+                      : modalPickerView === 'audience'
+                        ? [
+                            { value: 'campus_wide', label: 'Campus-Wide', desc: 'Published immediately to the regular campus feed for all students and staff.', icon: 'fa-solid fa-earth-americas' },
+                            { value: 'spotlight', label: 'University-Wide Spotlight', desc: 'Featured in the rotating Spotlight banner across Student & Staff portals until expiration.', icon: 'fa-solid fa-bullhorn' },
+                          ]
+                        : categoryOptions
                     ).map((opt) => {
                       const currentVal =
                         modalPickerView === 'postType'
                           ? currentPostType
-                          : formData.category;
+                          : modalPickerView === 'audience'
+                            ? (formData.is_university_wide ? 'spotlight' : 'campus_wide')
+                            : formData.category;
                       const isSelected = currentVal === opt.value;
                       return (
                         <button
@@ -1046,6 +1040,16 @@ const ContentFeed = () => {
                           onClick={() => {
                             if (modalPickerView === 'postType') {
                               setActiveModal(opt.value === 'event' ? 'create_event' : 'create_announcement');
+                            } else if (modalPickerView === 'audience') {
+                              const enableSpotlight = opt.value === 'spotlight';
+                              setFormData(prev => ({
+                                ...prev,
+                                is_university_wide: enableSpotlight,
+                                expires_at: enableSpotlight
+                                  ? (prev.expires_at || toLocalDateTimeInput(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)))
+                                  : ''
+                              }));
+                              setExpiresAtError('');
                             } else {
                               setFormData(prev => ({ ...prev, category: opt.value }));
                             }
@@ -1120,37 +1124,58 @@ const ContentFeed = () => {
                           {selectedItem?.page_name || adminName}
                         </div>
 
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.45rem', flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.4rem', flexWrap: 'wrap' }}>
                           <button
                             type="button"
                             onClick={() => !isEditMode && setModalPickerView('postType')}
                             disabled={isEditMode}
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', backgroundColor: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: '0.5rem', padding: '0.4rem 0.75rem', fontSize: '0.8125rem', fontWeight: 700, color: '#881337', cursor: isEditMode ? 'default' : 'pointer', opacity: isEditMode ? 0.85 : 1 }}
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', backgroundColor: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: '0.5rem', padding: '0.34rem 0.62rem', fontSize: '0.76rem', fontWeight: 700, color: '#881337', whiteSpace: 'nowrap', cursor: isEditMode ? 'default' : 'pointer', opacity: isEditMode ? 0.85 : 1 }}
                           >
-                            <i className={isEventForm ? 'fa-solid fa-calendar-days' : 'fa-solid fa-bullhorn'}></i>
+                            <i className={isEventForm ? 'fa-solid fa-calendar-days' : 'fa-solid fa-bullhorn'} style={{ fontSize: '0.72rem' }}></i>
                             <span>{isEventForm ? 'Event' : 'Announcement'}</span>
-                            {!isEditMode && <i className="fa-solid fa-caret-down" style={{ fontSize: '0.75rem' }}></i>}
+                            {!isEditMode && <i className="fa-solid fa-caret-down" style={{ fontSize: '0.7rem' }}></i>}
                           </button>
 
                           {!isEventForm && (
                             <button
                               type="button"
                               onClick={() => setModalPickerView('category')}
-                              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', backgroundColor: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: '0.5rem', padding: '0.4rem 0.75rem', fontSize: '0.8125rem', fontWeight: 600, color: '#334155', cursor: 'pointer' }}
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', backgroundColor: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: '0.5rem', padding: '0.34rem 0.62rem', fontSize: '0.76rem', fontWeight: 600, color: '#334155', whiteSpace: 'nowrap', cursor: 'pointer' }}
                             >
-                              <i className="fa-solid fa-tag" style={{ fontSize: '0.75rem', color: '#64748b' }}></i>
+                              <i className="fa-solid fa-tag" style={{ fontSize: '0.7rem', color: '#64748b' }}></i>
                               <span>{formData.category || 'General'}</span>
-                              <i className="fa-solid fa-caret-down" style={{ fontSize: '0.75rem' }}></i>
+                              <i className="fa-solid fa-caret-down" style={{ fontSize: '0.7rem' }}></i>
                             </button>
                           )}
 
-                          <span
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', backgroundColor: '#fff1f2', border: '1px solid #fecdd3', borderRadius: '0.5rem', padding: '0.4rem 0.75rem', fontSize: '0.8125rem', fontWeight: 700, color: '#881337' }}
-                            title="Admin posts are always visible campus-wide"
+                          <button
+                            type="button"
+                            onClick={() => !isEditMode && setModalPickerView('audience')}
+                            disabled={isEditMode}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.35rem',
+                              backgroundColor: formData.is_university_wide ? '#fff1f2' : '#f1f5f9',
+                              border: `1px solid ${formData.is_university_wide ? '#fecdd3' : '#e2e8f0'}`,
+                              borderRadius: '0.5rem',
+                              padding: '0.34rem 0.62rem',
+                              fontSize: '0.76rem',
+                              fontWeight: 700,
+                              color: formData.is_university_wide ? '#881337' : '#334155',
+                              whiteSpace: 'nowrap',
+                              cursor: isEditMode ? 'default' : 'pointer',
+                              opacity: isEditMode ? 0.85 : 1
+                            }}
+                            title={isEditMode ? 'Spotlight visibility cannot be changed when editing' : 'Choose Campus-Wide or University-Wide Spotlight'}
                           >
-                            <i className="fa-solid fa-earth-americas" style={{ fontSize: '0.75rem', color: '#881337' }}></i>
-                            <span>Campus-Wide</span>
-                          </span>
+                            <i
+                              className={formData.is_university_wide ? 'fa-solid fa-star' : 'fa-solid fa-earth-americas'}
+                              style={{ fontSize: '0.72rem', color: formData.is_university_wide ? '#881337' : '#64748b' }}
+                            ></i>
+                            <span>{formData.is_university_wide ? 'Spotlight' : 'Campus-Wide'}</span>
+                            {!isEditMode && <i className="fa-solid fa-caret-down" style={{ fontSize: '0.7rem' }}></i>}
+                          </button>
                         </div>
                       </div>
                     </div>
@@ -1235,6 +1260,64 @@ const ContentFeed = () => {
                       </div>
                     )}
 
+                    {!isEditMode && formData.is_university_wide && (
+                      <div style={{ background: '#fff1f2', border: '1px solid #fecdd3', borderRadius: '0.625rem', padding: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.4rem' }}>
+                          <label htmlFor="cf-create-spotlight-exp" style={{ fontSize: '0.72rem', fontWeight: 700, color: '#881337', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                            Spotlight Active Until (Required) *
+                          </label>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap' }}>
+                            {[
+                              { label: '24h', hours: 24 },
+                              { label: '3 Days', hours: 72 },
+                              { label: '7 Days', hours: 168 },
+                              { label: '14 Days', hours: 336 },
+                            ].map((preset) => (
+                              <button
+                                key={preset.label}
+                                type="button"
+                                onClick={() => {
+                                  setFormData(prev => ({
+                                    ...prev,
+                                    expires_at: toLocalDateTimeInput(new Date(Date.now() + preset.hours * 60 * 60 * 1000))
+                                  }));
+                                  if (expiresAtError) setExpiresAtError('');
+                                }}
+                                style={{
+                                  padding: '0.2rem 0.5rem',
+                                  borderRadius: '999px',
+                                  border: '1px solid #fda4af',
+                                  backgroundColor: '#ffffff',
+                                  color: '#881337',
+                                  fontSize: '0.7rem',
+                                  fontWeight: 700,
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                +{preset.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <input
+                          id="cf-create-spotlight-exp"
+                          type="datetime-local"
+                          name="expires_at"
+                          value={formData.expires_at}
+                          onChange={(e) => {
+                            handleInputChange(e);
+                            if (expiresAtError) setExpiresAtError('');
+                            if (modalError) setModalError('');
+                          }}
+                          required
+                          style={{ width: '100%', padding: '0.45rem 0.65rem', borderRadius: '0.4rem', border: '1px solid #fda4af', backgroundColor: '#ffffff', fontSize: '0.8125rem', color: '#0f172a', boxSizing: 'border-box' }}
+                        />
+                        {expiresAtError && (
+                          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#be123c' }}>{expiresAtError}</div>
+                        )}
+                      </div>
+                    )}
+
                     {isEditMode && selectedItem?.is_university_wide && (
                       <SpotlightExpirationPicker
                         idPrefix="cf-edit-exp"
@@ -1254,12 +1337,39 @@ const ContentFeed = () => {
                       />
                     )}
 
+                    {modalError && (
+                      <div
+                        role="alert"
+                        style={{
+                          padding: '0.6rem 0.8rem',
+                          borderRadius: '0.5rem',
+                          backgroundColor: '#fef2f2',
+                          border: '1px solid #fecaca',
+                          color: '#991b1b',
+                          fontSize: '0.8rem',
+                          fontWeight: 600,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '0.45rem'
+                        }}
+                      >
+                        <i className="fa-solid fa-circle-exclamation"></i>
+                        <span>{modalError}</span>
+                      </div>
+                    )}
+
                     <button
                       type="submit"
                       disabled={submitting}
                       style={{ width: '100%', padding: '0.625rem', borderRadius: '0.5rem', backgroundColor: '#881337', color: '#ffffff', fontWeight: 700, fontSize: '0.875rem', border: 'none', cursor: submitting ? 'not-allowed' : 'pointer', opacity: submitting ? 0.75 : 1 }}
                     >
-                      {submitting ? 'Submitting...' : isEditMode ? 'Save Changes' : 'Post'}
+                      {submitting
+                        ? 'Submitting...'
+                        : isEditMode
+                          ? 'Save Changes'
+                          : formData.is_university_wide
+                            ? 'Publish to Spotlight'
+                            : 'Post'}
                     </button>
                   </form>
                 )}
@@ -1268,133 +1378,201 @@ const ContentFeed = () => {
           );
         })()}
 
-        {/* 2. PREVIEW DETAILS & EVENT REGISTRATION/ATTENDANCE MODAL */}
-        {activeModal === 'preview' && selectedItem && (
-          <div className="modal-backdrop">
-            <div className="modal-container-card" style={{ maxWidth: '680px' }}>
-              <div className="modal-card-header">
-                <div>
-                  <span className={`type-badge ${selectedItem.type}`}>
-                    {selectedItem.type}
-                  </span>
-                  <h2 className="modal-card-title" style={{ marginTop: '0.25rem' }}>{selectedItem.title}</h2>
-                </div>
-                <button type="button" className="close-modal-btn" onClick={handleCloseModal}>
-                  <i className="fa-solid fa-xmark"></i>
-                </button>
-              </div>
+        {/* 2. POST-STYLE PREVIEW MODAL */}
+        {activeModal === 'preview' && selectedItem && (() => {
+          const isEvent = selectedItem.type === 'event';
+          const deptName = selectedItem.page_name || selectedItem.department_name || 'University Notice';
+          const deptCode = selectedItem.department_code || getInitials(deptName, 'WM');
+          const previewMedia = resolveMediaUrl(selectedItem.image_url);
+          const previewKey = `preview-${selectedItem.type}-${selectedItem.id}`;
+          const hasMedia = Boolean(previewMedia && !failedImages[previewKey]);
+          const postTimestamp = formatPostTimestamp(selectedItem.created_at);
+          const descriptionText = selectedItem.description || selectedItem.body || 'No description provided.';
 
-              <div className="preview-modal-body" style={{ maxHeight: '72vh', overflowY: 'auto' }}>
-                {(() => {
-                  const previewMedia = resolveMediaUrl(selectedItem.image_url);
-                  const previewKey = `preview-${selectedItem.type}-${selectedItem.id}`;
-                  if (!previewMedia || failedImages[previewKey]) return null;
-                  return (
-                    <div className="preview-media-frame">
+          return (
+            <div className="modal-backdrop" onClick={handleCloseModal}>
+              <div
+                className="modal-container-card acf-post-modal"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {/* Post-Matched Header */}
+                <div className="acf-post-modal-header">
+                  <div className="csf-author-wrap">
+                    <PostPageAvatar
+                      avatarUrl={selectedItem.page_avatar_url}
+                      label={deptName}
+                      fallbackCode={deptCode}
+                      size="2.5rem"
+                    />
+                    <div className="csf-author-meta">
+                      <div className="csf-badges-row">
+                        <h4 className="csf-page-name" style={{ fontSize: '0.95rem' }}>{deptName}</h4>
+                        <span className={`workflow-status-badge status-${String(selectedItem.status).toLowerCase()}`}>
+                          {selectedItem.status}
+                        </span>
+                      </div>
+                      <div className="csf-submeta" style={{ fontSize: '0.76rem' }}>
+                        {isEvent ? (
+                          <EventPostMeta
+                            registeredCount={selectedItem.registered_count ?? selectedItem.current_registered ?? 0}
+                            capacity={selectedItem.max_capacity || selectedItem.capacity}
+                            createdAt={selectedItem.created_at}
+                            audience={selectedItem.audience}
+                            requiresRegistration={selectedItem.requires_registration !== false}
+                          />
+                        ) : (
+                          <>
+                            <span>Announcement • {postTimestamp}</span>
+                            <span>•</span>
+                            <PostAudienceBadge audience={selectedItem.audience} />
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="close-modal-btn"
+                    onClick={handleCloseModal}
+                    aria-label="Close post preview"
+                  >
+                    <i className="fa-solid fa-xmark"></i>
+                  </button>
+                </div>
+
+                {/* Scrollable Post Content Body */}
+                <div className="acf-post-modal-body">
+                  {/* Compact Metadata Pills */}
+                  <div className="acf-post-modal-chips">
+                    {selectedItem.category && (
+                      <span className="acf-meta-chip">
+                        <i className="fa-solid fa-tag" aria-hidden="true"></i>
+                        {selectedItem.category}
+                      </span>
+                    )}
+                    {selectedItem.academic_year_label && (
+                      <span className="acf-meta-chip">
+                        <i className="fa-solid fa-graduation-cap" aria-hidden="true"></i>
+                        {selectedItem.academic_year_label}
+                      </span>
+                    )}
+                    {isEvent && selectedItem.venue && (
+                      <span className="acf-meta-chip">
+                        <i className="fa-solid fa-location-dot" aria-hidden="true"></i>
+                        {selectedItem.venue}
+                      </span>
+                    )}
+                    {isEvent && selectedItem.event_start && (
+                      <span className="acf-meta-chip">
+                        <i className="fa-solid fa-calendar-day" aria-hidden="true"></i>
+                        {new Date(selectedItem.event_start).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                      </span>
+                    )}
+                    {selectedItem.is_university_wide && (
+                      <span className="acf-meta-chip is-accent">
+                        <i className="fa-solid fa-star" aria-hidden="true"></i>
+                        Spotlight until {formatSpotlightDateTime(selectedItem.expires_at)}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="acf-post-modal-content">
+                    <h2 className={`acf-post-modal-title ${!hasMedia ? 'is-uppercase' : ''}`}>
+                      {selectedItem.title}
+                    </h2>
+                    <p className="acf-post-modal-text">{descriptionText}</p>
+                  </div>
+
+                  {hasMedia && (
+                    <div className="acf-post-modal-media">
                       <img
                         src={previewMedia}
                         alt={selectedItem.title}
                         onError={() => markImageFailed(previewKey)}
                       />
                     </div>
-                  );
-                })()}
+                  )}
 
-                <div className="preview-meta-list">
-                  <div><strong>Category:</strong> {selectedItem.category || 'General'}</div>
-                  <div><strong>Audience:</strong> {selectedItem.audience || 'All Campus'}</div>
-                  <div><strong>School Year:</strong> {selectedItem.academic_year_label || 'Active Period'}</div>
-                  <div><strong>Source / Unit:</strong> {selectedItem.page_name || selectedItem.department_name || 'University Administration'}</div>
-                  <div><strong>Status:</strong> <span className={`workflow-status-badge status-${String(selectedItem.status).toLowerCase()}`}>{selectedItem.status}</span></div>
-                  <div><strong>Author:</strong> {selectedItem.submitted_by || selectedItem.author_name || 'Administrator'}</div>
-                  <div><strong>Date Created:</strong> {new Date(selectedItem.created_at).toLocaleString()}</div>
-                  {selectedItem.is_university_wide && (
-                    <div><strong>Spotlight Active Until:</strong> {formatSpotlightDateTime(selectedItem.expires_at)}</div>
+                  {/* Event Registrations & Attendance Summary */}
+                  {isEvent && (
+                    <div className="acf-post-modal-engagement">
+                      <div className="acf-post-modal-engagement-head">
+                        <h4>
+                          <i className="fa-solid fa-clipboard-user" aria-hidden="true"></i>
+                          Registrations &amp; Attendance ({eventEngagement.summary.totalRegistered} Registered • {eventEngagement.summary.totalAttended} Attended)
+                        </h4>
+                        {eventEngagement.session && (
+                          <span className="category-pill">
+                            QR: {eventEngagement.session.status}
+                          </span>
+                        )}
+                      </div>
+
+                      {eventEngagement.loading ? (
+                        <p className="acf-engagement-muted">Loading registration &amp; attendance records...</p>
+                      ) : eventEngagement.registrations.length === 0 ? (
+                        <p className="acf-engagement-muted">No student registrations recorded for this event yet.</p>
+                      ) : (
+                        <div className="acf-engagement-table-wrap">
+                          <table className="acf-engagement-table">
+                            <thead>
+                              <tr>
+                                <th>Student</th>
+                                <th>Student ID</th>
+                                <th>College</th>
+                                <th>Attendance</th>
+                                <th>Check-in</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {eventEngagement.registrations.map((reg) => (
+                                <tr key={reg.id}>
+                                  <td style={{ fontWeight: 600 }}>{reg.student_name}</td>
+                                  <td>{reg.student_number}</td>
+                                  <td>{reg.college}</td>
+                                  <td>
+                                    <span style={{ fontWeight: 700, color: ['PRESENT', 'LATE'].includes(String(reg.attendance_status).toUpperCase()) ? '#059669' : '#64748b' }}>
+                                      {reg.attendance_status || reg.registration_status || 'Registered'}
+                                    </span>
+                                  </td>
+                                  <td style={{ color: '#64748b' }}>
+                                    {reg.checkin_time ? new Date(reg.checkin_time).toLocaleString() : '—'}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
 
-                {selectedItem.type === 'event' && (
-                  <div className="preview-event-box">
-                    <div><strong>Start:</strong> {selectedItem.event_start ? new Date(selectedItem.event_start).toLocaleString() : 'N/A'}</div>
-                    <div><strong>End:</strong> {selectedItem.event_end ? new Date(selectedItem.event_end).toLocaleString() : 'N/A'}</div>
-                    <div><strong>Venue:</strong> {selectedItem.venue || 'N/A'}</div>
-                    <div><strong>Organizer:</strong> {selectedItem.organizer || 'N/A'}</div>
-                    <div><strong>Capacity:</strong> {selectedItem.capacity || 'Unlimited'}</div>
-                  </div>
-                )}
-
-                <div className="preview-content-box">
-                  <h4 style={{ marginBottom: '0.5rem', color: '#1e293b' }}>Content Body</h4>
-                  <p style={{ whiteSpace: 'pre-wrap', lineHeight: 1.5, color: '#475569' }}>
-                    {selectedItem.description || selectedItem.body || 'No detailed content available.'}
-                  </p>
+                {/* Footer Actions */}
+                <div className="acf-post-modal-footer">
+                  {isEvent && selectedItem.requires_registration !== false && (
+                    <button
+                      type="button"
+                      className="btn-feed-primary"
+                      onClick={() => {
+                        const targetEvent = selectedItem;
+                        handleCloseModal();
+                        setViewingRegistrationsEvent(targetEvent);
+                      }}
+                    >
+                      <i className="fa-solid fa-users" aria-hidden="true"></i>
+                      <span>Manage Registrations</span>
+                    </button>
+                  )}
+                  <button type="button" className="btn-feed-secondary" onClick={handleCloseModal}>
+                    Close
+                  </button>
                 </div>
-
-                {/* Event Registrations & Attendance Inspection (Part 11) */}
-                {selectedItem.type === 'event' && (
-                  <div style={{ marginTop: '1.25rem', borderTop: '1px solid #e2e8f0', paddingTop: '1rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-                      <h4 style={{ margin: 0, color: '#0f172a', fontSize: '0.95rem' }}>
-                        <i className="fa-solid fa-clipboard-user" style={{ color: '#7b0d1e', marginRight: '6px' }}></i>
-                        Event Registrations & Attendance ({eventEngagement.summary.totalRegistered} Registered • {eventEngagement.summary.totalAttended} Attended)
-                      </h4>
-                      {eventEngagement.session && (
-                        <span className="category-pill">
-                          QR Session: {eventEngagement.session.status}
-                        </span>
-                      )}
-                    </div>
-
-                    {eventEngagement.loading ? (
-                      <p style={{ fontSize: '0.82rem', color: '#64748b' }}>Loading registration & attendance records...</p>
-                    ) : eventEngagement.registrations.length === 0 ? (
-                      <p style={{ fontSize: '0.82rem', color: '#64748b', margin: 0 }}>
-                        No student registrations recorded for this event yet.
-                      </p>
-                    ) : (
-                      <div style={{ overflowX: 'auto', maxHeight: '220px' }}>
-                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
-                          <thead>
-                            <tr style={{ background: '#f8fafc', textAlign: 'left', color: '#475569' }}>
-                              <th style={{ padding: '0.5rem' }}>Student</th>
-                              <th style={{ padding: '0.5rem' }}>Student ID</th>
-                              <th style={{ padding: '0.5rem' }}>College</th>
-                              <th style={{ padding: '0.5rem' }}>Attendance</th>
-                              <th style={{ padding: '0.5rem' }}>Check-in Time</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {eventEngagement.registrations.map((reg) => (
-                              <tr key={reg.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                                <td style={{ padding: '0.5rem', fontWeight: 600 }}>{reg.student_name}</td>
-                                <td style={{ padding: '0.5rem' }}>{reg.student_number}</td>
-                                <td style={{ padding: '0.5rem' }}>{reg.college}</td>
-                                <td style={{ padding: '0.5rem' }}>
-                                  <span style={{ fontWeight: 700, color: ['PRESENT', 'LATE'].includes(String(reg.attendance_status).toUpperCase()) ? '#059669' : '#64748b' }}>
-                                    {reg.attendance_status || reg.registration_status || 'Registered'}
-                                  </span>
-                                </td>
-                                <td style={{ padding: '0.5rem', color: '#64748b' }}>
-                                  {reg.checkin_time ? new Date(reg.checkin_time).toLocaleString() : '—'}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              <div className="modal-footer-actions">
-                <button type="button" className="btn-feed-secondary" onClick={handleCloseModal}>
-                  Close
-                </button>
               </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* 3. GLOBAL REUSABLE CONFIRMATION MODAL FOR ARCHIVE / TAKEDOWN / RESTORE / DELETE (PART 6) */}
         <ConfirmationModal

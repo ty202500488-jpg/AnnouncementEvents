@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { EventPostMeta, EventViewRegistrationsButton, PostAudienceBadge, ExpandablePostText } from './PortalShellElements';
+import { EventPostMeta, PostAudienceBadge, ExpandablePostText } from './PortalShellElements';
 import { formatPostTimestamp } from '../../utils/dateUtils';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000';
@@ -65,15 +65,20 @@ export default function AdminPostCard({
     onViewDetails || onEdit || onArchive || onTakeDown || onRestore || onDelete
   );
 
-  const showHeaderRegistrations = Boolean(isEvent && item.requires_registration !== false && onViewRegistrations);
-
   return (
-    <article className="csf-post-card">
+    <article
+      className={`csf-post-card ${onViewDetails ? 'is-clickable' : ''}`}
+      onClick={onViewDetails ? () => onViewDetails(item) : undefined}
+    >
       {/* 1. Staff-Matched Post Header */}
       <div className="csf-post-header">
         <div
           className={`csf-author-wrap ${item.page_id ? 'is-clickable' : ''}`}
-          onClick={() => item.page_id && navigate(`/page/${item.page_id}`)}
+          onClick={(e) => {
+            if (!item.page_id) return;
+            e.stopPropagation();
+            navigate(`/page/${item.page_id}`);
+          }}
           title={item.page_id ? `View ${deptName} page` : undefined}
         >
           <div className="csf-avatar">
@@ -113,17 +118,8 @@ export default function AdminPostCard({
           </div>
         </div>
 
-        {(hasMenuActions || showHeaderRegistrations) && (
-          <div className="csf-post-header-right">
-            {showHeaderRegistrations && (
-              <EventViewRegistrationsButton
-                registeredCount={item.registered_count ?? item.current_registered ?? 0}
-                capacity={item.max_capacity || item.capacity}
-                pendingCount={item.pending_registration_count || 0}
-                onViewRegistrations={() => onViewRegistrations(item)}
-              />
-            )}
-            {hasMenuActions && (
+        {hasMenuActions && (
+          <div className="csf-post-header-right" onClick={(e) => e.stopPropagation()}>
             <div className="csf-post-menu-wrap">
               <button
                 type="button"
@@ -226,7 +222,6 @@ export default function AdminPostCard({
                 </div>
               )}
             </div>
-            )}
           </div>
         )}
       </div>
@@ -235,10 +230,22 @@ export default function AdminPostCard({
       {postImage && !mediaFailed ? (
         <>
           <div className="csf-post-body-wrap">
-            <h3 className="csf-post-title">{item.title}</h3>
-            <ExpandablePostText text={descriptionText} className="csf-post-text" />
+            <h3
+              className={`csf-post-title ${onViewDetails ? 'is-clickable' : ''}`}
+              onClick={onViewDetails ? () => onViewDetails(item) : undefined}
+            >
+              {item.title}
+            </h3>
+            <ExpandablePostText
+              text={descriptionText}
+              className="csf-post-text"
+              onSeeMore={onViewDetails ? () => onViewDetails(item) : undefined}
+            />
           </div>
-          <div className="csf-post-media">
+          <div
+            className={`csf-post-media ${onViewDetails ? 'is-clickable' : ''}`}
+            onClick={onViewDetails ? () => onViewDetails(item) : undefined}
+          >
             <img
               src={postImage}
               alt={item.title}
@@ -249,8 +256,17 @@ export default function AdminPostCard({
         </>
       ) : (
         <div className="csf-post-body-wrap csf-text-only-body">
-          <h3 className="csf-post-title is-uppercase">{item.title}</h3>
-          <ExpandablePostText text={descriptionText} className="csf-post-text" />
+          <h3
+            className={`csf-post-title is-uppercase ${onViewDetails ? 'is-clickable' : ''}`}
+            onClick={onViewDetails ? () => onViewDetails(item) : undefined}
+          >
+            {item.title}
+          </h3>
+          <ExpandablePostText
+            text={descriptionText}
+            className="csf-post-text"
+            onSeeMore={onViewDetails ? () => onViewDetails(item) : undefined}
+          />
           {postImage && mediaFailed && (
             <div className="csf-image-fallback">
               <i className="fa-solid fa-image"></i>

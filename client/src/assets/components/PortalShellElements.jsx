@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import '../../pages/styles/PortalShell.css';
-import logo from '../images/logo.jpg';
+import logo from '../images/wmsu-logo.png';
 import QRCheckInScanner from './QRCheckInScanner';
 import { formatPostTimestamp } from '../../utils/dateUtils';
 import { formatNotificationDisplay } from '../../utils/notificationUtils';
@@ -1439,12 +1439,73 @@ export function EventViewRegistrationsButton({
   capacity = null,
   pendingCount = 0,
   onViewRegistrations = null,
+  iconOnly = false,
 }) {
   if (!onViewRegistrations) return null;
+  const tooltipText = pendingCount > 0
+    ? `Registrations (${pendingCount} pending)`
+    : capacity
+      ? `Registrations (${registeredCount} / ${capacity})`
+      : 'View Registrations';
+
+  if (iconOnly) {
+    return (
+      <button
+        type="button"
+        onClick={onViewRegistrations}
+        title={tooltipText}
+        aria-label={tooltipText}
+        style={{
+          position: 'relative',
+          backgroundColor: '#fff1f2',
+          color: '#881337',
+          border: '1px solid #fecdd3',
+          width: '34px',
+          height: '34px',
+          padding: 0,
+          borderRadius: '9999px',
+          fontSize: '0.82rem',
+          fontWeight: 700,
+          cursor: 'pointer',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexShrink: 0,
+        }}
+      >
+        <i className="fa-solid fa-users" aria-hidden="true"></i>
+        {pendingCount > 0 && (
+          <span
+            style={{
+              position: 'absolute',
+              top: '-4px',
+              right: '-4px',
+              backgroundColor: '#d97706',
+              color: '#ffffff',
+              fontSize: '0.62rem',
+              fontWeight: 800,
+              minWidth: '16px',
+              height: '16px',
+              padding: '0 4px',
+              borderRadius: '9999px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              lineHeight: 1,
+            }}
+          >
+            {pendingCount > 99 ? '99+' : pendingCount}
+          </span>
+        )}
+      </button>
+    );
+  }
+
   return (
     <button
       type="button"
       onClick={onViewRegistrations}
+      title={tooltipText}
       style={{
         backgroundColor: '#fff1f2',
         color: '#881337',
@@ -2162,6 +2223,7 @@ export function ExpandablePostText({
   className = '',
   style = {},
   buttonStyle = {},
+  onSeeMore = null,
 }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [hasOverflow, setHasOverflow] = useState(false);
@@ -2247,6 +2309,10 @@ export function ExpandablePostText({
       type="button"
       onClick={(e) => {
         e.stopPropagation();
+        if (onSeeMore && !isExpanded) {
+          onSeeMore();
+          return;
+        }
         setIsExpanded((prev) => !prev);
       }}
       style={{

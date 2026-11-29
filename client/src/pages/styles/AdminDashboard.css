@@ -517,6 +517,114 @@ MAIN CANVAS CONTENT AREA
   padding: 0;
 }
 
+/* Desktop Collapsible Icon-Only Rail (Expands Smoothly on Hover/Focus) */
+@media (min-width: 1025px) {
+  .admin-dashboard-container .sidebar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 72px;
+    padding: 1.25rem 0.75rem;
+    transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
+    will-change: width;
+    z-index: 35;
+  }
+
+  .admin-dashboard-container .sidebar:hover,
+  .admin-dashboard-container .sidebar:focus-within {
+    width: 248px;
+    box-shadow: 12px 0 32px rgba(39, 3, 13, 0.28);
+  }
+
+  .admin-dashboard-container .main-viewport {
+    margin-left: 72px;
+  }
+
+  .admin-dashboard-container .nav-section-title {
+    position: relative;
+    height: 18px;
+    line-height: 18px;
+    padding: 0 0.875rem;
+    margin: 1.15rem 0 0.45rem 0;
+    white-space: nowrap;
+    overflow: hidden;
+    color: transparent;
+    transition: color 0.18s ease;
+  }
+
+  .admin-dashboard-container .nav-section-title:first-child {
+    margin-top: 0.125rem;
+  }
+
+  .admin-dashboard-container .nav-section-title::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 24px;
+    height: 1px;
+    background: rgba(255, 255, 255, 0.2);
+    transform: translate(-50%, -50%);
+    opacity: 1;
+    transition: opacity 0.16s ease;
+  }
+
+  .admin-dashboard-container .sidebar:hover .nav-section-title,
+  .admin-dashboard-container .sidebar:focus-within .nav-section-title {
+    color: rgba(255, 255, 255, 0.48);
+  }
+
+  .admin-dashboard-container .sidebar:hover .nav-section-title::after,
+  .admin-dashboard-container .sidebar:focus-within .nav-section-title::after {
+    opacity: 0;
+  }
+
+  .admin-dashboard-container .nav-item-link {
+    position: relative;
+    padding: 0.625rem 0.875rem;
+  }
+
+  .admin-dashboard-container .admin-sidebar-logout-btn {
+    padding: 0.625rem 0.875rem;
+    overflow: hidden;
+  }
+
+  .admin-dashboard-container .nav-item-text {
+    opacity: 0;
+    transform: translateX(-6px);
+    transition: opacity 0.16s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .admin-dashboard-container .sidebar:hover .nav-item-text,
+  .admin-dashboard-container .sidebar:focus-within .nav-item-text {
+    opacity: 1;
+    transform: translateX(0);
+  }
+
+  .admin-dashboard-container .admin-sidebar-badge {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    font-size: 0.625rem;
+    transition: top 0.2s ease, right 0.2s ease, transform 0.2s ease, min-width 0.2s ease, height 0.2s ease;
+  }
+
+  .admin-dashboard-container .sidebar:hover .admin-sidebar-badge,
+  .admin-dashboard-container .sidebar:focus-within .admin-sidebar-badge {
+    top: 50%;
+    right: 12px;
+    transform: translateY(-50%);
+    min-width: 20px;
+    height: 20px;
+    padding: 0 0.42rem;
+    font-size: 0.6875rem;
+  }
+}
+
 @media (max-width: 1024px) {
   .admin-dashboard-container .admin-sidebar-toggle {
     display: inline-flex;

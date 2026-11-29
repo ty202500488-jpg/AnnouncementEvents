@@ -1,11 +1,11 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import logo from '../images/logo.jpg';
+import logo from '../images/wmsu-logo.png';
 import '../../pages/styles/UniversityWideSpotlight.css';
 import { formatPostTimestamp } from '../../utils/dateUtils';
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+const API_BASE = import.meta.env.VITE_API_URL || '';
 const ROTATION_INTERVAL_MS = 5000;
 const REFRESH_INTERVAL_MS = 60000;
 
@@ -173,7 +173,7 @@ function SpotlightDetailModal({ item, onClose, onNavigateToPage }) {
   );
 }
 
-export default function UniversityWideSpotlight({ role = 'student', variant = 'desktop' }) {
+export default function UniversityWideSpotlight({ role = 'student', variant = 'desktop', onCreateSpotlight }) {
   const navigate = useNavigate();
   const [items, setItems] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -256,8 +256,59 @@ export default function UniversityWideSpotlight({ role = 'student', variant = 'd
     navigate(`/${role === 'staff' ? 'staff' : 'student'}/page/${pageId}`);
   }, [navigate, role]);
 
-  // Dynamically collapse when there are no active University-Wide items
+  // Dynamically collapse when there are no active University-Wide items (except Admin desktop rail, which shows an empty-state card)
   if (activeItems.length === 0) {
+    if (role === 'admin' && variant === 'desktop') {
+      return (
+        <>
+          <section className="uw-spotlight-card" aria-label="University-Wide Announcements and Events Spotlight">
+            <div className="uw-spotlight-header">
+              <div className="uw-spotlight-heading">
+                <span className="uw-spotlight-dot" aria-hidden="true"></span>
+                <span>University-Wide</span>
+              </div>
+              <span className="uw-spotlight-counter">0 Active</span>
+            </div>
+            <div style={{ padding: '1rem', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.55rem' }}>
+              <p style={{ margin: 0, fontSize: '0.8rem', color: '#64748b', lineHeight: 1.45 }}>
+                No active spotlight posts right now.
+              </p>
+              {onCreateSpotlight && (
+                <button
+                  type="button"
+                  onClick={onCreateSpotlight}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    padding: '0.42rem 0.85rem',
+                    borderRadius: '9999px',
+                    border: '1px solid #fecdd3',
+                    backgroundColor: '#fff1f2',
+                    color: '#881337',
+                    fontSize: '0.76rem',
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                >
+                  <i className="fa-solid fa-plus" style={{ fontSize: '0.7rem' }}></i>
+                  <span>Post to Spotlight</span>
+                </button>
+              )}
+            </div>
+          </section>
+          {selectedPost && (
+            <SpotlightDetailModal
+              key={selectedPost.id}
+              item={selectedPost}
+              onClose={() => setSelectedPost(null)}
+              onNavigateToPage={handleNavigateToPage}
+            />
+          )}
+        </>
+      );
+    }
+
     return selectedPost ? (
       <SpotlightDetailModal
         key={selectedPost.id}

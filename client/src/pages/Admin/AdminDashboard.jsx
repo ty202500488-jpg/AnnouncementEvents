@@ -6,6 +6,21 @@ import { ReferenceBarChartCard, ReferenceAreaLineChartCard } from '../../assets/
 import '../styles/Overview.css';
 import revealStyles from '../../styles/DashboardReveal.module.css';
 
+const ADMIN_SEARCH_TARGETS = [
+  { label: 'Total Announcements', category: 'Content', keywords: 'announcements posts published feed', path: '/admin/content-feed?tab=announcements', icon: 'fa-bullhorn' },
+  { label: 'Total Events', category: 'Content', keywords: 'events upcoming calendar schedule', path: '/admin/content-feed?tab=events', icon: 'fa-calendar-days' },
+  { label: 'Pending Approvals', category: 'Moderation', keywords: 'pending approvals posts pages review', path: '/admin/post-approval?tab=pending', icon: 'fa-clock' },
+  { label: 'Approved Pages', category: 'Directory', keywords: 'approved pages departments organizations', path: '/admin/pages?tab=active', icon: 'fa-building-columns' },
+  { label: 'User Management', category: 'Users', keywords: 'users students staff accounts verification', path: '/admin/users', icon: 'fa-users' },
+  { label: 'Page Management', category: 'Directory', keywords: 'page management colleges departments', path: '/admin/pages', icon: 'fa-layer-group' },
+  { label: 'Content Feed', category: 'Content', keywords: 'content feed announcements events', path: '/admin/content-feed', icon: 'fa-newspaper' },
+  { label: 'Archives', category: 'Content', keywords: 'archives deleted old posts', path: '/admin/archives', icon: 'fa-box-archive' },
+  { label: 'Reports & Statistics', category: 'Analytics', keywords: 'reports statistics charts metrics', path: '/admin/reports', icon: 'fa-chart-line' },
+  { label: 'Audit Logs', category: 'Security', keywords: 'audit logs activity history trail', path: '/admin/audit-logs', icon: 'fa-clipboard-list' },
+  { label: 'System Settings', category: 'System', keywords: 'system settings academic school year config', path: '/admin/settings', icon: 'fa-gear' },
+  { label: 'Active School Year', category: 'System', keywords: 'school year academic term sy', path: '/admin/settings?tab=academic-year', icon: 'fa-graduation-cap' },
+];
+
 const DATE_PRESET_OPTIONS = [
   { value: 'school_year', label: 'School Year' },
   { value: 'today', label: 'Today' },
@@ -139,6 +154,9 @@ const AdminDashboard = () => {
   // Reference-Matched UI State
   const [showWelcomeBanner, setShowWelcomeBanner] = useState(true);
   const [dashboardSearch, setDashboardSearch] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
+  const searchContainerRef = useRef(null);
+  const activitySectionRef = useRef(null);
   const [showQuickActions, setShowQuickActions] = useState(false);
   const quickActionsRef = useRef(null);
 
@@ -336,6 +354,9 @@ const AdminDashboard = () => {
       if (quickActionsRef.current && !quickActionsRef.current.contains(e.target)) {
         setShowQuickActions(false);
       }
+      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target)) {
+        setSearchFocused(false);
+      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
@@ -363,17 +384,32 @@ const AdminDashboard = () => {
         : `${formatShortDate(periodStartStr)} – ${formatShortDate(periodEndStr)}`
       : '';
 
-  const filteredActivityItems = dashboardSearch.trim()
+  const trimmedSearch = dashboardSearch.trim().toLowerCase();
+
+  const filteredQuickTargets = trimmedSearch
+    ? ADMIN_SEARCH_TARGETS.filter(
+        (t) =>
+          t.label.toLowerCase().includes(trimmedSearch) ||
+          t.category.toLowerCase().includes(trimmedSearch) ||
+          t.keywords.toLowerCase().includes(trimmedSearch)
+      )
+    : [];
+
+  const filteredActivityItems = trimmedSearch
     ? activityItems.filter((act) => {
-        const q = dashboardSearch.trim().toLowerCase();
         return (
-          String(act.activity || '').toLowerCase().includes(q) ||
-          String(act.actor || act.performedBy || '').toLowerCase().includes(q) ||
-          String(act.category || act.recordType || '').toLowerCase().includes(q) ||
-          String(act.affectedResource || '').toLowerCase().includes(q)
+          String(act.activity || '').toLowerCase().includes(trimmedSearch) ||
+          String(act.actor || act.performedBy || '').toLowerCase().includes(trimmedSearch) ||
+          String(act.category || act.recordType || '').toLowerCase().includes(trimmedSearch) ||
+          String(act.affectedResource || '').toLowerCase().includes(trimmedSearch)
         );
       })
     : activityItems;
+
+  const scrollToActivitySection = () => {
+    setSearchFocused(false);
+    activitySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   return (
     <AdminLayout>
@@ -465,21 +501,115 @@ const AdminDashboard = () => {
         {/* ================= 3. SINGLE-ROW LIVE SEARCH & FILTER BAR ================= */}
         <section className="ov-filter-bar-card" aria-label="Dashboard Search and Filters">
           <div className="ov-filter-bar-row">
-            <div className="ov-filter-field ov-filter-search">
+            <div className="ov-filter-field ov-filter-search" ref={searchContainerRef}>
               <label htmlFor="ov-live-search" className="ov-filter-label">
                 <i className="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                 <span>Live Dashboard Search:</span>
               </label>
               <div className="ov-search-input-wrap">
-                <i className="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                <i className="fa-solid fa-magnifying-glass ov-search-leading-icon" aria-hidden="true"></i>
                 <input
                   id="ov-live-search"
                   type="text"
                   className="ov-search-input"
                   placeholder="Search activity, actor, category, or resource..."
                   value={dashboardSearch}
-                  onChange={(e) => setDashboardSearch(e.target.value)}
+                  onFocus={() => setSearchFocused(true)}
+                  onChange={(e) => {
+                    setDashboardSearch(e.target.value);
+                    setSearchFocused(true);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      setSearchFocused(false);
+                    } else if (e.key === 'Enter' && trimmedSearch) {
+                      e.preventDefault();
+                      if (filteredActivityItems.length > 0) {
+                        scrollToActivitySection();
+                      } else if (filteredQuickTargets.length > 0) {
+                        setSearchFocused(false);
+                        navigate(filteredQuickTargets[0].path);
+                      }
+                    }
+                  }}
                 />
+                {dashboardSearch && (
+                  <button
+                    type="button"
+                    className="ov-search-clear-btn"
+                    onClick={() => {
+                      setDashboardSearch('');
+                      setSearchFocused(false);
+                    }}
+                    aria-label="Clear search"
+                  >
+                    <i className="fa-solid fa-xmark" aria-hidden="true"></i>
+                  </button>
+                )}
+
+                {searchFocused && trimmedSearch && (
+                  <div className="ov-search-dropdown" role="listbox" aria-label="Live search results">
+                    {filteredQuickTargets.length > 0 && (
+                      <div className="ov-search-group">
+                        <div className="ov-search-group-title">Sections &amp; Resources</div>
+                        {filteredQuickTargets.slice(0, 5).map((item) => (
+                          <button
+                            key={item.path + item.label}
+                            type="button"
+                            className="ov-search-result-item"
+                            onClick={() => {
+                              setSearchFocused(false);
+                              navigate(item.path);
+                            }}
+                          >
+                            <span className="ov-search-result-icon" aria-hidden="true">
+                              <i className={`fa-solid ${item.icon}`}></i>
+                            </span>
+                            <span className="ov-search-result-copy">
+                              <strong>{item.label}</strong>
+                              <small>{item.category}</small>
+                            </span>
+                            <i className="fa-solid fa-arrow-right ov-search-result-arrow" aria-hidden="true"></i>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {filteredActivityItems.length > 0 && (
+                      <div className="ov-search-group">
+                        <div className="ov-search-group-title">
+                          Recent Activity ({filteredActivityItems.length})
+                        </div>
+                        {filteredActivityItems.slice(0, 4).map((act, idx) => (
+                          <button
+                            key={act.id || idx}
+                            type="button"
+                            className="ov-search-result-item"
+                            onClick={scrollToActivitySection}
+                          >
+                            <span className="ov-search-result-icon" aria-hidden="true">
+                              <i className="fa-solid fa-clock-rotate-left"></i>
+                            </span>
+                            <span className="ov-search-result-copy">
+                              <strong>{act.activity || act.affectedResource || 'Administrative Action'}</strong>
+                              <small>
+                                {[act.actor || act.performedBy, act.category || act.recordType]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </small>
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {filteredQuickTargets.length === 0 && filteredActivityItems.length === 0 && (
+                      <div className="ov-search-empty">
+                        No sections or activity matched &ldquo;{dashboardSearch.trim()}&rdquo;.
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -596,129 +726,100 @@ const AdminDashboard = () => {
           </div>
         )}
 
-        {/* ================= 4. PRIMARY KPI CARDS (ROW 1) ================= */}
+        {/* ================= 4. UNIFIED SINGLE-ROW KPI CARDS ================= */}
         <section className="ov-kpi-grid" aria-label="Key Performance Indicators">
+          <div
+            className={`ov-kpi-card ov-kpi-sy ${shouldReveal ? revealStyles.staggerStatCard : ''}`}
+            style={shouldReveal ? { '--dr-stagger-index': 0 } : undefined}
+            role="button"
+            tabIndex={0}
+            onClick={() => navigate('/admin/settings?tab=academic-year')}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                navigate('/admin/settings?tab=academic-year');
+              }
+            }}
+            aria-label={`Active School Year: ${displayedYear ? `SY ${displayedYear.start_year}–${displayedYear.end_year}` : 'Active SY'}. Click to manage academic years.`}
+          >
+            <div className="ov-kpi-top">
+              <div className="ov-mini-label-row">
+                <span className="ov-sy-live-dot" aria-hidden="true"></span>
+                <span className="ov-kpi-label">Active School Year</span>
+              </div>
+              <div className="ov-kpi-icon ov-icon-sy" aria-hidden="true">
+                <i className="fa-solid fa-graduation-cap"></i>
+              </div>
+            </div>
+            <div className="ov-kpi-value ov-val-sy">
+              {displayedYear ? `SY ${displayedYear.start_year}–${displayedYear.end_year}` : 'Active SY'}
+            </div>
+            <div className="ov-kpi-subtext-line">
+              <span>Current Academic Term</span>
+            </div>
+          </div>
+
           <OverviewStatCard
             label="Total Announcements"
             kpi={overviewData.kpis?.totalAnnouncements}
+            subtext={`${overviewData.kpis?.totalAnnouncements?.publishedCount ?? 0} Published`}
             icon="fa-bullhorn"
             tone="maroon"
             loading={overviewLoading}
-            revealIndex={shouldReveal ? 0 : null}
+            revealIndex={shouldReveal ? 1 : null}
             onClick={() => navigate('/admin/content-feed?tab=announcements')}
           />
 
           <OverviewStatCard
             label="Total Events"
             kpi={overviewData.kpis?.totalEvents}
+            subtext={`${overviewData.kpis?.totalEvents?.upcomingCount ?? 0} Upcoming`}
             icon="fa-calendar-days"
             tone="maroon"
             loading={overviewLoading}
-            revealIndex={shouldReveal ? 1 : null}
+            revealIndex={shouldReveal ? 2 : null}
             onClick={() => navigate('/admin/content-feed?tab=events')}
           />
 
           <OverviewStatCard
             label="Pending Approvals"
             kpi={overviewData.kpis?.pendingApprovals}
+            subtext={`${overviewData.kpis?.pendingApprovals?.pendingPosts ?? 0} Posts · ${overviewData.kpis?.pendingApprovals?.pendingPages ?? 0} Pages`}
             icon="fa-clock"
             tone="maroon"
             loading={overviewLoading}
-            revealIndex={shouldReveal ? 2 : null}
+            revealIndex={shouldReveal ? 3 : null}
             onClick={() => navigate('/admin/post-approval?tab=pending')}
           />
 
           <OverviewStatCard
             label="Approved Pages"
             kpi={overviewData.kpis?.approvedPages}
+            subtext={`${overviewData.kpis?.approvedPages?.totalActivePages ?? 0} Active`}
             icon="fa-building-columns"
             tone="maroon"
             loading={overviewLoading}
-            revealIndex={shouldReveal ? 3 : null}
+            revealIndex={shouldReveal ? 4 : null}
             onClick={() => navigate('/admin/pages?tab=active')}
           />
-        </section>
-
-        {/* ================= 5. QUICK STATUS STRIP (ROW 2) ================= */}
-        <section className="ov-status-strip" aria-label="System Status Summary">
-          <div
-            className="ov-status-mini-card is-active-sy"
-            role="button"
-            tabIndex={0}
-            onClick={() => navigate('/admin/settings?tab=academic-year')}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') navigate('/admin/settings?tab=academic-year'); }}
-          >
-            <div>
-              <div className="ov-mini-label-row">
-                <span className="ov-sy-live-dot" aria-hidden="true"></span>
-                <span className="ov-mini-label">Active School Year</span>
-              </div>
-              <div className="ov-mini-val is-emerald">
-                {displayedYear ? `SY ${displayedYear.start_year}–${displayedYear.end_year}` : 'Active SY'}
-              </div>
-            </div>
-            <span className="ov-mini-icon-box is-emerald" aria-hidden="true">
-              <i className="fa-solid fa-graduation-cap"></i>
-            </span>
-          </div>
-
-          <div
-            className="ov-status-mini-card"
-            role="button"
-            tabIndex={0}
-            onClick={() => navigate('/admin/post-approval?tab=pending')}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') navigate('/admin/post-approval?tab=pending'); }}
-          >
-            <div>
-              <div className="ov-mini-label">Post Approvals</div>
-              <div className="ov-mini-val is-maroon">
-                {overviewData.kpis?.pendingApprovals?.pendingPosts ?? 0} Pending
-              </div>
-            </div>
-            <span className="ov-mini-icon-box is-maroon" aria-hidden="true">
-              <i className="fa-solid fa-file-circle-check"></i>
-            </span>
-          </div>
-
-          <div
-            className="ov-status-mini-card"
-            role="button"
-            tabIndex={0}
-            onClick={() => navigate('/admin/pages?tab=pending')}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') navigate('/admin/pages?tab=pending'); }}
-          >
-            <div>
-              <div className="ov-mini-label">Page Requests</div>
-              <div className="ov-mini-val is-maroon">
-                {overviewData.kpis?.pendingApprovals?.pendingPages ?? 0} Awaiting Review
-              </div>
-            </div>
-            <span className="ov-mini-icon-box is-maroon" aria-hidden="true">
-              <i className="fa-solid fa-building-columns"></i>
-            </span>
-          </div>
-
-          <div className="ov-status-mini-card is-static">
-            <div>
-              <div className="ov-mini-label">Approved Pages</div>
-              <div className="ov-mini-val is-maroon">
-                {overviewData.kpis?.approvedPages?.totalActivePages ?? 0} Active
-              </div>
-            </div>
-            <span className="ov-mini-icon-box is-maroon" aria-hidden="true">
-              <i className="fa-solid fa-circle-check"></i>
-            </span>
-          </div>
         </section>
 
         {/* ================= 6. ANALYTICAL REPORTS SECTION HEADER ================= */}
         <div className="ov-section-bar">
           <div className="ov-section-heading">
-            <i className="fa-solid fa-chart-line" aria-hidden="true"></i>
             <h2>Analytical Reports &amp; Activity Trends</h2>
           </div>
+
+          <div className="ov-section-connector" aria-hidden="true">
+            <span className="ov-connector-dot" />
+            <span className="ov-connector-line" />
+            <span className="ov-connector-pill" />
+            <span className="ov-connector-line" />
+            <span className="ov-connector-dot" />
+          </div>
+
           <div className="ov-scope-pill">
-            <i className="fa-regular fa-clock" aria-hidden="true"></i>
+            <i className="fa-solid fa-clock" aria-hidden="true"></i>
             <span>Scope: {formattedPeriodLabel || 'Active School Year'}</span>
           </div>
         </div>
@@ -797,14 +898,16 @@ const AdminDashboard = () => {
         </div>
 
         {/* ================= 8. RECENT ADMINISTRATIVE ACTIVITY TABLE ================= */}
-        <section className="ov-card ov-activity-card" aria-label="Recent Administrative Activity">
+        <section ref={activitySectionRef} className="ov-card ov-activity-card" aria-label="Recent Administrative Activity">
           <div className="admin-table-head">
             <div className="admin-table-title">
               <i className="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
               <span>Recent Administrative Activity</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span className="admin-table-matching">{activityPagination.total} Matching</span>
+              <span className="admin-table-matching">
+                {trimmedSearch ? filteredActivityItems.length : activityPagination.total} Matching
+              </span>
               <button
                 type="button"
                 className="ov-btn ov-btn-secondary ov-btn-sm"

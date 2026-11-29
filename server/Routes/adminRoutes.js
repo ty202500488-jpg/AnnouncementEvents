@@ -5,7 +5,7 @@ const pool = require('../db');
 const { requireAdmin, logAudit } = require('../middleware/auth');
 const { isEmailConfigured, sendStudentVerificationDecisionEmail } = require('../utils/emailService');
 const { parseRequireStudentVerification } = require('../utils/verificationPolicy');
-const { ensureUniversityWideColumn, evaluateSpotlightExpirationChange } = require('../utils/universityWideHelper');
+const { ensureUniversityWideColumn, parseSpotlightOptions, evaluateSpotlightExpirationChange } = require('../utils/universityWideHelper');
 const {
     ensureNotificationSchema,
     getGlobalNotificationSettings,
@@ -290,8 +290,9 @@ router.get('/overview', async (req, res) => {
         const academicYears = academicYearsRes.rows;
         const activeAcademicYear = academicYears.find(y => y.is_active) || academicYears[0] || null;
 
-        let selectedAcademicYear = activeAcademicYear;
-        if (academicYearId && academicYearId !== 'active' && academicYearId !== 'all') {
+        const isAllAcademicYears = String(academicYearId || '').toLowerCase() === 'all';
+        let selectedAcademicYear = isAllAcademicYears ? null : activeAcademicYear;
+        if (!isAllAcademicYears && academicYearId && academicYearId !== 'active') {
             const matched = academicYears.find(y => String(y.id) === String(academicYearId));
             if (matched) selectedAcademicYear = matched;
         }
@@ -309,14 +310,31 @@ router.get('/overview', async (req, res) => {
         const syId = selectedAcademicYear ? selectedAcademicYear.id : null;
         const prevSyId = precedingAcademicYear ? precedingAcademicYear.id : null;
         const isSyActive = Boolean(selectedAcademicYear?.is_active);
+        const todayIso = new Date().toISOString().slice(0, 10);
 
         // Resolve unified applied date boundaries (seriesStart .. seriesEnd)
-        let seriesStart = isCustomDateRange
-            ? validStart
-            : (selectedAcademicYear?.start_date || (selectedAcademicYear ? `${selectedAcademicYear.start_year}-08-01` : addDaysIso(new Date().toISOString().slice(0, 10), -180)));
-        let seriesEnd = isCustomDateRange
-            ? validEnd
-            : (selectedAcademicYear?.end_date || (selectedAcademicYear ? `${selectedAcademicYear.end_year}-05-31` : new Date().toISOString().slice(0, 10)));
+        let seriesStart;
+        let seriesEnd;
+        if (isCustomDateRange) {
+            seriesStart = validStart;
+            seriesEnd = validEnd;
+        } else if (isAllAcademicYears) {
+            const earliestYear = academicYears[academicYears.length - 1];
+            seriesStart = earliestYear?.start_date || addDaysIso(todayIso, -180);
+            seriesEnd = todayIso;
+        } else {
+            seriesStart = selectedAcademicYear?.start_date || (selectedAcademicYear ? `${selectedAcademicYear.start_year}-08-01` : addDaysIso(todayIso, -180));
+            seriesEnd = selectedAcademicYear?.end_date || (selectedAcademicYear ? `${selectedAcademicYear.end_year}-05-31` : todayIso);
+
+            // If the active school year's nominal start date is in the future relative to today,
+            // anchor the reporting window to the recent 6-month window ending today so live data is shown.
+            if (isSyActive && todayIso < seriesStart) {
+                const nowDate = new Date(`${todayIso}T00:00:00.000Z`);
+                const sixMonthsAgo = new Date(Date.UTC(nowDate.getUTCFullYear(), nowDate.getUTCMonth() - 5, 1));
+                seriesStart = sixMonthsAgo.toISOString().slice(0, 10);
+                seriesEnd = todayIso;
+            }
+        }
 
         if (seriesStart > seriesEnd) {
             const tmp = seriesStart;
@@ -350,10 +368,15 @@ router.get('/overview', async (req, res) => {
             `${col} >= ($${startParamIdx}::date::timestamp AT TIME ZONE 'Asia/Manila') AND ${col} < (($${endParamIdx}::date + INTERVAL '1 day')::timestamp AT TIME ZONE 'Asia/Manila')`;
 
         // 1. KPI Queries (Current Period vs Equivalent Previous Period)
+        const filterPostsByDateCur = isCustomDateRange || !syId;
+        const kpiCurParams = filterPostsByDateCur
+            ? (syId ? [seriesStart, seriesEnd, syId] : [seriesStart, seriesEnd])
+            : [syId];
+        const kpiCurSyIdx = filterPostsByDateCur ? 3 : 1;
         const syFilterCur = syId
-            ? (isSyActive ? 'AND (p.academic_year_id = $3 OR p.academic_year_id IS NULL)' : 'AND p.academic_year_id = $3')
+            ? (isSyActive ? `AND (p.academic_year_id = $${kpiCurSyIdx} OR p.academic_year_id IS NULL)` : `AND p.academic_year_id = $${kpiCurSyIdx}`)
             : '';
-        const curParams = syId ? [seriesStart, seriesEnd, syId] : [seriesStart, seriesEnd];
+        const postDateFilterCur = filterPostsByDateCur ? `AND ${buildTzRange('p.created_at', 1, 2)}` : '';
 
         const prvSyTarget = (!isCustomDateRange && prevSyId) ? prevSyId : syId;
         const syFilterPrv = prvSyTarget
@@ -362,25 +385,26 @@ router.get('/overview', async (req, res) => {
                 : (isSyActive ? 'AND (p.academic_year_id = $3 OR p.academic_year_id IS NULL)' : 'AND p.academic_year_id = $3'))
             : '';
         const prvParams = prvSyTarget ? [prevStart, prevEnd, prvSyTarget] : [prevStart, prevEnd];
+        const postDateFilterPrv = (isCustomDateRange || !prvSyTarget) ? `AND ${buildTzRange('p.created_at', 1, 2)}` : '';
 
         const kpiCurrentPromise = pool.query(
             `SELECT
-                (SELECT COUNT(*)::int FROM posts p WHERE p.post_type = 'announcement' ${syFilterCur} AND ${buildTzRange('p.created_at', 1, 2)}) AS total_announcements,
-                (SELECT COUNT(*)::int FROM posts p WHERE p.post_type = 'announcement' AND p.is_archived = FALSE AND LOWER(p.status) = 'published' AND LOWER(p.moderation_status) = 'approved' ${syFilterCur} AND ${buildTzRange('p.created_at', 1, 2)}) AS published_announcements,
-                (SELECT COUNT(*)::int FROM posts p WHERE p.post_type = 'event' ${syFilterCur} AND ${buildTzRange('p.created_at', 1, 2)}) AS total_events,
-                (SELECT COUNT(*)::int FROM posts p WHERE p.post_type = 'event' AND p.is_archived = FALSE AND LOWER(p.moderation_status) = 'approved' AND LOWER(p.status) IN ('upcoming', 'published', 'ongoing') ${syFilterCur} AND ${buildTzRange('p.created_at', 1, 2)}) AS upcoming_events,
-                (SELECT COUNT(*)::int FROM posts p WHERE p.is_archived = FALSE AND LOWER(p.moderation_status) = 'pending' ${syFilterCur} AND ${buildTzRange('p.created_at', 1, 2)}) AS pending_posts,
-                (SELECT COUNT(*)::int FROM pages pg WHERE LOWER(pg.status) = 'pending' AND ${buildTzRange('pg.created_at', 1, 2)}) AS pending_pages,
-                (SELECT COUNT(*)::int FROM pages pg WHERE LOWER(pg.status) IN ('approved', 'active') AND ${buildTzRange('pg.created_at', 1, 2)}) AS approved_pages,
+                (SELECT COUNT(*)::int FROM posts p WHERE p.post_type = 'announcement' ${syFilterCur} ${postDateFilterCur}) AS total_announcements,
+                (SELECT COUNT(*)::int FROM posts p WHERE p.post_type = 'announcement' AND p.is_archived = FALSE AND LOWER(p.status) = 'published' AND LOWER(p.moderation_status) = 'approved' ${syFilterCur} ${postDateFilterCur}) AS published_announcements,
+                (SELECT COUNT(*)::int FROM posts p WHERE p.post_type = 'event' ${syFilterCur} ${postDateFilterCur}) AS total_events,
+                (SELECT COUNT(*)::int FROM posts p WHERE p.post_type = 'event' AND p.is_archived = FALSE AND LOWER(p.moderation_status) = 'approved' AND LOWER(p.status) IN ('upcoming', 'published', 'ongoing') ${syFilterCur} ${postDateFilterCur}) AS upcoming_events,
+                (SELECT COUNT(*)::int FROM posts p WHERE p.is_archived = FALSE AND LOWER(p.moderation_status) = 'pending' ${syFilterCur} ${postDateFilterCur}) AS pending_posts,
+                (SELECT COUNT(*)::int FROM pages pg WHERE LOWER(pg.status) = 'pending' ${isCustomDateRange ? `AND ${buildTzRange('pg.created_at', 1, 2)}` : ''}) AS pending_pages,
+                (SELECT COUNT(*)::int FROM pages pg WHERE LOWER(pg.status) IN ('approved', 'active') ${isCustomDateRange ? `AND ${buildTzRange('pg.created_at', 1, 2)}` : ''}) AS approved_pages,
                 (SELECT COUNT(*)::int FROM pages pg WHERE LOWER(pg.status) IN ('approved', 'active')) AS total_active_pages`,
-            curParams
+            kpiCurParams
         );
 
         const kpiPrevPromise = pool.query(
             `SELECT
-                (SELECT COUNT(*)::int FROM posts p WHERE p.post_type = 'announcement' ${syFilterPrv} AND ${buildTzRange('p.created_at', 1, 2)}) AS total_announcements,
-                (SELECT COUNT(*)::int FROM posts p WHERE p.post_type = 'event' ${syFilterPrv} AND ${buildTzRange('p.created_at', 1, 2)}) AS total_events,
-                (SELECT COUNT(*)::int FROM posts p WHERE p.is_archived = FALSE AND LOWER(p.moderation_status) = 'pending' ${syFilterPrv} AND ${buildTzRange('p.created_at', 1, 2)}) AS pending_posts,
+                (SELECT COUNT(*)::int FROM posts p WHERE p.post_type = 'announcement' ${syFilterPrv} ${postDateFilterPrv}) AS total_announcements,
+                (SELECT COUNT(*)::int FROM posts p WHERE p.post_type = 'event' ${syFilterPrv} ${postDateFilterPrv}) AS total_events,
+                (SELECT COUNT(*)::int FROM posts p WHERE p.is_archived = FALSE AND LOWER(p.moderation_status) = 'pending' ${syFilterPrv} ${postDateFilterPrv}) AS pending_posts,
                 (SELECT COUNT(*)::int FROM pages pg WHERE LOWER(pg.status) = 'pending' AND ${buildTzRange('pg.created_at', 1, 2)}) AS pending_pages,
                 (SELECT COUNT(*)::int FROM pages pg WHERE LOWER(pg.status) IN ('approved', 'active') AND ${buildTzRange('pg.created_at', 1, 2)}) AS approved_pages`,
             prvParams
@@ -393,8 +417,8 @@ router.get('/overview', async (req, res) => {
                 COUNT(*) FILTER (WHERE p.is_archived = FALSE AND LOWER(p.moderation_status) = 'rejected')::int AS rejected,
                 COUNT(*) FILTER (WHERE p.is_archived = TRUE OR LOWER(p.status) = 'archived')::int AS archived
              FROM posts p
-             WHERE p.post_type = 'announcement' ${syFilterCur} AND ${buildTzRange('p.created_at', 1, 2)}`,
-            curParams
+             WHERE p.post_type = 'announcement' ${syFilterCur} ${postDateFilterCur}`,
+            kpiCurParams
         );
 
         // 2. Analytics Charts (Auto-grouped: hourly == 1d, daily <= 31d, weekly <= 120d, monthly > 120d)
@@ -1208,6 +1232,12 @@ router.post('/content-feed', async (req, res) => {
             return res.status(400).json({ message: 'Title and description are required.' });
         }
 
+        await ensureUniversityWideColumn(pool);
+        const spotlight = parseSpotlightOptions(req.body);
+        if (!spotlight.valid) {
+            return res.status(400).json({ message: spotlight.error });
+        }
+
         await client.query('BEGIN');
 
         const pageId = await getOrCreateAdminPageId(req.user.user_id);
@@ -1221,9 +1251,9 @@ router.post('/content-feed', async (req, res) => {
         const postIns = await client.query(
             `INSERT INTO posts (
                 page_id, creator_user_id, category_id, academic_year_id, post_type,
-                title, content, audience, expires_at,
+                title, content, audience, is_university_wide, expires_at,
                 moderation_status, status, published_at
-             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'Approved', $10, NOW())
+             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'Approved', $11, NOW())
              RETURNING *`,
             [
                 pageId,
@@ -1234,7 +1264,8 @@ router.post('/content-feed', async (req, res) => {
                 title.trim(),
                 contentText.trim(),
                 effectiveAudience,
-                expires_at || null,
+                spotlight.isUniversityWide,
+                spotlight.expiresAt,
                 postType === 'event' ? 'Upcoming' : 'Published'
             ]
         );
@@ -1259,20 +1290,31 @@ router.post('/content-feed', async (req, res) => {
 
         await client.query('COMMIT');
 
-        await notifyPublishedPost(pool, {
-            post: postRow,
-            actorUserId: req.user.user_id
-        });
+        try {
+            await notifyPublishedPost(pool, {
+                post: postRow,
+                actorUserId: req.user.user_id
+            });
+        } catch (notifyErr) {
+            console.warn('Admin create content notify warning:', notifyErr.message);
+        }
 
-        await logAudit(req, {
-            action: `Admin Created ${postType}`,
-            module: 'posts',
-            targetType: postType,
-            targetId: postRow.post_id,
-            details: { title, academic_year_id: activeAyId }
-        });
+        try {
+            await logAudit(req, {
+                action: `Admin Created ${postType}`,
+                module: 'posts',
+                targetType: postType,
+                targetId: postRow.post_id,
+                details: { title, academic_year_id: activeAyId, is_university_wide: spotlight.isUniversityWide }
+            });
+        } catch (auditErr) {
+            console.warn('Admin create content audit warning:', auditErr.message);
+        }
 
-        return res.status(201).json({ message: 'Post created successfully.', item: postRow });
+        return res.status(201).json({
+            message: spotlight.isUniversityWide ? 'Published to University-Wide Spotlight.' : 'Post created successfully.',
+            item: postRow
+        });
     } catch (error) {
         await client.query('ROLLBACK').catch(() => {});
         console.error('Admin create content error:', error);

@@ -4,7 +4,7 @@ import InteractiveCrimsonBg from '../assets/components/InteractiveCrimsonBg';
 import { useInteractiveCrimsonBg } from '../utils/useInteractiveCrimsonBg';
 import LandingScrollExperience from '../assets/components/LandingScrollExperience';
 import './styles/LandingPage.css';
-import logo from '../assets/images/logo.jpg';
+import logo from '../assets/images/wmsu-logo.png';
 import image1 from '../assets/images/image1.jpg';
 import image2 from '../assets/images/image2.jpg';
 import image3 from '../assets/images/image3.jpg';
