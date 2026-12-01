@@ -67,9 +67,21 @@ const loginLimiter = rateLimit({
     max: 15,
     standardHeaders: true,
     legacyHeaders: false,
+    skipSuccessfulRequests: true,
     skip: skipRateLimit,
     message: { message: 'Too many login attempts. Please try again after 15 minutes.' }
 });
+
+function resetLoginRateLimitForRequest(req) {
+    try {
+        const key = req?.ip || req?.socket?.remoteAddress;
+        if (key && typeof loginLimiter.resetKey === 'function') {
+            loginLimiter.resetKey(key);
+        }
+    } catch (_) {
+        // Non-fatal rate-limiter reset failure
+    }
+}
 
 const registerLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -1290,12 +1302,14 @@ router.post('/login', loginLimiter, async (req, res) => {
         // Verify password FIRST before disclosing account status or verification state
         const passwordMatch = await bcrypt.compare(password, user.password_hash);
         if (!passwordMatch) {
-            const nextFailed = Number(user.failed_login_attempts || 0) + 1;
+            const lockoutExpired = Boolean(user.locked_until && new Date(user.locked_until) <= new Date());
+            const priorFailed = lockoutExpired ? 0 : Number(user.failed_login_attempts || 0);
+            const nextFailed = priorFailed + 1;
             const shouldLock = nextFailed >= 5;
             await pool.query(
                 `UPDATE users
                  SET failed_login_attempts = $1,
-                     locked_until = CASE WHEN $2::boolean THEN NOW() + INTERVAL '15 minutes' ELSE locked_until END
+                     locked_until = CASE WHEN $2::boolean THEN NOW() + INTERVAL '15 minutes' ELSE NULL END
                  WHERE user_id = $3`,
                 [nextFailed, shouldLock, user.user_id]
             );
@@ -1376,6 +1390,7 @@ router.post('/login', loginLimiter, async (req, res) => {
                 [user.user_id]
             );
         }
+        resetLoginRateLimitForRequest(req);
 
         const tokenVersion = Number(user.token_version || 1);
         const token = jwt.sign(
@@ -1528,6 +1543,12 @@ router.post('/logout', async (req, res) => {
         if (req.authToken) {
             await revokeToken(req.authToken, authUser.user_id, pool);
         }
+
+        await pool.query(
+            `UPDATE users SET failed_login_attempts = 0, locked_until = NULL WHERE user_id = $1`,
+            [authUser.user_id]
+        ).catch(() => {});
+        resetLoginRateLimitForRequest(req);
 
         await logAudit(req, {
             action: 'User Logout',
