@@ -8,6 +8,7 @@ import UniversityWideSpotlight from './UniversityWideSpotlight';
 import { usePortalSearch } from '../../utils/usePortalSearch';
 import {
   PortalNavbar,
+  PortalMobileBottomNav,
   DepartmentPagesSidebarList,
   buildPortalProfileMenuItems,
   getInitials,
@@ -467,56 +468,12 @@ export default function DashboardLayout({ children, activePage }) {
       </div>
 
       {/* MOBILE BOTTOM NAVIGATION BAR */}
-      <nav className="mobile-bottom-nav" aria-label="Mobile Navigation">
-        <a
-          href="/student/dashboard"
-          className={`mobile-nav-item ${activePage === 'home' ? 'is-active' : ''}`}
-        >
-          <i className="fa-solid fa-house" aria-hidden="true"></i>
-          <span>Home</span>
-        </a>
-
-        <a
-          href="/student/announcements"
-          className={`mobile-nav-item ${activePage === 'announcements' ? 'is-active' : ''}`}
-        >
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ width: '1.1rem', height: '1.1rem' }}>
-            <path d="M20.2 3.2c.5-.2 1.1.2 1.1.8v14c0 .6-.6 1-1.1.8l-7.7-3.1H9v3.6c0 .8-.7 1.5-1.5 1.5h-1c-.8 0-1.5-.7-1.5-1.5v-3.6H4.5C3.1 15.7 2 14.6 2 13.2V9.8C2 8.4 3.1 7.3 4.5 7.3h8l7.7-4.1z" />
-          </svg>
-          <span>Updates</span>
-        </a>
-
-        <a
-          href="/student/events"
-          className={`mobile-nav-item ${activePage === 'events' ? 'is-active' : ''}`}
-        >
-          <i className="fa-solid fa-calendar-days" aria-hidden="true"></i>
-          <span>Events</span>
-        </a>
-
-        <a
-          href="/student/notifications"
-          className={`mobile-nav-item ${activePage === 'notifications' ? 'is-active' : ''}`}
-        >
-          <span className="mobile-nav-icon-wrap">
-            <i className="fa-solid fa-bell" aria-hidden="true"></i>
-            {unreadNotifCount > 0 && (
-              <span className="mobile-nav-badge" aria-label={`${unreadNotifCount} unread notifications`}>
-                {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
-              </span>
-            )}
-          </span>
-          <span>Alerts</span>
-        </a>
-
-        <a
-          href="/student/profile"
-          className={`mobile-nav-item ${activePage === 'profile' ? 'is-active' : ''}`}
-        >
-          <i className="fa-solid fa-user" aria-hidden="true"></i>
-          <span>Profile</span>
-        </a>
-      </nav>
+      <PortalMobileBottomNav
+        context="student"
+        activePage={activePage}
+        unreadNotifCount={unreadNotifCount}
+        onNavigate={() => setIsMobileMenuOpen(false)}
+      />
     </div>
   );
 }

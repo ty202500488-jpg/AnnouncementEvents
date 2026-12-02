@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import '../../pages/styles/PortalShell.css';
 import logo from '../images/wmsu-logo.png';
 import QRCheckInScanner from './QRCheckInScanner';
@@ -22,31 +22,44 @@ export function buildPortalProfileMenuItems({
   swapTargetInitials = '',
   extraItems = [],
 } = {}) {
+  const isMyPage = role === 'mypage';
   const isStaff = role === 'staff';
   const items = [];
 
-  if (isStaff && hasApprovedPage && (swapDashboardHref || onSwapDashboard)) {
+  if ((isStaff || isMyPage) && hasApprovedPage && (swapDashboardHref || onSwapDashboard)) {
     items.push({
       isSwapItem: true,
       label: swapTargetName || 'Switch Now',
       initials: swapTargetInitials || getInitials(swapTargetName, 'SW'),
-      href: swapDashboardHref || '/staff/mypage/dashboard',
+      href: swapDashboardHref || (isMyPage ? '/staff/dashboard' : '/staff/mypage/dashboard'),
       icon: 'fa-solid fa-repeat',
       iconColor: '#7B0D1E',
       onClick: onSwapDashboard,
     });
   }
 
+  const followingHref = isMyPage
+    ? '/staff/mypage/following'
+    : isStaff
+      ? '/staff/following'
+      : '/student/following';
+
+  const settingsHref = isMyPage
+    ? '/staff/mypage/settings'
+    : isStaff
+      ? '/staff/settings'
+      : '/student/settings';
+
   items.push(
     ...extraItems,
     {
       label: 'Following',
-      href: isStaff ? '/staff/following' : '/student/following',
+      href: followingHref,
       icon: 'fa-solid fa-building-columns',
     },
     {
       label: 'Settings',
-      href: isStaff ? '/staff/settings' : '/student/settings',
+      href: settingsHref,
       icon: 'fa-solid fa-gear',
     }
   );
@@ -93,6 +106,94 @@ export function PortalHeaderCenterTabs({ tabs, activePage }) {
               <i className={tab.icon} aria-hidden="true"></i>
             </span>
           </a>
+        );
+      })}
+    </nav>
+  );
+}
+
+const MEGAPHONE_SVG = (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ width: '1.1rem', height: '1.1rem' }}>
+    <path d="M20.2 3.2c.5-.2 1.1.2 1.1.8v14c0 .6-.6 1-1.1.8l-7.7-3.1H9v3.6c0 .8-.7 1.5-1.5 1.5h-1c-.8 0-1.5-.7-1.5-1.5v-3.6H4.5C3.1 15.7 2 14.6 2 13.2V9.8C2 8.4 3.1 7.3 4.5 7.3h8l7.7-4.1z" />
+  </svg>
+);
+
+/**
+ * Shared mobile bottom navigation bar for consistent navigation across Student, Staff, MyPage, and Admin portals.
+ */
+export function PortalMobileBottomNav({
+  context = 'student',
+  activePage = '',
+  unreadNotifCount = 0,
+  pendingPostsCount = 0,
+  pendingPagesCount = 0,
+  onNavigate,
+}) {
+  const navConfigs = {
+    student: [
+      { id: 'home', label: 'Home', to: '/student/dashboard', icon: 'fa-solid fa-house' },
+      { id: 'announcements', label: 'Updates', to: '/student/announcements', customIcon: MEGAPHONE_SVG },
+      { id: 'events', label: 'Events', to: '/student/events', icon: 'fa-solid fa-calendar-days' },
+      { id: 'notifications', label: 'Alerts', to: '/student/notifications', icon: 'fa-solid fa-bell', badge: unreadNotifCount },
+      { id: 'profile', label: 'Profile', to: '/student/profile', icon: 'fa-solid fa-user' },
+    ],
+    staff: [
+      { id: 'home', label: 'Home', to: '/staff/dashboard', icon: 'fa-solid fa-house' },
+      { id: 'announcements', label: 'Updates', to: '/staff/announcements', customIcon: MEGAPHONE_SVG },
+      { id: 'events', label: 'Events', to: '/staff/events', icon: 'fa-solid fa-calendar-days' },
+      { id: 'notifications', label: 'Alerts', to: '/staff/notifications', icon: 'fa-solid fa-bell', badge: unreadNotifCount },
+      { id: 'mypage', label: 'My Page', to: '/staff/mypage', icon: 'fa-solid fa-flag' },
+      { id: 'profile', label: 'Profile', to: '/staff/profile', icon: 'fa-solid fa-user' },
+    ],
+    mypage: [
+      { id: 'overview', aliases: ['home'], label: 'Home', to: '/staff/mypage/dashboard', icon: 'fa-solid fa-house' },
+      { id: 'announcements', label: 'Updates', to: '/staff/mypage/announcements', customIcon: MEGAPHONE_SVG },
+      { id: 'events', label: 'Events', to: '/staff/mypage/events', icon: 'fa-solid fa-calendar-days' },
+      { id: 'notifications', label: 'Alerts', to: '/staff/mypage/notifications', icon: 'fa-solid fa-bell', badge: unreadNotifCount },
+      { id: 'attendance', aliases: ['registrations', 'reports'], label: 'Manage', to: '/staff/mypage/attendance', icon: 'fa-solid fa-clipboard-user' },
+      { id: 'profile', label: 'Profile', to: '/staff/mypage/profile', icon: 'fa-solid fa-user' },
+    ],
+    admin: [
+      { id: 'dashboard', aliases: ['overview'], label: 'Overview', to: '/admin/dashboard', icon: 'fa-solid fa-gauge-high' },
+      { id: 'content-feed', label: 'Feed', to: '/admin/content-feed', icon: 'fa-solid fa-newspaper' },
+      { id: 'post-approval', aliases: ['posts'], label: 'Approvals', to: '/admin/post-approval', icon: 'fa-solid fa-file-circle-check', badge: pendingPostsCount },
+      { id: 'pages', label: 'Pages', to: '/admin/pages', icon: 'fa-solid fa-layer-group', badge: pendingPagesCount },
+      { id: 'users', label: 'Users', to: '/admin/users', icon: 'fa-solid fa-users' },
+    ],
+  };
+
+  const items = navConfigs[context] || navConfigs.student;
+
+  return (
+    <nav className="mobile-bottom-nav portal-mobile-nav" aria-label="Mobile Navigation">
+      {items.map((item) => {
+        const isActive =
+          activePage === item.id ||
+          (Array.isArray(item.aliases) && item.aliases.includes(activePage));
+        const badgeCount = Number(item.badge || 0);
+
+        return (
+          <Link
+            key={item.id}
+            to={item.to}
+            onClick={() => onNavigate?.(item.id)}
+            className={`mobile-nav-item ${isActive ? 'is-active' : ''}`}
+            aria-current={isActive ? 'page' : undefined}
+          >
+            <span className="mobile-nav-icon-wrap">
+              {item.customIcon ? (
+                item.customIcon
+              ) : (
+                <i className={item.icon} aria-hidden="true"></i>
+              )}
+              {badgeCount > 0 && (
+                <span className="mobile-nav-badge" aria-label={`${badgeCount} pending`}>
+                  {badgeCount > 99 ? '99+' : badgeCount}
+                </span>
+              )}
+            </span>
+            <span>{item.label}</span>
+          </Link>
         );
       })}
     </nav>

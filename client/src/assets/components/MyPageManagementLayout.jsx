@@ -9,6 +9,7 @@ import { performSecureLogout } from './ProtectedRoute';
 import { usePortalSearch } from '../../utils/usePortalSearch';
 import {
   PortalNavbar,
+  PortalMobileBottomNav,
   buildPortalProfileMenuItems,
   getInitials,
 } from './PortalShellElements';
@@ -187,7 +188,7 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
   const staffDisplayName = `${user.firstName} ${user.lastName}`.trim() || 'Staff Dashboard';
 
   const myPageProfileMenuItems = buildPortalProfileMenuItems({
-    role: 'staff',
+    role: 'mypage',
     hasApprovedPage: true,
     swapDashboardHref: '/staff/dashboard',
     swapTargetName: staffDisplayName,
@@ -316,6 +317,9 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
           border-color: #fecdd3;
           font-weight: 700;
         }
+        .mp-manage-mobile-tabs {
+          display: none;
+        }
         @media (min-width: 1024px) {
           .mobile-bottom-nav {
             display: none !important;
@@ -337,7 +341,49 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
             transform: translateX(0);
           }
           .mp-manage-main {
-            padding: 1rem 1rem 5rem;
+            padding: 0.875rem 1rem 5rem;
+          }
+          .mp-manage-mobile-tabs {
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+            background: #e9edf4;
+            border: 1px solid #d5dce6;
+            border-radius: 14px;
+            padding: 0.25rem;
+            margin-bottom: 1rem;
+          }
+          .mp-manage-mobile-tab {
+            flex: 1 1 auto;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.4rem;
+            padding: 0.55rem 0.7rem;
+            border-radius: 10px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            letter-spacing: -0.01em;
+            color: #475569;
+            text-decoration: none;
+            white-space: nowrap;
+            transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+          }
+          .mp-manage-mobile-tab:hover {
+            color: #0f172a;
+          }
+          .mp-manage-mobile-tab.is-active {
+            background: linear-gradient(135deg, #9f1239 0%, #800020 100%);
+            color: #ffffff;
+            font-weight: 700;
+            box-shadow: 0 2px 8px rgba(136, 19, 55, 0.28);
+          }
+          @media (max-width: 390px) {
+            .mp-manage-mobile-tab {
+              padding: 0.5rem 0.45rem;
+              font-size: 0.73rem;
+              gap: 0.3rem;
+            }
           }
         }
       `}</style>
@@ -528,6 +574,24 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
 
         {/* FULL-WIDTH MANAGEMENT CONTENT (Admin Overview style) */}
         <main className="mp-manage-main">
+          <nav className="mp-manage-mobile-tabs" aria-label="Event Management Sections">
+            {managePageItems.map((item) => {
+              const isActive = activeTab === item.key;
+              return (
+                <Link
+                  key={item.key}
+                  to={item.to}
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className={`mp-manage-mobile-tab ${isActive ? 'is-active' : ''}`}
+                  aria-current={isActive ? 'page' : undefined}
+                >
+                  <i className={item.icon} aria-hidden="true" style={{ fontSize: '0.85rem' }}></i>
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+
           <div
             className="admin-dashboard-container"
             style={{ height: 'auto', width: '100%', overflow: 'visible', backgroundColor: 'transparent' }}
@@ -537,105 +601,13 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
         </main>
       </div>
 
-      {/* MOBILE BOTTOM NAVIGATION BAR (ICONS ONLY) */}
-      <nav
-        className="mobile-bottom-nav"
-        aria-label="Mobile Event Management Navigation"
-        style={{
-          position: 'fixed',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          height: '56px',
-          backgroundColor: '#ffffff',
-          borderTop: '1px solid var(--slate-200, #e2e8f0)',
-          display: 'flex',
-          justifyContent: 'space-around',
-          alignItems: 'center',
-          zIndex: 40,
-          boxShadow: '0 -2px 10px rgba(0, 0, 0, 0.05)',
-        }}
-      >
-        <Link
-          to="/staff/mypage/dashboard"
-          onClick={() => setIsMobileMenuOpen(false)}
-          aria-label="Page Dashboard"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '0.5rem',
-            textDecoration: 'none',
-            color: 'var(--slate-500, #64748b)',
-          }}
-        >
-          <i className="fa-solid fa-house" style={{ fontSize: '1.25rem' }} aria-hidden="true"></i>
-        </Link>
-
-        <Link
-          to="/staff/mypage/announcements"
-          onClick={() => setIsMobileMenuOpen(false)}
-          aria-label="Announcements"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '0.5rem',
-            textDecoration: 'none',
-            color: 'var(--slate-500, #64748b)',
-          }}
-        >
-          <i className="fa-solid fa-bullhorn" style={{ fontSize: '1.25rem' }} aria-hidden="true"></i>
-        </Link>
-
-        <Link
-          to="/staff/mypage/events"
-          onClick={() => setIsMobileMenuOpen(false)}
-          aria-label="Events"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '0.5rem',
-            textDecoration: 'none',
-            color: 'var(--slate-500, #64748b)',
-          }}
-        >
-          <i className="fa-solid fa-calendar-days" style={{ fontSize: '1.25rem' }} aria-hidden="true"></i>
-        </Link>
-
-        <Link
-          to="/staff/mypage/attendance"
-          onClick={() => setIsMobileMenuOpen(false)}
-          aria-label="Attendance"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '0.5rem',
-            textDecoration: 'none',
-            color: activeTab === 'attendance' ? '#881337' : 'var(--slate-500, #64748b)',
-          }}
-        >
-          <i className="fa-solid fa-clipboard-user" style={{ fontSize: '1.25rem' }} aria-hidden="true"></i>
-        </Link>
-
-        <Link
-          to="/staff/mypage/registrations"
-          onClick={() => setIsMobileMenuOpen(false)}
-          aria-label="Registrations"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '0.5rem',
-            textDecoration: 'none',
-            color: activeTab === 'registrations' ? '#881337' : 'var(--slate-500, #64748b)',
-          }}
-        >
-          <i className="fa-solid fa-users-rectangle" style={{ fontSize: '1.25rem' }} aria-hidden="true"></i>
-        </Link>
-      </nav>
+      {/* MOBILE BOTTOM NAVIGATION BAR */}
+      <PortalMobileBottomNav
+        context="mypage"
+        activePage={activeTab}
+        unreadNotifCount={unreadNotifCount}
+        onNavigate={() => setIsMobileMenuOpen(false)}
+      />
     </div>
   );
 }

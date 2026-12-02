@@ -2,7 +2,7 @@
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import '../styles/PageView.css';
 import '../styles/StudentDashboard.css';
-import { PortalNavbar, buildPortalProfileMenuItems, EventPostMeta, EventPostActionBar, EventRegisterButton, EventViewRegistrationsButton, PostAudienceBadge, getInitials, applyEventRegistrationUpdate, ExpandablePostText } from '../../assets/components/PortalShellElements';
+import { PortalNavbar, PortalMobileBottomNav, buildPortalProfileMenuItems, EventPostMeta, EventPostActionBar, EventRegisterButton, EventViewRegistrationsButton, PostAudienceBadge, getInitials, applyEventRegistrationUpdate, ExpandablePostText } from '../../assets/components/PortalShellElements';
 import EventRegistrationModal from '../../assets/components/EventRegistrationModal';
 import EventRegistrationsManagerModal from '../../assets/components/EventRegistrationsManagerModal';
 import { formatPostTimestamp } from '../../utils/dateUtils';
@@ -613,7 +613,7 @@ export default function PageView({ role = 'guest' }) {
                       </button>
                       <button
                         type="button"
-                        onClick={() => navigate(isAdmin ? '/admin/content-feed' : '/staff/mypage/profile')}
+                        onClick={() => navigate(isAdmin ? '/admin/content-feed' : '/staff/mypage')}
                         className="btn-fb btn-fb-secondary"
                       >
                         <i className={`fa-solid ${isAdmin ? 'fa-newspaper' : 'fa-sliders'}`}></i>
@@ -1187,6 +1187,14 @@ export default function PageView({ role = 'guest' }) {
           <i className="fa-solid fa-circle-check" style={{ color: '#10b981' }}></i>
           <span>{toastMessage}</span>
         </div>
+      )}
+
+      {token && (
+        <PortalMobileBottomNav
+          context={isAdmin ? 'admin' : isStaff ? 'staff' : 'student'}
+          activePage={isAdmin ? 'pages' : ''}
+          unreadNotifCount={unreadNotifCount}
+        />
       )}
     </div>
   );

@@ -8,6 +8,7 @@ import UniversityWideSpotlight from './UniversityWideSpotlight';
 import { usePortalSearch } from '../../utils/usePortalSearch';
 import {
   PortalNavbar,
+  PortalMobileBottomNav,
   DepartmentPagesSidebarList,
   buildPortalProfileMenuItems,
   getInitials,
@@ -272,7 +273,7 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
   const pageInitials = getInitials(pageInfo.name, 'MP');
 
   const myPageProfileMenuItems = buildPortalProfileMenuItems({
-    role: 'staff',
+    role: 'mypage',
     hasApprovedPage: true,
     swapDashboardHref: '/staff/dashboard',
     swapTargetName: `${user.firstName} ${user.lastName}`.trim() || 'Staff Dashboard',
@@ -559,104 +560,13 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
 
       </div>
 
-      {/* MOBILE BOTTOM NAVIGATION BAR (ICONS ONLY) */}
-      <nav 
-        className="mobile-bottom-nav"
-        style={{
-          position: 'fixed',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          height: '56px',
-          backgroundColor: '#ffffff',
-          borderTop: '1px solid var(--slate-200, #e2e8f0)',
-          display: 'flex',
-          justifyContent: 'space-around',
-          alignItems: 'center',
-          zIndex: 40,
-          boxShadow: '0 -2px 10px rgba(0, 0, 0, 0.05)'
-        }}
-      >
-        <a 
-          href="/staff/mypage/dashboard" 
-          onClick={(e) => { e.preventDefault(); handleNavigation('overview'); }}
-          aria-label="Home"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '0.5rem',
-            textDecoration: 'none',
-            color: activeTab === 'overview' ? '#881337' : 'var(--slate-500, #64748b)'
-          }}
-        >
-          <i className="fa-solid fa-house" style={{ fontSize: '1.25rem' }}></i>
-        </a>
-
-        <a 
-          href="/staff/mypage/announcements" 
-          onClick={(e) => { e.preventDefault(); handleNavigation('announcements'); }}
-          aria-label="Announcements"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '0.5rem',
-            textDecoration: 'none',
-            color: activeTab === 'announcements' ? '#881337' : 'var(--slate-500, #64748b)'
-          }}
-        >
-          <i className="fa-solid fa-bullhorn" style={{ fontSize: '1.25rem' }}></i>
-        </a>
-
-        <a 
-          href="/staff/mypage/events" 
-          onClick={(e) => { e.preventDefault(); handleNavigation('events'); }}
-          aria-label="Events"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '0.5rem',
-            textDecoration: 'none',
-            color: activeTab === 'events' ? '#881337' : 'var(--slate-500, #64748b)'
-          }}
-        >
-          <i className="fa-solid fa-calendar-days" style={{ fontSize: '1.25rem' }}></i>
-        </a>
-
-        <a 
-          href="/staff/mypage/attendance" 
-          onClick={(e) => { e.preventDefault(); handleNavigation('attendance'); }}
-          aria-label="Attendance"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '0.5rem',
-            textDecoration: 'none',
-            color: activeTab === 'attendance' ? '#881337' : 'var(--slate-500, #64748b)'
-          }}
-        >
-          <i className="fa-solid fa-clipboard-user" style={{ fontSize: '1.25rem' }}></i>
-        </a>
-
-        <a 
-          href="/staff/mypage/registrations" 
-          onClick={(e) => { e.preventDefault(); handleNavigation('registrations'); }}
-          aria-label="Registrations"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '0.5rem',
-            textDecoration: 'none',
-            color: activeTab === 'registrations' ? '#881337' : 'var(--slate-500, #64748b)'
-          }}
-        >
-          <i className="fa-solid fa-users-rectangle" style={{ fontSize: '1.25rem' }}></i>
-        </a>
-      </nav>
+      {/* MOBILE BOTTOM NAVIGATION BAR */}
+      <PortalMobileBottomNav
+        context="mypage"
+        activePage={activeTab}
+        unreadNotifCount={unreadNotifCount}
+        onNavigate={() => setIsMobileMenuOpen(false)}
+      />
     </div>
   );
 }

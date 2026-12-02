@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import '../../styles/PageView.css';
 import '../../styles/StudentDashboard.css';
-import { PortalNavbar, PortalToast, buildPortalProfileMenuItems, EventPostMeta, EventPostActionBar, EventViewRegistrationsButton, PostAudienceBadge, getInitials, ExpandablePostText } from '../../../assets/components/PortalShellElements';
+import { PortalNavbar, PortalMobileBottomNav, PortalToast, buildPortalProfileMenuItems, EventPostMeta, EventPostActionBar, EventViewRegistrationsButton, PostAudienceBadge, getInitials, ExpandablePostText } from '../../../assets/components/PortalShellElements';
 import EventRegistrationsManagerModal from '../../../assets/components/EventRegistrationsManagerModal';
 import PostComposerModal from '../../../assets/components/PostComposerModal';
 import { formatPostTimestamp } from '../../../utils/dateUtils';
@@ -61,7 +61,7 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
     handleSearchChange,
     handleToggleFilter,
     handleSelectSearchResult,
-  } = usePortalSearch('mypage');
+  } = usePortalSearch(fromStaffDashboard ? 'staff' : 'mypage');
 
   const [showProfileDropdown, setShowProfileDropdown] = useState(false);
   const profileDropdownRef = useRef(null);
@@ -445,7 +445,7 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
   const staffInitials = getInitials(staffDisplayName, 'ST');
 
   const profileMenuItems = buildPortalProfileMenuItems({
-    role: 'staff',
+    role: fromStaffDashboard ? 'staff' : 'mypage',
     hasApprovedPage: true,
     swapDashboardHref: fromStaffDashboard ? '/staff/mypage/dashboard' : '/staff/dashboard',
     swapTargetName: fromStaffDashboard ? pageName : staffDisplayName,
@@ -1240,100 +1240,12 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
         </div>
       )}
 
-      {/* MOBILE BOTTOM NAVIGATION BAR (ICONS ONLY) */}
-      <nav
-        className="mobile-bottom-nav"
-        aria-label="Mobile Page Navigation"
-        style={{
-          position: 'fixed',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          height: '56px',
-          backgroundColor: '#ffffff',
-          borderTop: '1px solid var(--slate-200, #e2e8f0)',
-          display: 'flex',
-          justifyContent: 'space-around',
-          alignItems: 'center',
-          zIndex: 40,
-          boxShadow: '0 -2px 10px rgba(0, 0, 0, 0.05)',
-        }}
-      >
-        <Link
-          to="/staff/mypage/dashboard"
-          aria-label="Page Dashboard"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '0.5rem',
-            textDecoration: 'none',
-            color: 'var(--slate-500, #64748b)',
-          }}
-        >
-          <i className="fa-solid fa-house" style={{ fontSize: '1.25rem' }} aria-hidden="true"></i>
-        </Link>
-
-        <Link
-          to="/staff/mypage/announcements"
-          aria-label="Announcements"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '0.5rem',
-            textDecoration: 'none',
-            color: 'var(--slate-500, #64748b)',
-          }}
-        >
-          <i className="fa-solid fa-bullhorn" style={{ fontSize: '1.25rem' }} aria-hidden="true"></i>
-        </Link>
-
-        <Link
-          to="/staff/mypage/events"
-          aria-label="Events"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '0.5rem',
-            textDecoration: 'none',
-            color: 'var(--slate-500, #64748b)',
-          }}
-        >
-          <i className="fa-solid fa-calendar-days" style={{ fontSize: '1.25rem' }} aria-hidden="true"></i>
-        </Link>
-
-        <Link
-          to="/staff/mypage/attendance"
-          aria-label="Attendance"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '0.5rem',
-            textDecoration: 'none',
-            color: 'var(--slate-500, #64748b)',
-          }}
-        >
-          <i className="fa-solid fa-clipboard-user" style={{ fontSize: '1.25rem' }} aria-hidden="true"></i>
-        </Link>
-
-        <Link
-          to="/staff/mypage/registrations"
-          aria-label="Registrations"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '0.5rem',
-            textDecoration: 'none',
-            color: 'var(--slate-500, #64748b)',
-          }}
-        >
-          <i className="fa-solid fa-users-rectangle" style={{ fontSize: '1.25rem' }} aria-hidden="true"></i>
-        </Link>
-      </nav>
+      {/* MOBILE BOTTOM NAVIGATION BAR */}
+      <PortalMobileBottomNav
+        context={fromStaffDashboard ? 'staff' : 'mypage'}
+        activePage={fromStaffDashboard ? 'mypage' : 'profile'}
+        unreadNotifCount={unreadNotifCount}
+      />
     </div>
   );
 }
