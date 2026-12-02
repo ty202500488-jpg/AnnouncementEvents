@@ -209,7 +209,7 @@ export default function PostComposerModal({
       onClick={() => !submitting && resetAndClose()}
     >
       <div
-        className="no-scrollbar"
+        className="no-scrollbar campus-staff-post-composer"
         style={{
           backgroundColor: '#ffffff',
           width: '100%',
@@ -253,7 +253,7 @@ export default function PostComposerModal({
         </div>
 
         {modalPickerView ? (
-          <div style={{ padding: '1rem 1.25rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          <div className="campus-staff-post-picker">
             {(modalPickerView === 'postType'
               ? [
                   { value: 'announcement', label: 'Announcement', desc: 'Share campus news, updates, or reminders.', icon: 'fa-solid fa-bullhorn' },
@@ -287,6 +287,7 @@ export default function PostComposerModal({
                 <button
                   key={opt.value || 'general'}
                   type="button"
+                  className="campus-staff-post-picker-option"
                   onClick={() => {
                     if (modalPickerView === 'postType') {
                       setPostType(opt.value);
@@ -305,17 +306,12 @@ export default function PostComposerModal({
                     setModalPickerView(null);
                   }}
                   style={{
-                    display: 'flex',
-                    alignItems: 'center',
                     justifyContent: 'space-between',
-                    gap: '0.75rem',
                     width: '100%',
-                    padding: '0.75rem 0.875rem',
                     borderRadius: '0.75rem',
                     border: `1.5px solid ${isSelected ? '#881337' : '#e2e8f0'}`,
                     backgroundColor: isSelected ? '#fff1f2' : '#ffffff',
                     cursor: 'pointer',
-                    textAlign: 'left',
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
@@ -323,8 +319,8 @@ export default function PostComposerModal({
                       <i className={opt.icon}></i>
                     </span>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 700, fontSize: '0.875rem', color: '#0f172a' }}>{opt.label}</div>
-                      <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{opt.desc}</div>
+                      <div className="campus-staff-post-picker-label" style={{ fontWeight: 700, fontSize: '0.875rem', color: '#0f172a' }}>{opt.label}</div>
+                      <div className="campus-staff-post-picker-description" style={{ fontSize: '0.75rem', color: '#64748b' }}>{opt.desc}</div>
                     </div>
                   </div>
                   {isSelected && <i className="fa-solid fa-circle-check" style={{ color: '#881337', fontSize: '1rem', flexShrink: 0 }}></i>}
@@ -340,11 +336,12 @@ export default function PostComposerModal({
               <div style={{ fontWeight: 700, fontSize: '0.9375rem', color: '#0f172a', marginBottom: '0.35rem' }}>
                 {pageName}
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <div className="campus-staff-post-composer-controls">
                 <button
                   type="button"
                   onClick={() => setModalPickerView('postType')}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', backgroundColor: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: '0.5rem', padding: '0.35rem 0.65rem', fontSize: '0.75rem', fontWeight: 700, color: '#881337', cursor: 'pointer' }}
+                  className="campus-staff-post-composer-control"
+                  style={{ backgroundColor: '#f1f5f9', border: '1px solid #e2e8f0', fontWeight: 700, color: '#881337', cursor: 'pointer' }}
                 >
                   <i className={postType === 'event' ? 'fa-solid fa-calendar-days' : 'fa-solid fa-bullhorn'}></i>
                   <span>{postType === 'event' ? 'Event' : 'Announcement'}</span>
@@ -355,7 +352,8 @@ export default function PostComposerModal({
                   <button
                     type="button"
                     onClick={() => setModalPickerView('category')}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', backgroundColor: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: '0.5rem', padding: '0.35rem 0.65rem', fontSize: '0.75rem', fontWeight: 600, color: '#334155', cursor: 'pointer' }}
+                    className="campus-staff-post-composer-control"
+                    style={{ backgroundColor: '#f1f5f9', border: '1px solid #e2e8f0', fontWeight: 600, color: '#334155', cursor: 'pointer' }}
                   >
                     <i className="fa-solid fa-tag"></i>
                     <span>{categories.find((c) => String(c.category_id) === String(categoryId))?.category_name || 'General'}</span>
@@ -366,7 +364,8 @@ export default function PostComposerModal({
                 <button
                   type="button"
                   onClick={() => setModalPickerView('audience')}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', backgroundColor: isUniversityWide ? '#fff1f2' : '#f1f5f9', border: `1px solid ${isUniversityWide ? '#fecdd3' : '#e2e8f0'}`, borderRadius: '0.5rem', padding: '0.35rem 0.65rem', fontSize: '0.75rem', fontWeight: 600, color: isUniversityWide ? '#881337' : '#334155', cursor: 'pointer' }}
+                  className="campus-staff-post-composer-control"
+                  style={{ backgroundColor: isUniversityWide ? '#fff1f2' : '#f1f5f9', border: `1px solid ${isUniversityWide ? '#fecdd3' : '#e2e8f0'}`, fontWeight: 600, color: isUniversityWide ? '#881337' : '#334155', cursor: 'pointer' }}
                 >
                   <i className={isUniversityWide ? 'fa-solid fa-bullhorn' : audience === 'Followers Only' ? 'fa-solid fa-user-group' : audience === 'Private' ? 'fa-solid fa-lock' : 'fa-solid fa-earth-americas'}></i>
                   <span>{isUniversityWide ? 'University-Wide Spotlight' : audience === 'Followers Only' ? 'Followers' : audience === 'Private' ? 'Private' : 'Public'}</span>

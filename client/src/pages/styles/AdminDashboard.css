@@ -1295,6 +1295,56 @@ UNIFIED ADMIN PAGE TITLE & BREADCRUMB
   cursor: not-allowed;
 }
 
+.mypage-shell .reports-report-action {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 136px;
+  height: 36px;
+  padding: 0 1rem;
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 9999px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.mypage-shell .reports-report-action i {
+  font-size: 0.875rem;
+  line-height: 1;
+}
+
+.mypage-shell .reports-report-action-primary {
+  border-color: #881337;
+  background-color: #881337;
+  color: #ffffff;
+}
+
+.mypage-shell .reports-report-action-secondary {
+  border-color: #e2e8f0;
+  background-color: #ffffff;
+  color: #334155;
+}
+
+.mypage-shell .reports-report-action-primary:hover:not(:disabled) {
+  background-color: #6d0f27;
+}
+
+.mypage-shell .reports-report-action-secondary:hover:not(:disabled) {
+  background-color: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.mypage-shell .reports-report-action:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .admin-dashboard-container .reports-breadcrumb-link {
   background: none;
   border: none;

@@ -181,7 +181,7 @@ export default function NotificationFeedView({ endpoint }) {
           <p>No notifications yet.</p>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
+        <div className="notif-item-list">
           {visibleNotifications.map((notif) => {
             const { pageName, title: displayTitle, summary } = formatNotificationDisplay(notif);
             const isSelected = selectedIds.includes(notif.id);
