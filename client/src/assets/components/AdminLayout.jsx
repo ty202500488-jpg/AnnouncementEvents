@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import logo from '../../assets/images/wmsu-logo.png';
-import { PostPageAvatar, getInitials } from './PortalShellElements';
+import { PostPageAvatar, PortalMobileBottomNav, getInitials } from './PortalShellElements';
 import { formatPostTimestamp } from '../../utils/dateUtils';
 import { formatNotificationDisplay } from '../../utils/notificationUtils';
 import { performSecureLogout } from './ProtectedRoute';
@@ -609,6 +609,27 @@ const AdminLayout = ({ children, headerCenter = null, fullBleed = false }) => {
           )}
         </main>
       </div>
+
+      {/* MOBILE BOTTOM NAVIGATION BAR */}
+      <PortalMobileBottomNav
+        context="admin"
+        activePage={
+          location.pathname.startsWith('/admin/content-feed')
+            ? 'content-feed'
+            : location.pathname.startsWith('/admin/post-approval') || location.pathname.startsWith('/admin/posts')
+              ? 'post-approval'
+              : location.pathname.startsWith('/admin/pages')
+                ? 'pages'
+                : location.pathname.startsWith('/admin/users')
+                  ? 'users'
+                  : location.pathname === '/admin' || location.pathname.startsWith('/admin/dashboard')
+                    ? 'dashboard'
+                    : ''
+        }
+        pendingPostsCount={sidebarCounts.pendingPosts}
+        pendingPagesCount={sidebarCounts.pendingPages}
+        onNavigate={() => setIsMobileMenuOpen(false)}
+      />
     </div>
   );
 };
