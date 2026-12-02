@@ -32,7 +32,7 @@ import StaffProfile from './pages/Staff/StaffProfile';
 import StaffNotifications from './pages/Staff/StaffNotification';
 import StaffMyEvents from './pages/Staff/StaffMyEvents';
 import StaffSettings from './pages/Staff/StaffSettings';
-import StaffQRCheckIn from './pages/Staff/StaffQrCheckIn';
+import StaffQRCheckIn from './pages/Staff/StaffQRCheckIn';
 
 // Admin Imports
 import AdminDashboard from './pages/Admin/AdminDashboard.jsx';
