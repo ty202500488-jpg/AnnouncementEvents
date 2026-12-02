@@ -1,283 +1,311 @@
-import { useEffect } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import InteractiveCrimsonBg from '../assets/components/InteractiveCrimsonBg';
+import { useInteractiveCrimsonBg } from '../utils/useInteractiveCrimsonBg';
+import LandingScrollExperience from '../assets/components/LandingScrollExperience';
 import './styles/LandingPage.css';
+import logo from '../assets/images/wmsu-logo.png';
+import image1 from '../assets/images/image1.jpg';
+import image2 from '../assets/images/image2.jpg';
+import image3 from '../assets/images/image3.jpg';
+import image4 from '../assets/images/image4.jpg';
 
+const HERO_IMAGES = [
+  { id: 'hero-1', src: image1, alt: 'Campus Life Central Feature', tag: 'Campus Life' },
+  { id: 'hero-2', src: image2, alt: 'Campus Event Preview', tag: 'Events' },
+  { id: 'hero-3', src: image3, alt: 'Student Collaboration Preview', tag: 'Community' },
+  { id: 'hero-4', src: image4, alt: 'Campus Activities Preview', tag: 'Activities' },
+];
+
+const HERO_SLOT_CLASSES = [
+  'main-card',
+  'deck-card deck-top',
+  'deck-card deck-mid',
+  'deck-card deck-bot',
+];
+
+const WMSU_COLLEGES = [
+  'College of Law',
+  'College of Medicine',
+  'College of Engineering',
+  'College of Agriculture',
+  'College of Liberal Arts',
+  'College of Architecture',
+  'College of Nursing',
+  'College of Teacher Education',
+  'College of Science & Mathematics',
+  'College of Computing Studies',
+  'College of Forestry & Environmental Studies',
+  'College of Criminal Justice Education',
+  'College of Asian & Islamic Studies',
+  'College of Home Economics',
+  'College of Public Administration & Development Studies',
+  'College of Sports Science & Physical Education',
+  'College of Social Work & Community Development',
+];
+
+const HeroCardDeck = memo(function HeroCardDeck({ activeRef }) {
+  const [cycleIndex, setCycleIndex] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (document.hidden || (activeRef && !activeRef.current)) return;
+      setCycleIndex((prev) => (prev + 1) % HERO_IMAGES.length);
+    }, 6000);
+    return () => clearInterval(timer);
+  }, [activeRef]);
+
+  return (
+    <div className="hero-image-wrapper">
+      <div className="circular-hero-container">
+        {HERO_IMAGES.map((img, idx) => {
+          const slotIdx = (idx - cycleIndex + HERO_IMAGES.length) % HERO_IMAGES.length;
+          const slotClass = HERO_SLOT_CLASSES[slotIdx];
+          const isMain = slotIdx === 0;
+          return (
+            <div
+              key={img.id}
+              className={`hero-card ${slotClass}`}
+              onClick={() => setCycleIndex(idx)}
+              style={{ cursor: isMain ? 'default' : 'pointer' }}
+              title={isMain ? img.alt : `Feature ${img.tag}`}
+            >
+              <img src={img.src} alt={img.alt} decoding="async" />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+});
 
 export default function LandingPage() {
+  const wrapperRef = useRef(null);
+  const headerRef = useRef(null);
+  const navLinkRefs = useRef({});
+  const isHeroActiveRef = useRef(true);
+  const {
+    hostRef: heroRef,
+    ripples,
+    onMouseMove: handleHeroMouseMove,
+    onMouseLeave: handleHeroMouseLeave,
+    onClick: handleHeroClick,
+  } = useInteractiveCrimsonBg('a, button, .hero-card');
+
   useEffect(() => {
-    // Mobile navigation toggle script
-    const navToggle = document.querySelector('.nav-toggle');
-    const navLinks = document.querySelector('.nav-links');
-    const navActions = document.querySelector('.nav-actions');
+    const wrapperEl = wrapperRef.current;
+    if (!wrapperEl) return undefined;
 
-    const handleToggle = () => {
-      if (navLinks && navActions) {
-        navLinks.classList.toggle('nav-active');
-        navActions.classList.toggle('nav-active');
+    const handleAnchorClick = (e) => {
+      const anchor = e.target.closest('a[href^="#"]');
+      if (!anchor || !wrapperEl.contains(anchor)) return;
+      const targetId = anchor.getAttribute('href');
+      if (!targetId) return;
+
+      if (targetId === '#') {
+        e.preventDefault();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
       }
-    };
 
-    if (navToggle) {
-      navToggle.addEventListener('click', handleToggle);
-    }
-
-    // Smooth scrolling for anchor links
-    const anchors = document.querySelectorAll('a[href^="#"]');
-    const handleAnchorClick = function (e) {
-      const targetId = this.getAttribute('href');
-      if (targetId === '#') return;
-      
       const targetElement = document.querySelector(targetId);
       if (targetElement) {
         e.preventDefault();
-        if (navLinks && navLinks.classList.contains('nav-active')) {
-          navLinks.classList.remove('nav-active');
-          navActions.classList.remove('nav-active');
-        }
         targetElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     };
 
-    anchors.forEach(anchor => {
-      anchor.addEventListener('click', handleAnchorClick);
-    });
-
+    wrapperEl.addEventListener('click', handleAnchorClick);
     return () => {
-      if (navToggle) navToggle.removeEventListener('click', handleToggle);
-      anchors.forEach(anchor => anchor.removeEventListener('click', handleAnchorClick));
+      wrapperEl.removeEventListener('click', handleAnchorClick);
     };
   }, []);
 
-  return (
-    <div className="landing-page-wrapper">
-      {/* Ambient Background Canvas */}
-      <div className="interactive-bg">
-        <div className="bg-blob blob-1 float-anim-1"></div>
-        <div className="bg-blob blob-left-deep float-anim-2"></div>
-        <div className="bg-blob blob-scatter-left-mid float-anim-3"></div>
+  useEffect(() => {
+    const heroEl = heroRef.current;
+    const aboutEl = document.getElementById('about-wmsu');
+    const howItWorksEl = document.getElementById('how-it-works');
+    const joinEl = document.getElementById('join-crimson');
 
-        <div className="bg-blob blob-2 float-anim-2"></div>
-        <div className="bg-blob blob-right-deep float-anim-1"></div>
-        <div className="bg-blob blob-scatter-right-mid float-anim-4"></div>
+    if (typeof IntersectionObserver === 'undefined') {
+      return undefined;
+    }
 
-        <div className="bg-blob blob-3 float-anim-3"></div>
-        <div className="bg-blob blob-scatter-1 float-anim-4"></div>
-        <div className="bg-blob blob-scatter-2 float-anim-1"></div>
-        <div className="bg-blob blob-scatter-3 float-anim-2"></div>
+    let currentActiveNav = 'campus-life';
+    const setNavActive = (nextId) => {
+      if (currentActiveNav === nextId) return;
+      currentActiveNav = nextId;
+      Object.entries(navLinkRefs.current).forEach(([key, el]) => {
+        if (el) el.classList.toggle('is-active', key === nextId);
+      });
+    };
 
-        {/* Glowing Stars */}
-        {[...Array(12)].map((_, i) => (
-          <div key={i} className={`star-blob star-${i + 1}`}></div>
-        ))}
-      </div>
+    // Track navbar scrolled state using a lightweight sentinel at the top of the page
+    const navSentinel = document.createElement('div');
+    navSentinel.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:16px;pointer-events:none;visibility:hidden;';
+    document.body.prepend(navSentinel);
 
-      {/* Navigation Bar */}
-      <header className="navbar">
-        <div className="nav-container">
-          <a href="#" className="nav-logo" style={{ fontFamily: 'Bungee, sans-serif' }}>
-            CRIM<span>SON</span>
-          </a>
-          <ul className="nav-links">
-            <li><a href="#" className="nav-link">Home</a></li>
-            <li><a href="#campus-life" className="nav-link">Events</a></li>
-            <li><a href="#campus-life" className="nav-link">Announcements</a></li>
-            <li><a href="#about" className="nav-link">About</a></li>
+    const navObserver = new IntersectionObserver(
+      ([entry]) => {
+        if (headerRef.current) {
+          headerRef.current.classList.toggle('is-scrolled', !entry.isIntersecting);
+        }
+      },
+      { threshold: 0 }
+    );
+    navObserver.observe(navSentinel);
+
+    // Track which section occupies the vertical center of the viewport
+    const sectionObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          if (entry.target === heroEl) {
+            setNavActive('campus-life');
+          } else if (entry.target === aboutEl) {
+            setNavActive('about-wmsu');
+          } else if (entry.target === howItWorksEl) {
+            setNavActive('how-it-works');
+          } else if (entry.target === joinEl) {
+            setNavActive('join-crimson');
+          }
+        });
+      },
+      { rootMargin: '-45% 0px -45% 0px', threshold: 0 }
+    );
+
+    [heroEl, aboutEl, howItWorksEl, joinEl].filter(Boolean).forEach((el) => {
+      sectionObserver.observe(el);
+    });
+
+    // Pause hero deck cycling only when hero leaves the viewport completely
+    const heroVisibilityObserver = new IntersectionObserver(
+      ([entry]) => {
+        isHeroActiveRef.current = entry.isIntersecting;
+      },
+      { threshold: 0 }
+    );
+    if (heroEl) heroVisibilityObserver.observe(heroEl);
+
+    return () => {
+      navObserver.disconnect();
+      sectionObserver.disconnect();
+      heroVisibilityObserver.disconnect();
+      navSentinel.remove();
+    };
+  }, [heroRef]);
+
+  const footerNode = useMemo(
+    () => (
+      <footer className="footer">
+        <div className="footer-container">
+          <p>&copy; 2026 CRIMSON &middot; Western Mindanao State University, Baliwasan, Zamboanga City.</p>
+          <ul className="footer-links">
+            <li><a href="https://wmsu.edu.ph/" target="_blank" rel="noopener noreferrer">wmsu.edu.ph</a></li>
+            <li><a href="#about-wmsu">About WMSU</a></li>
+            <li><a href="#colleges">Colleges</a></li>
           </ul>
+        </div>
+      </footer>
+    ),
+    []
+  );
+
+  return (
+    <div ref={wrapperRef} className="landing-page-wrapper">
+      {/* Navigation Bar */}
+      <header ref={headerRef} className="navbar">
+        <div className="nav-container">
+          <a href="#" className="nav-logo">
+            <img src={logo} alt="CRIMSON Logo" className="logo-img" decoding="async" />
+            <span className="logo-text" style={{ fontFamily: "'Unbounded', sans-serif", fontWeight: 800, letterSpacing: '0.05em' }}>
+              CRIM<span className="logo-accent">SON</span>
+            </span>
+          </a>
+
+          <nav className="nav-links" aria-label="Primary">
+            <a
+              href="#campus-life"
+              ref={(el) => { navLinkRefs.current['campus-life'] = el; }}
+              className="nav-link-item is-active"
+            >
+              Home
+            </a>
+            <a
+              href="#about-wmsu"
+              ref={(el) => { navLinkRefs.current['about-wmsu'] = el; }}
+              className="nav-link-item"
+            >
+              About WMSU
+            </a>
+            <a
+              href="#how-it-works"
+              ref={(el) => { navLinkRefs.current['how-it-works'] = el; }}
+              className="nav-link-item"
+            >
+              How It Works
+            </a>
+          </nav>
 
           <div className="nav-actions">
-            <Link to="/auth" className="btn-nav">Sign In</Link>
+            <Link to="/auth" className="btn-nav-ghost">Sign In</Link>
+            <Link to="/auth" className="btn-nav">Get Started</Link>
           </div>
-
-          <button className="nav-toggle" aria-label="Toggle Navigation">&#9776;</button>
         </div>
       </header>
 
       {/* Hero Section */}
-      <main className="hero">
+      <main
+        id="campus-life"
+        ref={heroRef}
+        className="hero interactive-crimson-host"
+        onMouseMove={handleHeroMouseMove}
+        onMouseLeave={handleHeroMouseLeave}
+        onClick={handleHeroClick}
+      >
+        <InteractiveCrimsonBg ripples={ripples} />
+
         <div className="hero-container">
-          
-          <div className="hero-image-wrapper">
-            <div className="hero-photo-blob"></div>
-
-            <div className="circular-hero-container">
-              <div className="hero-circle main-circle">
-                <img 
-                  src="https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=1000&q=80" 
-                  alt="Campus Life Central Feature"
-                />
-              </div>
-
-              <div className="hero-circle satellite-circle sat-top">
-                <img 
-                  src="https://images.unsplash.com/photo-1523580494863-6f3031224c94?auto=format&fit=crop&w=500&q=80" 
-                  alt="Campus Event Preview"
-                />
-              </div>
-
-              <div className="hero-circle satellite-circle sat-mid">
-                <img 
-                  src="https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&w=500&q=80" 
-                  alt="Student Collaboration Preview"
-                />
-              </div>
-
-              <div className="hero-circle satellite-circle sat-bot">
-                <img 
-                  src="https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=500&q=80" 
-                  alt="Campus Activities Preview"
-                />
-              </div>
-            </div>
-          </div>
+          <HeroCardDeck activeRef={isHeroActiveRef} />
 
           <div className="hero-content">
-            <h1 className="hero-title animate-text">
-              Your Campus,<br />
-              <span className="shimmer-glow-text">In One Place.</span>
+            <h1 className="hero-title">
+              <span className="hero-title-line">
+                <span className="hero-word word-1">Your</span>{' '}
+                <span className="hero-word word-2">Campus</span>
+              </span>
+              <span className="hero-title-line">
+                <span className="shimmer-glow-text">
+                  <span className="hero-word word-3">In</span>{' '}
+                  <span className="hero-word word-4">One</span>{' '}
+                  <span className="hero-word word-5">Place</span>
+                </span>
+              </span>
             </h1>
-            <p className="hero-subtitle animate-text delay-1">
+            <p className="hero-subtitle animate-text delay-2">
               Stay updated with the latest announcements, events, deadlines, and activities happening around campus.
             </p>
-            <div className="hero-actions animate-text delay-2">
-              <a href="#campus-life" className="btn-primary1">Explore Events</a>
-              <a href="#campus-life" className="btn-secondary">View Announcements</a>
+            <div className="hero-actions animate-text delay-3">
+              <Link to="/auth" className="btn-primary1">Explore Events</Link>
+              <Link to="/auth" className="btn-secondary">View Announcements</Link>
             </div>
           </div>
+        </div>
 
+        {/* Editorial Bottom Bar */}
+        <div className="hero-bottom-bar animate-text delay-3">
+          <div className="hero-bottom-meta">
+            <span className="hero-bottom-label">A Smart Research University by 2040</span>
+            <span className="hero-bottom-sub">Western Mindanao State University &middot; Est. 1904 &middot; Baliwasan, Zamboanga City</span>
+          </div>
+          <div className="hero-bottom-rule" aria-hidden="true"></div>
+          <a href="#about-wmsu" className="hero-bottom-circle-btn" aria-label="Learn more about WMSU">
+            <i className="fa-solid fa-arrow-down" aria-hidden="true"></i>
+          </a>
         </div>
       </main>
 
-      {/* Showcase Grid Section */}
-      <section className="grid-showcase-section" id="campus-life">
-        <div className="showcase-container">
-          
-          <div className="destinations-header">
-            <h2 className="destinations-title">Campus Updates & Events</h2>
-            <a href="#campus-life" className="view-all-link">
-              View All Updates
-              <span className="arrow-circle">→</span>
-            </a>
-          </div>
-
-          <div className="destination-cards-grid">
-            <article className="dest-card">
-              <img src="https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=800&q=80" alt="Tech & Innovation Summit" className="dest-card-bg" />
-              <div className="dest-card-overlay"></div>
-              <div className="dest-card-content">
-                <div className="dest-info">
-                  <h3 className="dest-name">Annual Tech Summit</h3>
-                  <p className="dest-sub">Main Auditorium • Nov 12</p>
-                </div>
-                <span className="dest-price tag-open">view</span>
-              </div>
-            </article>
-
-            <article className="dest-card">
-              <img src="https://images.unsplash.com/photo-1523580494863-6f3031224c94?auto=format&fit=crop&w=800&q=80" alt="Midterm Exam Schedule" className="dest-card-bg" />
-              <div className="dest-card-overlay"></div>
-              <div className="dest-card-content">
-                <div className="dest-info">
-                  <h3 className="dest-name">Midterm Exam Schedule</h3>
-                  <p className="dest-sub">Academic Affairs Release</p>
-                </div>
-                <span className="dest-price tag-open">view</span>
-              </div>
-            </article>
-
-            <article className="dest-card">
-              <img src="https://images.unsplash.com/photo-1511632765486-a01980e01a18?auto=format&fit=crop&w=800&q=80" alt="Student Org Fair" className="dest-card-bg" />
-              <div className="dest-card-overlay"></div>
-              <div className="dest-card-content">
-                <div className="dest-info">
-                  <h3 className="dest-name">Campus Org Fair</h3>
-                  <p className="dest-sub">University Quad • Oct 28</p>
-                </div>
-                <span className="dest-price tag-open">view</span>
-              </div>
-            </article>
-
-            <article className="dest-card">
-              <img src="https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=800&q=80" alt="Scholarship Applications" className="dest-card-bg" />
-              <div className="dest-card-overlay"></div>
-              <div className="dest-card-content">
-                <div className="dest-info">
-                  <h3 className="dest-name">Scholarship Grant 2026</h3>
-                  <p className="dest-sub">Student Affairs Office</p>
-                </div>
-                <span className="dest-price tag-apply">View</span>
-              </div>
-            </article>
-          </div>
-
-        </div>
-      </section>
-
-      {/* Feature Showcase Grid Section */}
-      <section className="about-section" id="about">
-        <div className="section-container">
-          
-          <div className="grid-top">
-            <div className="grid-card image-card">
-              <img src="https://images.unsplash.com/photo-1523580494863-6f3031224c94?auto=format&fit=crop&w=900&q=80" alt="Campus Life" className="card-bg-img" />
-              <div className="card-overlay"></div>
-              <div className="card-content-overlay">
-                <h3 className="card-headline">EXPLORE A THRIVING CAMPUS WORLD</h3>
-                <a href="#about" className="circle-btn" aria-label="Explore Campus World">→</a>
-              </div>
-            </div>
-
-            <div className="grid-card text-card">
-              <div className="card-body">
-                <h3 className="card-title-dark">OWN YOUR CAMPUS LIFE</h3>
-                <p className="card-desc-dark">From high-energy club fairs to real-time deadline updates, take complete control of your student journey.</p>
-                <a href="#about" className="pill-btn">LEARN MORE <span className="arrow">→</span></a>
-              </div>
-            </div>
-
-            <div className="grid-card image-card">
-              <img src="https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&w=900&q=80" alt="Campus Events" className="card-bg-img" />
-              <div className="card-overlay"></div>
-              <div className="card-content-overlay">
-                <h3 className="card-headline">ENDLESS CONNECTIONS</h3>
-                <a href="#about" className="circle-btn" aria-label="Endless Connections">→</a>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid-bottom">
-            <div className="grid-card text-card-wide">
-              <h2 className="card-title-dark section-heading">ABOUT CRIMSON</h2>
-              <p className="card-desc-dark wide-text">
-                The ultimate digital portal for your student experience. Stay connected with instant university announcements, track upcoming event schedules, and stay aligned with vital academic deadlines—all in one place.
-              </p>
-              <a href="#about" className="pill-btn">DISCOVER MORE <span className="arrow">→</span></a>
-            </div>
-
-            <div className="grid-card image-card banner-card">
-              <img src="https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=1200&q=80" alt="Welcome to Crimson" className="card-bg-img" />
-              <div className="card-overlay"></div>
-              
-              <div className="vertical-badge">
-                <span className="badge-text">WELCOME TO CRIMSON</span>
-                <a href="#about" className="circle-btn badge-btn" aria-label="Welcome to Crimson">→</a>
-              </div>
-            </div>
-          </div>
-
-        </div>
-      </section>
-
-      {/* Footer */}
-      <footer className="footer">
-        <div className="footer-container">
-          <p>&copy; 2026 CRIMSON Campus Management System. All rights reserved.</p>
-          <ul className="footer-links">
-            <li><a href="#">Privacy Policy</a></li>
-            <li><a href="#">Terms of Service</a></li>
-            <li><a href="#">Contact Support</a></li>
-          </ul>
-        </div>
-      </footer>
+      <LandingScrollExperience colleges={WMSU_COLLEGES} footer={footerNode} />
     </div>
   );
 }

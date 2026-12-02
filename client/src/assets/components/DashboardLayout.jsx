@@ -1,0 +1,479 @@
+import { useState, useEffect, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import '../../pages/styles/StudentDashboard.css';
+import revealStyles from '../../styles/DashboardReveal.module.css';
+import useSessionGuard from './useSessionGuard';
+import { performSecureLogout } from './ProtectedRoute';
+import UniversityWideSpotlight from './UniversityWideSpotlight';
+import { usePortalSearch } from '../../utils/usePortalSearch';
+import {
+  PortalNavbar,
+  PortalMobileBottomNav,
+  DepartmentPagesSidebarList,
+  buildPortalProfileMenuItems,
+  getInitials,
+} from './PortalShellElements';
+
+export default function DashboardLayout({ children, activePage }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [shouldReveal] = useState(() => Boolean(location.state?.dashboardReveal));
+  useSessionGuard();
+
+  const [user, setUser] = useState({
+    firstName: 'Alex',
+    lastName: 'Rivera',
+    program: 'BS Computer Science'
+  });
+
+  const [departments, setDepartments] = useState([]);
+  const [loadingDepts, setLoadingDepts] = useState(true);
+
+  // MOBILE MENU STATE
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  // SEARCH BAR STATE & LOGIC
+  const {
+    searchQuery,
+    filterCategory,
+    searchResults,
+    isSearching,
+    showDropdown,
+    searchContainerRef,
+    handleSearchChange,
+    handleToggleFilter: toggleFilterCategory,
+    handleSelectSearchResult,
+  } = usePortalSearch('student');
+
+  // PROFILE DROPDOWN STATE & LOGIC
+  const [showProfileDropdown, setShowProfileDropdown] = useState(false);
+  const profileDropdownRef = useRef(null);
+
+  // NOTIFICATIONS STATE & LOGIC
+  const [notifications, setNotifications] = useState([]);
+  const [loadingNotifs, setLoadingNotifs] = useState(true);
+  const [showNotifDropdown, setShowNotifDropdown] = useState(false);
+  const notifDropdownRef = useRef(null);
+
+  const unreadNotifCount = notifications.filter(n => !n.is_read && !n.is_archived).length;
+
+  const loadUserData = () => {
+    const storedUser = localStorage.getItem('user');
+    if (storedUser) {
+      try {
+        const parsed = JSON.parse(storedUser);
+        setUser({
+          firstName: parsed.first_name || parsed.firstName || 'Alex',
+          lastName: parsed.last_name || parsed.lastName || 'Rivera',
+          program: parsed.program_name || parsed.course || parsed.program || 'BS Computer Science'
+        });
+      } catch (err) {
+        console.error('Failed to parse user from localStorage', err);
+      }
+    }
+  };
+
+  const fetchNotifications = async () => {
+    const token = localStorage.getItem('token');
+    if (!token) {
+      setLoadingNotifs(false);
+      return;
+    }
+
+    try {
+      const response = await fetch('/api/student/notifications', {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      const data = await response.json();
+      if (response.ok && data.notifications) {
+        setNotifications(data.notifications);
+      }
+    } catch (err) {
+      console.error('Failed to fetch student notifications:', err);
+    } finally {
+      setLoadingNotifs(false);
+    }
+  };
+
+  useEffect(() => {
+    loadUserData();
+
+    const fetchApprovedPages = async () => {
+      try {
+        const token = localStorage.getItem('token');
+        const response = await fetch('/api/approved-pages', {
+          method: 'GET',
+          headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': token ? `Bearer ${token}` : ''
+          }
+        });
+        const data = await response.json();
+        if (response.ok && data.pages) {
+          setDepartments(data.pages);
+        }
+      } catch (err) {
+        console.error('Failed to fetch approved pages:', err);
+      } finally {
+        setLoadingDepts(false);
+      }
+    };
+
+    fetchApprovedPages();
+    fetchNotifications();
+
+    const pollId = setInterval(fetchNotifications, 30000);
+    const onNotificationsUpdated = () => fetchNotifications();
+    window.addEventListener('notifications-updated', onNotificationsUpdated);
+    window.addEventListener('focus', onNotificationsUpdated);
+
+    const handleClickOutside = (e) => {
+      if (profileDropdownRef.current && !profileDropdownRef.current.contains(e.target)) {
+        setShowProfileDropdown(false);
+      }
+      if (notifDropdownRef.current && !notifDropdownRef.current.contains(e.target)) {
+        setShowNotifDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+
+    return () => {
+      clearInterval(pollId);
+      window.removeEventListener('notifications-updated', onNotificationsUpdated);
+      window.removeEventListener('focus', onNotificationsUpdated);
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
+
+  const handleMarkAllAsRead = async () => {
+    const token = localStorage.getItem('token');
+    try {
+      const response = await fetch('/api/student/notifications/read-all', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      if (response.ok) {
+        setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+        window.dispatchEvent(new CustomEvent('notifications-updated'));
+      }
+    } catch (err) {
+      console.error('Failed to mark all notifications as read:', err);
+    }
+  };
+
+  const handleNotifClick = async (notif) => {
+    if (!notif.is_read) {
+      const token = localStorage.getItem('token');
+      try {
+        const response = await fetch(`/api/student/notifications/${notif.id}/read`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          }
+        });
+        if (response.ok) {
+          setNotifications(prev =>
+            prev.map(n => (n.id === notif.id ? { ...n, is_read: true } : n))
+          );
+          window.dispatchEvent(new CustomEvent('notifications-updated'));
+        }
+      } catch (err) {
+        console.error('Failed to mark notification as read:', err);
+      }
+    }
+    setShowNotifDropdown(false);
+    if (notif.url) {
+      navigate(notif.url);
+    } else {
+      navigate('/student/notifications');
+    }
+  };
+
+  const handleLogout = async () => {
+    await performSecureLogout();
+    window.location.href = '/auth';
+  };
+
+  const userInitials = getInitials(`${user.firstName} ${user.lastName}`, 'ST');
+
+  return (
+    <div className={`student-dashboard-wrapper fb-shell-layout ${shouldReveal ? revealStyles.workspaceReveal : ''}`}>
+      <style>{`
+        @media (min-width: 1024px) {
+          .mobile-bottom-nav {
+            display: none !important;
+          }
+        }
+        @media (max-width: 640px) {
+          .user-program {
+            display: none !important;
+          }
+          .search-input {
+            font-size: 0.75rem !important;
+          }
+        }
+      `}</style>
+
+      {/* TOP NAVBAR */}
+      <PortalNavbar
+        homeHref="/student/dashboard"
+        homeAriaLabel="CRIMSON Student Home"
+        isMobileMenuOpen={isMobileMenuOpen}
+        onToggleMobileMenu={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+        searchQuery={searchQuery}
+        onSearchChange={handleSearchChange}
+        filterCategory={filterCategory}
+        onToggleFilter={toggleFilterCategory}
+        searchPlaceholder={`Search ${filterCategory === 'all' ? 'Announcements, Events...' : filterCategory + '...'}`}
+        searchResults={searchResults}
+        isSearching={isSearching}
+        showSearchDropdown={showDropdown}
+        onSelectSearchResult={handleSelectSearchResult}
+        searchContainerRef={searchContainerRef}
+        showQrButton={false}
+        qrHref="/student/attendance/check-in/scan"
+        notifications={notifications}
+        loadingNotifs={loadingNotifs}
+        unreadNotifCount={unreadNotifCount}
+        showNotifDropdown={showNotifDropdown}
+        onToggleNotifDropdown={() => {
+          const next = !showNotifDropdown;
+          setShowNotifDropdown(next);
+          if (next) fetchNotifications();
+        }}
+        onMarkAllAsRead={handleMarkAllAsRead}
+        onNotifClick={handleNotifClick}
+        notifDropdownRef={notifDropdownRef}
+        profileTitle={`${user.firstName} ${user.lastName}`}
+        profileSubtitle={user.program}
+        profileInitials={userInitials}
+        showProfileDropdown={showProfileDropdown}
+        onToggleProfileDropdown={() => setShowProfileDropdown(!showProfileDropdown)}
+        onCloseProfileDropdown={() => setShowProfileDropdown(false)}
+        profileDropdownRef={profileDropdownRef}
+        profileMenuItems={buildPortalProfileMenuItems({ role: 'student' })}
+        onLogout={handleLogout}
+      />
+
+      {/* MOBILE BACKDROP OVERLAY */}
+      {isMobileMenuOpen && (
+        <div 
+          className="mobile-overlay" 
+          onClick={() => setIsMobileMenuOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.5)',
+            backdropFilter: 'blur(4px)',
+            zIndex: 45
+          }}
+        ></div>
+      )}
+
+      {/* MAIN CONTAINER GRID */}
+      <div className="main-container">
+
+        {/* LEFT SIDEBAR */}
+        <aside 
+          id="leftSidebar" 
+          className={`lg-col-3 space-y-6 ${isMobileMenuOpen ? 'mobile-sidebar-active' : 'hidden lg-block'}`}
+          style={isMobileMenuOpen ? {
+            display: 'block',
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            width: '280px',
+            height: '100vh',
+            zIndex: 50,
+            backgroundColor: '#ffffff',
+            boxShadow: '10px 0 25px rgba(0, 0, 0, 0.15)',
+            overflowY: 'auto',
+            padding: '1rem',
+            transition: 'transform 0.3s ease-in-out'
+          } : {}}
+        >
+          <div className="card space-y-4">
+            
+            <div className="fb-sidebar-profile">
+              <div className="fb-sidebar-profile-inner">
+                <span className="fb-avatar-badge" aria-hidden="true">{userInitials}</span>
+                <div style={{ minWidth: 0, textAlign: 'left' }}>
+                  <span style={{ fontWeight: 600, color: 'var(--slate-900)', fontSize: '0.875rem', display: 'block', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {user.firstName} {user.lastName}
+                  </span>
+                  <span style={{ fontSize: '11px', color: 'var(--slate-600)', display: 'block', marginTop: '2px', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {String(user.program || '').replace(/\s*\([^)]*\)/g, '').trim()}
+                  </span>
+                </div>
+              </div>
+              {isMobileMenuOpen && (
+                <button 
+                  type="button" 
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  style={{ color: 'var(--slate-600)', background: 'none', border: 'none', padding: '0.5rem', cursor: 'pointer' }}
+                  aria-label="Close navigation menu"
+                >
+                  <i className="fa-solid fa-xmark" style={{ fontSize: '1.2rem' }}></i>
+                </button>
+              )}
+            </div>
+
+            <div className="fb-nav-section">
+              <div className="nav-group-title">Main</div>
+              <nav className="space-y-1">
+                <a
+                  href="/student/dashboard"
+                  className={`nav-item ${activePage === 'home' ? 'active btn-nav' : ''} ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
+                  style={shouldReveal ? { '--dr-stagger-index': 0 } : undefined}
+                >
+                  <div className="nav-item-content">
+                    <i className="fa-solid fa-house nav-icon"></i>
+                    <span>Home</span>
+                  </div>
+                </a>
+                <a
+                  href="/student/announcements"
+                  className={`nav-item ${activePage === 'announcements' ? 'active btn-nav' : ''} ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
+                  style={shouldReveal ? { '--dr-stagger-index': 1 } : undefined}
+                >
+                  <div className="nav-item-content">
+                    <svg className="nav-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ width: '20px', height: '20px' }}>
+                      <path d="M20.2 3.2c.5-.2 1.1.2 1.1.8v14c0 .6-.6 1-1.1.8l-7.7-3.1H9v3.6c0 .8-.7 1.5-1.5 1.5h-1c-.8 0-1.5-.7-1.5-1.5v-3.6H4.5C3.1 15.7 2 14.6 2 13.2V9.8C2 8.4 3.1 7.3 4.5 7.3h8l7.7-4.1z" />
+                    </svg>
+                    <span>Announcements</span>
+                  </div>
+                </a>
+                <a
+                  href="/student/events"
+                  className={`nav-item ${activePage === 'events' ? 'active btn-nav' : ''} ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
+                  style={shouldReveal ? { '--dr-stagger-index': 2 } : undefined}
+                >
+                  <div className="nav-item-content">
+                    <i className="fa-solid fa-calendar-days nav-icon"></i>
+                    <span>Events</span>
+                  </div>
+                </a>
+              </nav>
+            </div>
+
+            <div className="fb-nav-section">
+              <div className="nav-group-title">Personal</div>
+              <nav className="space-y-1">
+                <a
+                  href="/student/profile"
+                  className={`nav-item ${activePage === 'profile' ? 'active btn-nav' : ''} ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
+                  style={shouldReveal ? { '--dr-stagger-index': 3 } : undefined}
+                >
+                  <div className="nav-item-content">
+                    <i className="fa-solid fa-user nav-icon"></i>
+                    <span>Profile</span>
+                  </div>
+                </a>
+                <a
+                  href="/student/notifications"
+                  className={`nav-item ${activePage === 'notifications' ? 'active btn-nav' : ''} ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
+                  style={shouldReveal ? { '--dr-stagger-index': 4 } : undefined}
+                >
+                  <div className="nav-item-content">
+                    <i className="fa-solid fa-bell nav-icon"></i>
+                    <span>Notifications</span>
+                  </div>
+                  {unreadNotifCount > 0 && (
+                    <span style={{ backgroundColor: '#881337', color: '#ffffff', fontSize: '10px', fontWeight: 700, padding: '2px 6px', borderRadius: '9999px' }}>
+                      {unreadNotifCount}
+                    </span>
+                  )}
+                </a>
+                <a
+                  href="/student/my-events"
+                  className={`nav-item ${activePage === 'my-events' ? 'active btn-nav' : ''} ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
+                  style={shouldReveal ? { '--dr-stagger-index': 5 } : undefined}
+                >
+                  <div className="nav-item-content">
+                    <i className="fa-solid fa-calendar-check nav-icon"></i>
+                    <span>My Events</span>
+                  </div>
+                </a>
+                <a
+                  href="/student/following"
+                  className={`nav-item ${activePage === 'following' ? 'active btn-nav' : ''} ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
+                  style={shouldReveal ? { '--dr-stagger-index': 6 } : undefined}
+                >
+                  <div className="nav-item-content">
+                    <i className="fa-solid fa-building-columns nav-icon"></i>
+                    <span>Following</span>
+                  </div>
+                </a>
+              </nav>
+            </div>
+
+            <div className="fb-nav-section">
+              <div className="nav-group-title">System</div>
+              <nav className="space-y-1">
+                <a
+                  href="/student/settings"
+                  className={`nav-item ${activePage === 'settings' ? 'active btn-nav' : ''} ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
+                  style={shouldReveal ? { '--dr-stagger-index': 7 } : undefined}
+                >
+                  <div className="nav-item-content">
+                    <i className="fa-solid fa-gear nav-icon"></i>
+                    <span>Settings</span>
+                  </div>
+                </a>
+                <a
+                  href="/"
+                  className={`nav-item nav-item-logout ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
+                  style={shouldReveal ? { '--dr-stagger-index': 8 } : undefined}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleLogout();
+                  }}
+                >
+                  <div className="nav-item-content">
+                    <i className="fa-solid fa-right-from-bracket nav-icon"></i>
+                    <span>Logout</span>
+                  </div>
+                </a>
+              </nav>
+            </div>
+          </div>
+        </aside>
+
+        {/* DYNAMIC CENTER CONTENT */}
+        <div className="fb-center-track">
+          <div className="mobile-spotlight-slot">
+            <UniversityWideSpotlight role="student" variant="mobile" />
+          </div>
+          {children}
+        </div>
+
+        {/* RIGHT SIDEBAR */}
+        <aside className="lg-col-3 space-y-6 hidden lg-block">
+          <UniversityWideSpotlight role="student" variant="desktop" />
+          <DepartmentPagesSidebarList
+            departments={departments}
+            loadingDepts={loadingDepts}
+            pageBasePath="/student/page"
+          />
+        </aside>
+
+      </div>
+
+      {/* MOBILE BOTTOM NAVIGATION BAR */}
+      <PortalMobileBottomNav
+        context="student"
+        activePage={activePage}
+        unreadNotifCount={unreadNotifCount}
+        onNavigate={() => setIsMobileMenuOpen(false)}
+      />
+    </div>
+  );
+}

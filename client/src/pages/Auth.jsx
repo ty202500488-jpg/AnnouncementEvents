@@ -1,13 +1,15 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import './styles/Auth.css';
+import { Fragment, useState, useRef, useEffect, useCallback } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import InteractiveCrimsonBg from '../assets/components/InteractiveCrimsonBg';
+import { useInteractiveCrimsonBg } from '../utils/useInteractiveCrimsonBg';
+import '../pages/styles/Auth.css';
+import revealStyles from '../styles/DashboardReveal.module.css';
 
-// Mapped to integer department IDs based on your database schema
 const collegeDepartments = {
   'College of Law (LAW)': 1,
   'College of Agriculture (COA)': 2,
   'College of Liberal Arts (CLA)': 3,
-  'College of Architecture': 4,
+  'College of Architecture (COARCH)': 4,
   'College of Nursing (CN)': 5,
   'College of Asian & Islamic Studies (CAIS)': 6,
   'College of Computing Studies (CCS)': 7,
@@ -23,269 +25,1032 @@ const collegeDepartments = {
   'College of Teacher Education (CTE)': 17
 };
 
-// Mapped to integer program IDs corresponding to your programs table
 const collegeCourses = {
   LAW: [{ id: 1, name: 'BS Laws' }],
   COA: [
     { id: 2, name: 'BS Agriculture' },
     { id: 3, name: 'BS Food Technology' },
-    { id: 'COA-3', name: 'BS Agribusiness' },
-    { id: 'COA-4', name: 'Bachelor of Agricultural Technology' }
+    { id: 4, name: 'BS Agribusiness' },
+    { id: 5, name: 'Bachelor of Agricultural Technology' }
   ],
   CLA: [
-    { id: 'CLA-1', name: 'BS Accountancy' },
-    { id: 'CLA-2', name: 'BA History' },
-    { id: 'CLA-3', name: 'BA English' },
-    { id: 'CLA-4', name: 'BA Political Science' },
-    { id: 'CLA-5', name: 'BA Mass Communication – Journalism' },
-    { id: 'CLA-6', name: 'BA Mass Communication – Broadcasting' },
-    { id: 'CLA-7', name: 'BS Economics' },
-    { id: 'CLA-8', name: 'BS Psychology' }
+    { id: 6, name: 'BS Accountancy' },
+    { id: 7, name: 'BA History' },
+    { id: 8, name: 'BA English' },
+    { id: 9, name: 'BA Political Science' },
+    { id: 10, name: 'BA Mass Communication – Journalism' },
+    { id: 11, name: 'BA Mass Communication – Broadcasting' },
+    { id: 12, name: 'BS Economics' },
+    { id: 13, name: 'BS Psychology' }
   ],
-  COARCH: [{ id: 'COARCH-1', name: 'BS Architecture' }],
-  CN: [{ id: 'CN-1', name: 'BS Nursing' }],
-  CAIS: [{ id: 'CAIS-1', name: 'Asian and Islamic Studies' }],
+  COARCH: [{ id: 14, name: 'BS Architecture' }],
+  CN: [{ id: 15, name: 'BS Nursing' }],
+  CAIS: [{ id: 16, name: 'Asian and Islamic Studies' }],
   CCS: [
-    { id: 1, name: 'BS Computer Science (BSCS)' },
-    { id: 2, name: 'BS Information Technology (BSIT)' },
-    { id: 'CCS-3', name: 'ACT AD' },
-    { id: 'CCS-4', name: 'ACT NT' }
+    { id: 17, name: 'BS Computer Science (BSCS)' },
+    { id: 18, name: 'BS Information Technology (BSIT)' },
+    { id: 19, name: 'ACT AD' },
+    { id: 20, name: 'ACT NT' }
   ],
   CFES: [
-    { id: 'CFES-1', name: 'BS Forestry' },
-    { id: 'CFES-2', name: 'BS Agroforestry' },
-    { id: 'CFES-3', name: 'BS Environmental Science' }
+    { id: 21, name: 'BS Forestry' },
+    { id: 22, name: 'BS Agroforestry' },
+    { id: 23, name: 'BS Environmental Science' }
   ],
-  CCJE: [{ id: 'CCJE-1', name: 'Criminal Justice Education' }],
+  CCJE: [{ id: 24, name: 'Criminal Justice Education' }],
   CHE: [
-    { id: 'CHE-1', name: 'BS Home Economics' },
-    { id: 'CHE-2', name: 'BS Nutrition & Dietetics' },
-    { id: 'CHE-3', name: 'BS Hospitality Management' }
+    { id: 25, name: 'BS Home Economics' },
+    { id: 26, name: 'BS Nutrition & Dietetics' },
+    { id: 27, name: 'BS Hospitality Management' }
   ],
   COE: [
-    { id: 'COE-1', name: 'Agricultural and Biosystems Engineering' },
-    { id: 'COE-2', name: 'BS Civil Engineering' },
-    { id: 'COE-3', name: 'BS Computer Engineering' },
-    { id: 'COE-4', name: 'BS Electrical Engineering' },
-    { id: 'COE-5', name: 'BS Electronics Engineering' },
-    { id: 'COE-6', name: 'BS Environmental Engineering' },
-    { id: 'COE-7', name: 'BS Geodetic Engineering' },
-    { id: 'COE-8', name: 'BS Industrial Engineering' },
-    { id: 'COE-9', name: 'BS Mechanical Engineering' },
-    { id: 'COE-10', name: 'BS Sanitary Engineering' }
+    { id: 28, name: 'Agricultural and Biosystems Engineering' },
+    { id: 29, name: 'BS Civil Engineering' },
+    { id: 30, name: 'BS Computer Engineering' },
+    { id: 31, name: 'BS Electrical Engineering' },
+    { id: 32, name: 'BS Electronics Engineering' },
+    { id: 33, name: 'BS Environmental Engineering' },
+    { id: 34, name: 'BS Geodetic Engineering' },
+    { id: 35, name: 'BS Industrial Engineering' },
+    { id: 36, name: 'BS Mechanical Engineering' },
+    { id: 37, name: 'BS Sanitary Engineering' }
   ],
-  CM: [{ id: 'CM-1', name: 'Doctor of Medicine' }],
-  CPADS: [{ id: 'CPADS-1', name: 'BS Public Administration' }],
+  CM: [{ id: 38, name: 'Doctor of Medicine' }],
+  CPADS: [{ id: 39, name: 'BS Public Administration' }],
   CSSPE: [
-    { id: 'CSSPE-1', name: 'BS Physical Education' },
-    { id: 'CSSPE-2', name: 'BS Exercise & Sports Sciences' }
+    { id: 40, name: 'BS Physical Education' },
+    { id: 41, name: 'BS Exercise & Sports Sciences' }
   ],
   CSM: [
-    { id: 'CSM-1', name: 'BS Biology' },
-    { id: 'CSM-2', name: 'BS Chemistry' },
-    { id: 'CSM-3', name: 'BS Mathematics' },
-    { id: 'CSM-4', name: 'BS Statistics' },
-    { id: 'CSM-5', name: 'BS Physics' }
+    { id: 42, name: 'BS Biology' },
+    { id: 43, name: 'BS Chemistry' },
+    { id: 44, name: 'BS Mathematics' },
+    { id: 45, name: 'BS Statistics' },
+    { id: 46, name: 'BS Physics' }
   ],
   CSWCD: [
-    { id: 'CSWCD-1', name: 'BS Social Work' },
-    { id: 'CSWCD-2', name: 'BS Community Development' }
+    { id: 47, name: 'BS Social Work' },
+    { id: 48, name: 'BS Community Development' }
   ],
   CTE: [
-    { id: 'CTE-1', name: 'Bachelor of Culture and Arts Education' },
-    { id: 'CTE-2', name: 'Bachelor of Early Childhood Education' },
-    { id: 'CTE-3', name: 'Bachelor of Elementary Education' },
-    { id: 'CTE-4', name: 'Bachelor of Secondary Education – English' },
-    { id: 'CTE-5', name: 'Bachelor of Secondary Education – Filipino' },
-    { id: 'CTE-6', name: 'Bachelor of Secondary Education – Mathematics' },
-    { id: 'CTE-7', name: 'Bachelor of Secondary Education – Sciences' },
-    { id: 'CTE-8', name: 'Bachelor of Secondary Education – Social Studies' },
-    { id: 'CTE-9', name: 'Bachelor of Secondary Education – Values Education' },
-    { id: 'CTE-10', name: 'Bachelor of Special Needs Education' }
+    { id: 49, name: 'Bachelor of Culture and Arts Education' },
+    { id: 50, name: 'Bachelor of Early Childhood Education' },
+    { id: 51, name: 'Bachelor of Elementary Education' },
+    { id: 52, name: 'Bachelor of Secondary Education – English' },
+    { id: 53, name: 'Bachelor of Secondary Education – Filipino' },
+    { id: 54, name: 'Bachelor of Secondary Education – Mathematics' },
+    { id: 55, name: 'Bachelor of Secondary Education – Sciences' },
+    { id: 56, name: 'Bachelor of Secondary Education – Social Studies' },
+    { id: 57, name: 'Bachelor of Secondary Education – Values Education' },
+    { id: 58, name: 'Bachelor of Special Needs Education' }
   ]
+};
+
+const INITIAL_REG_DATA = {
+  studentId: '',
+  firstName: '',
+  middleInitial: '',
+  lastName: '',
+  departmentId: '',
+  programId: '',
+  yearLevel: '',
+  corPhoto: '',
+  studentIdPhoto: '',
+  email: '',
+  password: '',
+  confirmPassword: '',
+  termsAccepted: false
 };
 
 export default function Auth() {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState('login');
+  const [searchParams] = useSearchParams();
+  const { hostRef: authBgRef, ripples, onMouseMove: handleAuthBgMove, onMouseLeave: handleAuthBgLeave, onClick: handleAuthBgClick } =
+    useInteractiveCrimsonBg('a, button, input, select, textarea, label, .login-card');
+  const [activeTab, setActiveTab] = useState(() => (searchParams.get('tab') === 'register' ? 'register' : 'login'));
   const [selectedCollege, setSelectedCollege] = useState('');
   const [availableCourses, setAvailableCourses] = useState([]);
   
-  // Visibility states
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [showRegPassword, setShowRegPassword] = useState(false);
   const [showRegConfirmPassword, setShowRegConfirmPassword] = useState(false);
 
-  // Form states
-  const [loginData, setLoginData] = useState({ email: '', password: '' });
-  const [regData, setRegData] = useState({
-    studentId: '', 
-    firstName: '', 
-    middleInitial: '', 
-    lastName: '',
-    departmentId: '', 
-    programId: '', 
-    yearLevel: '', 
-    email: '', 
-    password: '', 
-    confirmPassword: '', 
-    termsAccepted: false
+  const [modalConfig, setModalConfig] = useState({
+    isOpen: false,
+    title: '',
+    message: '',
+    type: 'error',
+    onConfirm: null
   });
+
+  const [inlineNotice, setInlineNotice] = useState(null);
+
+  const showAlert = (title, message, type = 'error', onConfirm = null) => {
+    if (onConfirm) {
+      setModalConfig({
+        isOpen: true,
+        title,
+        message,
+        type,
+        onConfirm
+      });
+    } else {
+      setInlineNotice({ title, message, type });
+    }
+  };
+
+  const closeModal = () => {
+    if (modalConfig.onConfirm) {
+      modalConfig.onConfirm();
+    }
+    setModalConfig({ isOpen: false, title: '', message: '', type: 'error', onConfirm: null });
+  };
+
+  const [loginData, setLoginData] = useState({ email: '', password: '' });
+  const [regData, setRegData] = useState(INITIAL_REG_DATA);
+
+  const [regStep, setRegStep] = useState(1); // 1 | 2 | 3 | 4 | 'awaiting_confirmation'
+  const [activeCameraTarget, setActiveCameraTarget] = useState(null); // null | 'cor' | 'id' | 'resubmit_cor' | 'resubmit_id'
+  const [cameraFacingMode, setCameraFacingMode] = useState('environment');
+  const [cameraLoading, setCameraLoading] = useState(false);
+  const [submittingReg, setSubmittingReg] = useState(false);
+  const [resendingEmail, setResendingEmail] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
+  const [otpSecondsLeft, setOtpSecondsLeft] = useState(600);
+  const otpInputRefs = useRef([]);
+  const [loginPhase, setLoginPhase] = useState('idle'); // 'idle' | 'loading' | 'exiting'
+  const revealTimersRef = useRef([]);
+
+  useEffect(() => {
+    return () => {
+      revealTimersRef.current.forEach((id) => clearTimeout(id));
+      revealTimersRef.current = [];
+    };
+  }, []);
+
+  useEffect(() => {
+    if (regStep !== 'awaiting_confirmation' || otpSecondsLeft <= 0) return;
+    const timer = setInterval(() => {
+      setOtpSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [regStep, otpSecondsLeft]);
+  const [resubmitModal, setResubmitModal] = useState({
+    isOpen: false,
+    token: '',
+    remarks: '',
+    corPhoto: '',
+    studentIdPhoto: '',
+    submitting: false
+  });
+
+  const [forgotModal, setForgotModal] = useState({
+    isOpen: false,
+    step: 'request', // 'request' | 'verify'
+    email: '',
+    otp: '',
+    newPassword: '',
+    confirmPassword: '',
+    submitting: false,
+    error: '',
+    success: ''
+  });
+
+  const openForgotModal = (e) => {
+    if (e) e.preventDefault();
+    setForgotModal({
+      isOpen: true,
+      step: 'request',
+      email: loginData.email || '',
+      otp: '',
+      newPassword: '',
+      confirmPassword: '',
+      submitting: false,
+      error: '',
+      success: ''
+    });
+  };
+
+  const closeForgotModal = () => {
+    setForgotModal((prev) => ({ ...prev, isOpen: false, submitting: false, error: '', success: '' }));
+  };
+
+  const handleForgotRequestSubmit = async (e) => {
+    e.preventDefault();
+    const email = forgotModal.email.trim().toLowerCase();
+    if (!email) {
+      setForgotModal((prev) => ({ ...prev, error: 'Please enter your WMSU email address.' }));
+      return;
+    }
+    setForgotModal((prev) => ({ ...prev, submitting: true, error: '', success: '' }));
+    try {
+      const res = await fetch('http://localhost:5000/api/users/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setForgotModal((prev) => ({
+          ...prev,
+          submitting: false,
+          step: 'verify',
+          success: data.message || 'If an account exists, a 6-digit recovery OTP has been sent to your email.'
+        }));
+      } else {
+        setForgotModal((prev) => ({
+          ...prev,
+          submitting: false,
+          error: data.message || 'Could not process password reset request.'
+        }));
+      }
+    } catch (_) {
+      setForgotModal((prev) => ({
+        ...prev,
+        submitting: false,
+        error: 'Network error while requesting password reset.'
+      }));
+    }
+  };
+
+  const handleForgotResetSubmit = async (e) => {
+    e.preventDefault();
+    const cleanOtp = forgotModal.otp.replace(/\D/g, '').trim();
+    if (cleanOtp.length !== 6) {
+      setForgotModal((prev) => ({ ...prev, error: 'Please enter the 6-digit OTP code.' }));
+      return;
+    }
+    if (forgotModal.newPassword.length < 8) {
+      setForgotModal((prev) => ({ ...prev, error: 'New password must be at least 8 characters long.' }));
+      return;
+    }
+    if (forgotModal.newPassword !== forgotModal.confirmPassword) {
+      setForgotModal((prev) => ({ ...prev, error: 'New password and confirmation do not match.' }));
+      return;
+    }
+    setForgotModal((prev) => ({ ...prev, submitting: true, error: '', success: '' }));
+    try {
+      const res = await fetch('http://localhost:5000/api/users/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: forgotModal.email.trim().toLowerCase(),
+          otp: cleanOtp,
+          newPassword: forgotModal.newPassword
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        closeForgotModal();
+        setLoginData((prev) => ({ ...prev, email: forgotModal.email.trim().toLowerCase(), password: '' }));
+        showAlert('Password Reset Complete', data.message || 'Your password has been reset. You can now sign in.', 'success');
+      } else {
+        setForgotModal((prev) => ({
+          ...prev,
+          submitting: false,
+          error: data.message || 'Failed to reset password.'
+        }));
+      }
+    } catch (_) {
+      setForgotModal((prev) => ({
+        ...prev,
+        submitting: false,
+        error: 'Network error while resetting password.'
+      }));
+    }
+  };
+
+  const videoRef = useRef(null);
+  const canvasRef = useRef(null);
+  const streamRef = useRef(null);
+
+  const stopCameraStream = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setActiveCameraTarget(null);
+    setCameraLoading(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (activeCameraTarget && videoRef.current && streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+      videoRef.current.play().catch(() => {});
+    }
+  }, [activeCameraTarget]);
+
+  const startCamera = async (target, preferredFacingMode = cameraFacingMode) => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showAlert(
+        'Camera Unavailable',
+        'Your browser does not support live camera access. Please allow camera permissions or use a supported browser.',
+        'error'
+      );
+      return;
+    }
+
+    stopCameraStream();
+    setCameraLoading(true);
+    try {
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: preferredFacingMode },
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          },
+          audio: false
+        });
+      } catch (_) {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
+      streamRef.current = stream;
+      setActiveCameraTarget(target);
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        videoRef.current.play().catch(() => {});
+      }
+    } catch (err) {
+      console.error('Camera access error:', err);
+      showAlert(
+        'Camera Permission Needed',
+        'Could not access your camera. Please grant camera permissions in your browser and ensure no other app is using it.',
+        'error'
+      );
+    } finally {
+      setCameraLoading(false);
+    }
+  };
+
+  const capturePhoto = () => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas || !video.videoWidth || !video.videoHeight) {
+      showAlert('Camera Not Ready', 'Please wait for the live camera preview to load before capturing.', 'warning');
+      return;
+    }
+
+    const maxDim = 1280;
+    const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
+    const width = Math.round(video.videoWidth * scale);
+    const height = Math.round(video.videoHeight * scale);
+
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, width, height);
+
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+    if (activeCameraTarget === 'cor') {
+      setRegData((prev) => ({ ...prev, corPhoto: dataUrl }));
+    } else if (activeCameraTarget === 'id') {
+      setRegData((prev) => ({ ...prev, studentIdPhoto: dataUrl }));
+    } else if (activeCameraTarget === 'resubmit_cor') {
+      setResubmitModal((prev) => ({ ...prev, corPhoto: dataUrl }));
+    } else if (activeCameraTarget === 'resubmit_id') {
+      setResubmitModal((prev) => ({ ...prev, studentIdPhoto: dataUrl }));
+    }
+    stopCameraStream();
+  };
+
+  const flipCamera = () => {
+    const nextMode = cameraFacingMode === 'environment' ? 'user' : 'environment';
+    setCameraFacingMode(nextMode);
+    if (activeCameraTarget) {
+      startCamera(activeCameraTarget, nextMode);
+    }
+  };
+
+  const handleTabSwitch = (tab) => {
+    setInlineNotice(null);
+    if (tab !== 'register') {
+      stopCameraStream();
+    }
+    setActiveTab(tab);
+  };
+
+  const resetRegistrationFlow = useCallback(() => {
+    stopCameraStream();
+    setRegData(INITIAL_REG_DATA);
+    setSelectedCollege('');
+    setAvailableCourses([]);
+    setRegStep(1);
+  }, [stopCameraStream]);
+
+  useEffect(() => {
+    if (activeTab !== 'register' || regStep !== 'awaiting_confirmation') return;
+    const email = regData.email.trim().toLowerCase();
+    if (!email) return;
+
+    const pollStatus = async () => {
+      try {
+        const res = await fetch(`http://localhost:5000/api/users/verification-status?email=${encodeURIComponent(email)}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (
+          data.is_email_verified &&
+          String(data.verification_status || '').toLowerCase() !== 'rejected'
+        ) {
+          setLoginData((prev) => ({ ...prev, email }));
+          resetRegistrationFlow();
+          setActiveTab('login');
+          const needsAdminVerif =
+            data.require_admin_verification !== false &&
+            String(data.verification_status || '').toLowerCase() !== 'verified';
+          showAlert(
+            'Email Confirmed!',
+            needsAdminVerif
+              ? 'Your WMSU Gmail address has been verified! Your COR & Student ID are now awaiting Administrator approval before you can sign in.'
+              : 'Your WMSU Gmail address has been verified. You can now sign in to your account.',
+            needsAdminVerif ? 'warning' : 'success'
+          );
+        }
+      } catch (_) {
+        // Ignore transient polling errors
+      }
+    };
+
+    const intervalId = setInterval(pollStatus, 4000);
+    return () => clearInterval(intervalId);
+  }, [activeTab, regStep, regData.email, resetRegistrationFlow]);
+
+  const handleNextStep = async () => {
+    if (regStep === 1) {
+      const trimmedId = regData.studentId.trim();
+      if (!trimmedId || !regData.firstName.trim() || !regData.lastName.trim()) {
+        showAlert('Required Fields', 'Please enter your Student ID, First Name, and Last Name to continue.', 'warning');
+        return;
+      }
+      try {
+        const res = await fetch(`http://localhost:5000/api/users/check-availability?student_id=${encodeURIComponent(trimmedId)}`);
+        if (res.status === 409) {
+          const data = await res.json();
+          showAlert('Student ID Already Registered', data.message || 'This Student ID is already registered to a verified account.', 'warning');
+          return;
+        }
+      } catch (_) {
+        // Proceed if pre-check is temporarily unreachable; registration endpoint validates authoritatively
+      }
+      setRegStep(2);
+      return;
+    }
+    if (regStep === 2) {
+      if (!regData.departmentId || !regData.programId || !regData.yearLevel) {
+        showAlert('Academic Details Required', 'Please select your College Department, Program/Course, and Year Level.', 'warning');
+        return;
+      }
+      setRegStep(3);
+      return;
+    }
+    if (regStep === 3) {
+      if (!regData.corPhoto || !regData.studentIdPhoto) {
+        showAlert(
+          'Photos Required',
+          'Please take live camera photos of both your Certificate of Registration (COR) and WMSU Student ID.',
+          'warning'
+        );
+        return;
+      }
+      stopCameraStream();
+      setRegStep(4);
+    }
+  };
+
+  const handlePrevStep = () => {
+    stopCameraStream();
+    if (typeof regStep === 'number' && regStep > 1) {
+      setRegStep(regStep - 1);
+    }
+  };
+
+  const handleResendConfirmation = async () => {
+    const email = regData.email.trim().toLowerCase();
+    if (!email) return;
+    setResendingEmail(true);
+    try {
+      const response = await fetch('http://localhost:5000/api/users/resend-confirmation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      });
+      const data = await response.json();
+      if (response.ok) {
+        if (data.alreadyVerified) {
+          setLoginData((prev) => ({ ...prev, email }));
+          resetRegistrationFlow();
+          setActiveTab('login');
+          showAlert('Already Confirmed', data.message, 'success');
+        } else {
+          setOtpCode('');
+          setOtpSecondsLeft(600);
+          showAlert('OTP Sent', data.message || 'A new 6-digit OTP code has been sent to your email.', 'success');
+        }
+      } else {
+        showAlert('Resend Failed', data.message || 'Could not resend confirmation email.', 'error');
+      }
+    } catch (err) {
+      console.error('Resend error:', err);
+      showAlert('Network Error', 'Could not reach the server to resend the confirmation email.', 'error');
+    } finally {
+      setResendingEmail(false);
+    }
+  };
 
   const handleCollegeChange = (e) => {
     const collegeKey = e.target.value;
     setSelectedCollege(collegeKey);
     const deptId = collegeDepartments[collegeKey];
+    
+    const match = collegeKey.match(/\(([^)]+)\)/);
+    const courseKey = match ? match[1] : '';
+
     setRegData({ ...regData, departmentId: deptId, programId: '' });
-    setAvailableCourses(collegeCourses[collegeKey] || []);
+    setAvailableCourses(collegeCourses[courseKey] || []);
   };
 
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
+    if (loginPhase !== 'idle') return;
+    setInlineNotice(null);
+    setLoginPhase('loading');
+    const submitStart = performance.now();
+
     try {
-      const response = await fetch('http://localhost:5000/users/login', {
+      const response = await fetch('http://localhost:5000/api/users/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(loginData),
       });
       const data = await response.json();
       if (response.ok) {
+        localStorage.setItem('token', data.token);
         localStorage.setItem('user', JSON.stringify(data.user));
         
-        // Dynamic Role-based Routing mapping role_id / user_roles correctly
+        const roleName = data.user?.role_name?.toLowerCase() || '';
         const role = Number(
           data.user?.role_id ?? 
           data.user?.user_roles ?? 
           data.user?.role ?? 
-          1
+          3
         );
 
-        console.log("Detected User Role ID:", role);
+        let targetPath = '/student/dashboard';
+        if (roleName === 'admin' || role === 1) {
+          targetPath = '/admin/dashboard';
+        } else if (roleName === 'staff' || role === 2) {
+          targetPath = '/staff/dashboard';
+        }
 
-        if (role === 1) {
-          navigate('/student/dashboard');
-        } else if (role === 2) {
-          navigate('/staff/dashboard');
-        } else if (role === 3) {
-          navigate('/admin/dashboard');
+        const prefersReducedMotion =
+          typeof window !== 'undefined' &&
+          window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+        if (prefersReducedMotion) {
+          navigate(targetPath, { state: { dashboardReveal: true } });
+          return;
+        }
+
+        const remainingLoadingMs = Math.max(0, 300 - (performance.now() - submitStart));
+        const loadingTimer = setTimeout(() => {
+          setLoginPhase('exiting');
+          const handoffTimer = setTimeout(() => {
+            navigate(targetPath, { state: { dashboardReveal: true } });
+          }, 280);
+          revealTimersRef.current.push(handoffTimer);
+        }, remainingLoadingMs);
+        revealTimersRef.current.push(loadingTimer);
+      } else if (response.status === 403 && data.requiresEmailConfirmation) {
+        setLoginPhase('idle');
+        const targetEmail = data.email || loginData.email.trim().toLowerCase();
+        setRegData((prev) => ({ ...prev, email: targetEmail }));
+        setActiveTab('register');
+        setRegStep('awaiting_confirmation');
+        showAlert(
+          'Email Confirmation Required',
+          data.message || 'Please confirm your email address via the link sent to your Gmail before signing in.',
+          'warning'
+        );
+      } else if (response.status === 403 && data.requiresAdminVerification) {
+        setLoginPhase('idle');
+        if (data.verificationState === 'correction' && data.resubmitToken) {
+          stopCameraStream();
+          setResubmitModal({
+            isOpen: true,
+            token: data.resubmitToken,
+            remarks: data.verification_remarks || 'Please capture clearer photos of your COR and Student ID.',
+            corPhoto: '',
+            studentIdPhoto: '',
+            submitting: false
+          });
+        } else if (data.verificationState === 'rejected') {
+          showAlert(
+            'Verification Rejected',
+            data.message || 'Your student verification was rejected by an Administrator.',
+            'error'
+          );
         } else {
-          navigate('/student/dashboard');
+          showAlert(
+            'Pending Admin Verification',
+            data.message || 'Your email is confirmed, and your COR & Student ID are currently awaiting Administrator verification before you can sign in.',
+            'warning'
+          );
         }
       } else {
-        alert(data.message || 'Login failed');
+        setLoginPhase('idle');
+        showAlert('Authentication Failed', data.message || 'Incorrect email or password. Please try again.', 'error');
       }
     } catch (err) {
+      setLoginPhase('idle');
       console.error('Backend connection error:', err);
-      alert('Could not connect to the backend server.');
+      showAlert('Connection Error', 'Could not connect to the backend server. Make sure localhost:5000 is running.', 'error');
     }
   };
+
+  const closeResubmitModal = () => {
+    stopCameraStream();
+    setResubmitModal({
+      isOpen: false,
+      token: '',
+      remarks: '',
+      corPhoto: '',
+      studentIdPhoto: '',
+      submitting: false
+    });
+  };
+
+  const handleResubmitSubmit = async () => {
+    if (!resubmitModal.corPhoto || !resubmitModal.studentIdPhoto) {
+      showAlert(
+        'Photos Required',
+        'Please capture live camera photos of both your Certificate of Registration (COR) and WMSU Student ID.',
+        'warning'
+      );
+      return;
+    }
+
+    stopCameraStream();
+    setResubmitModal((prev) => ({ ...prev, submitting: true }));
+    try {
+      const response = await fetch('http://localhost:5000/api/users/resubmit-verification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          resubmitToken: resubmitModal.token,
+          corPhoto: resubmitModal.corPhoto,
+          studentIdPhoto: resubmitModal.studentIdPhoto
+        })
+      });
+      const data = await response.json();
+      if (response.ok) {
+        closeResubmitModal();
+        showAlert(
+          'Documents Re-submitted!',
+          data.message || 'Updated COR and Student ID photos submitted for Administrator review.',
+          'success'
+        );
+      } else {
+        setResubmitModal((prev) => ({ ...prev, submitting: false }));
+        showAlert('Resubmission Failed', data.message || 'Could not resubmit your verification documents.', 'error');
+      }
+    } catch (err) {
+      console.error('Resubmit verification error:', err);
+      setResubmitModal((prev) => ({ ...prev, submitting: false }));
+      showAlert('Network Error', 'Could not reach the server to resubmit your documents.', 'error');
+    }
+  };
+
+  const renderCameraViewfinder = () => {
+    if (!activeCameraTarget) return null;
+    const isCor = activeCameraTarget === 'cor' || activeCameraTarget === 'resubmit_cor';
+    return (
+      <div className="camera-viewfinder">
+        <div className="camera-viewfinder-header">
+          <span>
+            Live Camera — {isCor ? 'Certificate of Registration (COR)' : 'WMSU Student ID'}
+          </span>
+        </div>
+        <video
+          ref={videoRef}
+          autoPlay
+          playsInline
+          muted
+          className="camera-video-el"
+        />
+        <div className="camera-controls-bar">
+          <button type="button" className="btn-auth-secondary btn-compact" onClick={flipCamera}>
+            Flip Camera
+          </button>
+          <button type="button" className="btn-auth-submit btn-compact" onClick={capturePhoto}>
+            Capture Photo
+          </button>
+          <button type="button" className="btn-auth-secondary btn-compact" onClick={stopCameraStream}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  const renderDocCaptureGrid = ({ corPhoto, studentIdPhoto, corTarget, idTarget }) => (
+    <div className="camera-capture-grid">
+      <div className={`camera-doc-card ${corPhoto ? 'captured' : ''}`}>
+        <div className="camera-doc-row">
+          <div className="camera-doc-info">
+            <svg className="camera-placeholder-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+              <circle cx="12" cy="13" r="4"></circle>
+            </svg>
+            <div className="camera-doc-text">
+              <div className="camera-doc-title">Certificate of Registration (COR)</div>
+              <span className={`camera-empty-hint ${corPhoto ? 'is-captured' : ''}`}>
+                {corPhoto ? 'Live photo captured' : 'Live photo required'}
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            className={corPhoto ? 'btn-auth-secondary btn-compact' : 'btn-auth-submit btn-compact'}
+            onClick={() => startCamera(corTarget)}
+            disabled={cameraLoading}
+          >
+            {cameraLoading ? 'Starting...' : corPhoto ? 'Retake' : 'Open Camera'}
+          </button>
+        </div>
+        {corPhoto && (
+          <div className="captured-preview-wrap">
+            <img src={corPhoto} alt="Captured COR" className="captured-preview-img" />
+          </div>
+        )}
+      </div>
+
+      <div className={`camera-doc-card ${studentIdPhoto ? 'captured' : ''}`}>
+        <div className="camera-doc-row">
+          <div className="camera-doc-info">
+            <svg className="camera-placeholder-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+              <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+              <circle cx="8" cy="12" r="2"></circle>
+              <line x1="13" y1="10" x2="19" y2="10"></line>
+              <line x1="13" y1="14" x2="17" y2="14"></line>
+            </svg>
+            <div className="camera-doc-text">
+              <div className="camera-doc-title">WMSU Student ID</div>
+              <span className={`camera-empty-hint ${studentIdPhoto ? 'is-captured' : ''}`}>
+                {studentIdPhoto ? 'Live photo captured' : 'Live photo required'}
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            className={studentIdPhoto ? 'btn-auth-secondary btn-compact' : 'btn-auth-submit btn-compact'}
+            onClick={() => startCamera(idTarget)}
+            disabled={cameraLoading}
+          >
+            {cameraLoading ? 'Starting...' : studentIdPhoto ? 'Retake' : 'Open Camera'}
+          </button>
+        </div>
+        {studentIdPhoto && (
+          <div className="captured-preview-wrap">
+            <img src={studentIdPhoto} alt="Captured Student ID" className="captured-preview-img" />
+          </div>
+        )}
+      </div>
+    </div>
+  );
 
   const handleRegisterSubmit = async (e) => {
     e.preventDefault();
 
+    if (regStep !== 4) return;
+
+    const normalizedEmail = regData.email.trim().toLowerCase();
+    if (!/^[^\s@]+@wmsu\.edu\.ph$/.test(normalizedEmail)) {
+      showAlert('Invalid Email', 'Please use a valid @wmsu.edu.ph email address.', 'warning');
+      return;
+    }
     if (regData.password !== regData.confirmPassword) {
-      alert('Passwords do not match.');
+      showAlert('Password Mismatch', 'Passwords do not match. Please verify both fields.', 'warning');
       return;
     }
     if (regData.password.length < 8) {
-      alert('Password must be at least 8 characters.');
+      showAlert('Weak Password', 'Password must be at least 8 characters long.', 'warning');
       return;
     }
     if (!regData.termsAccepted) {
-      alert('You must accept the Terms and Conditions.');
+      showAlert('Terms Required', 'You must agree to the Terms & Conditions before registering.', 'warning');
       return;
     }
-    
-    // Payload matching exact keys and integer types expected by userRoutes.js
+    if (!regData.corPhoto || !regData.studentIdPhoto) {
+      showAlert('Photos Required', 'Please capture live photos of both your COR and Student ID.', 'warning');
+      setRegStep(3);
+      return;
+    }
+
     const payload = {
       student_id: regData.studentId.trim(),
       first_name: regData.firstName.trim(),
-      middle_initial: regData.middleInitial ? regData.middleInitial.trim().charAt(0) : null,
+      middle_initial: regData.middleInitial ? regData.middleInitial.trim() : null,
       last_name: regData.lastName.trim(),
       department_id: Number(regData.departmentId),
       program_id: regData.programId ? Number(regData.programId) : null,
-      year_level: regData.yearLevel, 
-      email: regData.email.trim().toLowerCase(),
+      year_level: regData.yearLevel,
+      cor_photo: regData.corPhoto,
+      student_id_photo: regData.studentIdPhoto,
+      email: normalizedEmail,
       password: regData.password,
       confirm_password: regData.confirmPassword,
       terms_accepted: regData.termsAccepted
     };
 
+    setSubmittingReg(true);
+    let response;
     try {
-      const response = await fetch('http://localhost:5000/users/', {
+      response = await fetch('http://localhost:5000/api/users/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      const data = await response.json();
-      if (response.ok) {
-        alert(data.message || 'Student account created successfully!');
-        setActiveTab('login');
-      } else {
-        alert(data.message || 'Registration failed');
-      }
     } catch (err) {
       console.error('Backend connection error:', err);
-      alert('Could not connect to the backend server.');
+      setSubmittingReg(false);
+      showAlert('Network Error', 'Could not reach the backend server at http://localhost:5000.', 'error');
+      return;
+    }
+
+    let data;
+    try {
+      data = await response.json();
+    } catch (err) {
+      console.error('Invalid registration API response:', err);
+      setSubmittingReg(false);
+      showAlert('Server Error', 'The server returned an invalid response structure.', 'error');
+      return;
+    }
+
+    setSubmittingReg(false);
+    if (response.ok) {
+      stopCameraStream();
+      setOtpCode('');
+      setOtpSecondsLeft(600);
+      setRegStep('awaiting_confirmation');
+    } else {
+      showAlert('Registration Failed', data.message || 'Registration could not be completed.', 'error');
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    const cleanOtp = otpCode.replace(/\D/g, '').trim();
+    if (cleanOtp.length !== 6) {
+      showAlert('Invalid Code', 'Please enter the 6-digit OTP code sent to your email.', 'warning');
+      return;
+    }
+
+    setInlineNotice(null);
+    setVerifyingOtp(true);
+    try {
+      const targetEmail = regData.email.trim().toLowerCase();
+      const response = await fetch('http://localhost:5000/api/users/verify-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: targetEmail, otp: cleanOtp })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.ok) {
+        setOtpCode('');
+        setLoginData((prev) => ({ ...prev, email: targetEmail }));
+        resetRegistrationFlow();
+        setActiveTab('login');
+        showAlert('Email Verified', data.message || 'Your email has been verified. You can now sign in.', 'success');
+      } else {
+        showAlert('Verification Failed', data.message || 'Invalid or expired OTP code.', 'error');
+      }
+    } catch {
+      showAlert('Network Error', 'Could not reach the server to verify your OTP code.', 'error');
+    } finally {
+      setVerifyingOtp(false);
     }
   };
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-      <div className="interactive-bg">
-        <div className="bg-blob blob-left-deep float-anim-2"></div>
-        <div className="bg-blob blob-scatter-left-mid float-anim-3"></div>
-        <div className="bg-blob blob-right-deep float-anim-1"></div>
-        <div className="bg-blob blob-scatter-right-mid float-anim-4"></div>
-        <div className="bg-blob blob-3 float-anim-3"></div>
-        <div className="bg-blob blob-scatter-1 float-anim-4"></div>
-        <div className="bg-blob blob-scatter-2 float-anim-1"></div>
-        <div className="bg-blob blob-scatter-3 float-anim-2"></div>
-        {[...Array(12)].map((_, i) => (
-          <div key={i} className={`star-blob star-${i + 1}`}></div>
-        ))}
-      </div>
-
+    <div
+      ref={authBgRef}
+      className="auth-page-root interactive-crimson-host"
+      onMouseMove={handleAuthBgMove}
+      onMouseLeave={handleAuthBgLeave}
+      onClick={handleAuthBgClick}
+    >
+      <InteractiveCrimsonBg ripples={ripples} />
       <main className="login-wrapper">
         <div className={`login-card-wrapper ${activeTab === 'register' ? 'wide-mode' : ''}`}>
-          <div className="card-glow-bg"></div>
+          <div className={`card-glow-bg ${loginPhase === 'exiting' ? revealStyles.cardGlowExit : ''}`}></div>
 
-          <div className="login-card">
-            <div className="login-header">
+          <div className={`login-card ${loginPhase === 'exiting' ? revealStyles.loginCardExit : ''}`}>
+            <div className={`login-header ${activeTab === 'register' && regStep === 'awaiting_confirmation' ? 'is-otp-step' : ''}`}>
               <h2 className="shimmer-glow-text">
                 {activeTab === 'login' ? 'Welcome Back' : 'Create Account'}
               </h2>
-              <p>
-                {activeTab === 'login' 
-                  ? 'Access your campus portal and stay connected' 
-                  : 'Register to unlock campus resources and tools'}
-              </p>
+              {activeTab === 'login' && (
+                <p><span>WMSU Campus Portal &middot; Sign in to continue</span></p>
+              )}
+
+              {activeTab === 'register' && regStep !== 'awaiting_confirmation' && (() => {
+                const steps = [
+                  { step: 1, label: 'Personal Information' },
+                  { step: 2, label: 'Academic Details' },
+                  { step: 3, label: 'COR & Student ID' },
+                  { step: 4, label: 'Account Credentials' }
+                ];
+                const currentStepNum = typeof regStep === 'number' ? regStep : 1;
+                const currentLabel = steps.find((s) => s.step === currentStepNum)?.label || 'Personal Information';
+
+                return (
+                  <div className="reg-stepper-wrap" aria-label="Registration Progress">
+                    <div className="reg-stepper-track">
+                      {steps.map((s, idx) => {
+                        const isDone = s.step < currentStepNum;
+                        const isActive = s.step === currentStepNum;
+                        const connectorDone = s.step < currentStepNum;
+                        const connectorPartial = s.step === currentStepNum;
+
+                        return (
+                          <Fragment key={s.step}>
+                            <div
+                              className={`reg-step-circle ${isDone ? 'is-done' : ''} ${isActive ? 'is-active' : ''}`}
+                              aria-current={isActive ? 'step' : undefined}
+                              title={s.label}
+                            >
+                              {s.step === 4 ? (
+                                <i className="fa-solid fa-check" aria-hidden="true"></i>
+                              ) : (
+                                s.step
+                              )}
+                            </div>
+                            {idx < steps.length - 1 && (
+                              <div className="reg-step-connector" aria-hidden="true">
+                                <div
+                                  className={`reg-step-connector-fill ${connectorDone ? 'is-full' : connectorPartial ? 'is-half' : ''}`}
+                                />
+                              </div>
+                            )}
+                          </Fragment>
+                        );
+                      })}
+                    </div>
+                    <div className="reg-stepper-caption">
+                      <span>Step {currentStepNum} of {steps.length} &middot; <strong>{currentLabel}</strong></span>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
-            <div className="auth-tabs">
-              <button 
-                type="button" 
-                className={`tab-btn ${activeTab === 'login' ? 'active' : ''}`} 
-                onClick={() => setActiveTab('login')}
-              >
-                Sign In
-              </button>
-              <button 
-                type="button" 
-                className={`tab-btn ${activeTab === 'register' ? 'active' : ''}`} 
-                onClick={() => setActiveTab('register')}
-              >
-                Register
-              </button>
-            </div>
+            {inlineNotice && (
+              <div className={`auth-inline-notice is-${inlineNotice.type || 'error'}`} role="alert">
+                <i
+                  className={`fa-solid ${
+                    inlineNotice.type === 'success'
+                      ? 'fa-circle-check'
+                      : inlineNotice.type === 'warning'
+                        ? 'fa-triangle-exclamation'
+                        : 'fa-circle-exclamation'
+                  }`}
+                  aria-hidden="true"
+                ></i>
+                <div className="auth-inline-notice-copy">
+                  {inlineNotice.title && <strong>{inlineNotice.title}</strong>}
+                  <span>{inlineNotice.message}</span>
+                </div>
+                <button
+                  type="button"
+                  className="auth-inline-notice-close"
+                  onClick={() => setInlineNotice(null)}
+                  aria-label="Dismiss message"
+                >
+                  <i className="fa-solid fa-xmark"></i>
+                </button>
+              </div>
+            )}
 
             {/* Login Form */}
             <form onSubmit={handleLoginSubmit} className={`auth-form ${activeTab === 'login' ? 'active' : ''}`}>
               <div className="form-group">
-                <label>Email</label>
+                <label className="form-label">Email</label>
                 <div className="input-container">
                   <input 
-                    type="email" 
+                    type="text" 
                     placeholder="username@wmsu.edu.ph" 
                     value={loginData.email}
                     onChange={(e) => setLoginData({ ...loginData, email: e.target.value })}
@@ -295,10 +1060,7 @@ export default function Auth() {
               </div>
 
               <div className="form-group">
-                <div className="label-row">
-                  <label>Password</label>
-                  <a href="#forgot" className="forgot-link">Forgot password?</a>
-                </div>
+                <label className="form-label">Password</label>
                 <div className="input-container password-container">
                   <input 
                     type={showLoginPassword ? 'text' : 'password'} 
@@ -318,196 +1080,563 @@ export default function Auth() {
                 </div>
               </div>
 
-              <button type="submit" className="btn-primary btn-block">Sign In</button>
+              <button
+                type="submit"
+                className={`btn-auth-submit btn-block ${loginPhase !== 'idle' ? revealStyles.submitBtnLoading : ''}`}
+                disabled={loginPhase !== 'idle'}
+                aria-busy={loginPhase !== 'idle'}
+              >
+                {loginPhase !== 'idle' ? (
+                  <span className={revealStyles.submitBtnContent}>
+                    <span className={revealStyles.submitSpinner} aria-hidden="true" />
+                    <span>Signing in...</span>
+                  </span>
+                ) : (
+                  'Sign In'
+                )}
+              </button>
             </form>
 
             {/* Register Form */}
             <form onSubmit={handleRegisterSubmit} className={`auth-form ${activeTab === 'register' ? 'active' : ''}`}>
-              <div className="form-section-title">Personal Information</div>
+              <canvas ref={canvasRef} style={{ display: 'none' }} />
 
-              <div className="form-group">
-                <label>Student ID</label>
-                <div className="input-container">
-                  <input 
-                    type="text" 
-                    placeholder="e.g., 2024-01234" 
-                    value={regData.studentId}
-                    onChange={(e) => setRegData({ ...regData, studentId: e.target.value })}
-                    required 
-                  />
-                </div>
-              </div>
-
-              <div className="form-row three-cols">
-                <div className="form-group">
-                  <label>First Name</label>
-                  <div className="input-container">
-                    <input 
-                      type="text" 
-                      placeholder="First Name" 
-                      value={regData.firstName}
-                      onChange={(e) => setRegData({ ...regData, firstName: e.target.value })}
-                      required 
-                    />
+              {/* STEP 1: PERSONAL INFORMATION */}
+              {regStep === 1 && (
+                <div className="reg-step-panel">
+                  <div className="form-group">
+                    <label className="form-label">Student ID <span className="required-star">*</span></label>
+                    <div className="input-container">
+                      <input
+                        type="text"
+                        placeholder="e.g., 2024-01234"
+                        value={regData.studentId}
+                        onChange={(e) => setRegData({ ...regData, studentId: e.target.value })}
+                        required
+                      />
+                    </div>
                   </div>
-                </div>
-                <div className="form-group">
-                  <label>Middle Initial</label>
-                  <div className="input-container">
-                    <input 
-                      type="text" 
-                      placeholder="M" 
-                      maxLength="2" 
-                      value={regData.middleInitial}
-                      onChange={(e) => setRegData({ ...regData, middleInitial: e.target.value })}
-                    />
+
+                  <div className="form-row three-cols-name">
+                    <div className="form-group">
+                      <label className="form-label">First Name <span className="required-star">*</span></label>
+                      <div className="input-container">
+                        <input
+                          type="text"
+                          placeholder="First Name"
+                          value={regData.firstName}
+                          onChange={(e) => setRegData({ ...regData, firstName: e.target.value })}
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">
+                        Middle Initial <span className="optional-tag">(Optional)</span>
+                      </label>
+                      <div className="input-container">
+                        <input
+                          type="text"
+                          placeholder="M."
+                          maxLength="5"
+                          value={regData.middleInitial}
+                          onChange={(e) => setRegData({ ...regData, middleInitial: e.target.value })}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">Last Name <span className="required-star">*</span></label>
+                      <div className="input-container">
+                        <input
+                          type="text"
+                          placeholder="Last Name"
+                          value={regData.lastName}
+                          onChange={(e) => setRegData({ ...regData, lastName: e.target.value })}
+                          required
+                        />
+                      </div>
+                    </div>
                   </div>
+
+                  <button type="button" className="btn-auth-submit btn-block" onClick={handleNextStep}>
+                    Next
+                  </button>
                 </div>
-                <div className="form-group">
-                  <label>Last Name</label>
-                  <div className="input-container">
-                    <input 
-                      type="text" 
-                      placeholder="Last Name" 
-                      value={regData.lastName}
-                      onChange={(e) => setRegData({ ...regData, lastName: e.target.value })}
-                      required 
-                    />
+              )}
+
+              {/* STEP 2: ACADEMIC DETAILS */}
+              {regStep === 2 && (
+                <div className="reg-step-panel">
+                  <div className="form-group">
+                    <label className="form-label">College / Department <span className="required-star">*</span></label>
+                    <div className="input-container select-container">
+                      <select value={selectedCollege} onChange={handleCollegeChange} required>
+                        <option value="" disabled>Select Department</option>
+                        {Object.keys(collegeDepartments).map((col) => (
+                          <option key={col} value={col}>{col}</option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
-                </div>
-              </div>
 
-              <div className="form-section-title">Academic Details</div>
+                  <div className="form-row two-cols">
+                    <div className="form-group">
+                      <label className="form-label">Program / Course <span className="required-star">*</span></label>
+                      <div className="input-container select-container">
+                        <select
+                          value={regData.programId}
+                          onChange={(e) => setRegData({ ...regData, programId: e.target.value })}
+                          disabled={!selectedCollege}
+                          required
+                        >
+                          <option value="" disabled>{selectedCollege ? 'Select Course' : 'Select Dept First'}</option>
+                          {availableCourses.map((course) => (
+                            <option key={course.id} value={course.id}>{course.name}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
 
-              <div className="form-group">
-                <label>College / Department</label>
-                <div className="input-container select-container">
-                  <select value={selectedCollege} onChange={handleCollegeChange} required>
-                    <option value="" disabled>Select Department</option>
-                    {Object.keys(collegeDepartments).map((col) => (
-                      <option key={col} value={col}>{col}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="form-row two-cols">
-                <div className="form-group">
-                  <label>Program / Course</label>
-                  <div className="input-container select-container">
-                    <select 
-                      value={regData.programId} 
-                      onChange={(e) => setRegData({ ...regData, programId: e.target.value })} 
-                      disabled={!selectedCollege}
-                    >
-                      <option value="" disabled>{selectedCollege ? 'Select Course (Optional)' : 'Select Department First'}</option>
-                      {availableCourses.map((course) => (
-                        <option key={course.id} value={course.id}>{course.name}</option>
-                      ))}
-                    </select>
+                    <div className="form-group">
+                      <label className="form-label">Year Level <span className="required-star">*</span></label>
+                      <div className="input-container select-container">
+                        <select
+                          value={regData.yearLevel}
+                          onChange={(e) => setRegData({ ...regData, yearLevel: e.target.value })}
+                          required
+                        >
+                          <option value="" disabled>Select Year</option>
+                          <option value="1st Year">1st Year</option>
+                          <option value="2nd Year">2nd Year</option>
+                          <option value="3rd Year">3rd Year</option>
+                          <option value="4th Year">4th Year</option>
+                          <option value="5th Year">5th Year</option>
+                        </select>
+                      </div>
+                    </div>
                   </div>
-                </div>
 
-                <div className="form-group">
-                  <label>Year Level</label>
-                  <div className="input-container select-container">
-                    <select 
-                      value={regData.yearLevel} 
-                      onChange={(e) => setRegData({ ...regData, yearLevel: e.target.value })} 
-                      required
-                    >
-                      <option value="" disabled>Select Year</option>
-                      <option value="1st Year">1st Year</option>
-                      <option value="2nd Year">2nd Year</option>
-                      <option value="3rd Year">3rd Year</option>
-                      <option value="4th Year">4th Year</option>
-                      <option value="5th Year">5th Year</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              <div className="form-section-title">Account Credentials</div>
-
-              <div className="form-group">
-                <label>WMSU Email</label>
-                <div className="input-container">
-                  <input 
-                    type="email" 
-                    placeholder="username@wmsu.edu.ph" 
-                    value={regData.email}
-                    onChange={(e) => setRegData({ ...regData, email: e.target.value })}
-                    required 
-                  />
-                </div>
-              </div>
-
-              <div className="form-row two-cols">
-                <div className="form-group">
-                  <label>Password</label>
-                  <div className="input-container password-container">
-                    <input 
-                      type={showRegPassword ? 'text' : 'password'} 
-                      placeholder="••••••••" 
-                      value={regData.password}
-                      onChange={(e) => setRegData({ ...regData, password: e.target.value })}
-                      required 
-                    />
-                    <button 
-                      type="button" 
-                      className={`toggle-password-btn ${showRegPassword ? 'visible' : ''}`} 
-                      onClick={() => setShowRegPassword(!showRegPassword)}
-                    >
-                      <svg className="eye-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                      <svg className="eye-off-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+                  <div className="step-actions-row">
+                    <button type="button" className="btn-auth-secondary" onClick={handlePrevStep}>
+                      Back
+                    </button>
+                    <button type="button" className="btn-auth-submit" onClick={handleNextStep}>
+                      Next
                     </button>
                   </div>
                 </div>
+              )}
 
-                <div className="form-group">
-                  <label>Confirm Password</label>
-                  <div className="input-container password-container">
-                    <input 
-                      type={showRegConfirmPassword ? 'text' : 'password'} 
-                      placeholder="••••••••" 
-                      value={regData.confirmPassword}
-                      onChange={(e) => setRegData({ ...regData, confirmPassword: e.target.value })}
-                      required 
-                    />
-                    <button 
-                      type="button" 
-                      className={`toggle-password-btn ${showRegConfirmPassword ? 'visible' : ''}`} 
-                      onClick={() => setShowRegConfirmPassword(!showRegConfirmPassword)}
-                    >
-                      <svg className="eye-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                      <svg className="eye-off-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+              {/* STEP 3: COR & STUDENT ID LIVE CAMERA CAPTURE */}
+              {regStep === 3 && (
+                <div className="reg-step-panel">
+                  {!resubmitModal.isOpen && renderCameraViewfinder()}
+                  {renderDocCaptureGrid({
+                    corPhoto: regData.corPhoto,
+                    studentIdPhoto: regData.studentIdPhoto,
+                    corTarget: 'cor',
+                    idTarget: 'id'
+                  })}
+
+                  <div className="step-actions-row">
+                    <button type="button" className="btn-auth-secondary" onClick={handlePrevStep}>
+                      Back
+                    </button>
+                    <button type="button" className="btn-auth-submit" onClick={handleNextStep}>
+                      Next
                     </button>
                   </div>
                 </div>
-              </div>
+              )}
 
-              <div className="form-options">
-                <label className="remember-me">
-                  <input 
-                    type="checkbox" 
-                    checked={regData.termsAccepted}
-                    onChange={(e) => setRegData({ ...regData, termsAccepted: e.target.checked })}
-                    required 
-                  />
-                  <span className="custom-checkbox"></span>
-                  I agree to the <a href="#" className="inline-link">Terms & Conditions</a>
-                </label>
-              </div>
+              {/* STEP 4: ACCOUNT CREDENTIALS */}
+              {regStep === 4 && (
+                <div className="reg-step-panel">
+                  <div className="form-group">
+                    <label className="form-label">WMSU Email <span className="required-star">*</span></label>
+                    <div className="input-container">
+                      <input
+                        type="email"
+                        placeholder="username@wmsu.edu.ph"
+                        value={regData.email}
+                        onChange={(e) => setRegData({ ...regData, email: e.target.value })}
+                        required
+                      />
+                    </div>
+                  </div>
 
-              <button type="submit" className="btn-primary btn-block">Create Account</button>
+                  <div className="form-row two-cols">
+                    <div className="form-group">
+                      <label className="form-label">Password <span className="required-star">*</span></label>
+                      <div className="input-container password-container">
+                        <input
+                          type={showRegPassword ? 'text' : 'password'}
+                          placeholder="••••••••"
+                          value={regData.password}
+                          onChange={(e) => setRegData({ ...regData, password: e.target.value })}
+                          required
+                        />
+                        <button
+                          type="button"
+                          className={`toggle-password-btn ${showRegPassword ? 'visible' : ''}`}
+                          onClick={() => setShowRegPassword(!showRegPassword)}
+                        >
+                          <svg className="eye-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                          <svg className="eye-off-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">Confirm Password <span className="required-star">*</span></label>
+                      <div className="input-container password-container">
+                        <input
+                          type={showRegConfirmPassword ? 'text' : 'password'}
+                          placeholder="••••••••"
+                          value={regData.confirmPassword}
+                          onChange={(e) => setRegData({ ...regData, confirmPassword: e.target.value })}
+                          required
+                        />
+                        <button
+                          type="button"
+                          className={`toggle-password-btn ${showRegConfirmPassword ? 'visible' : ''}`}
+                          onClick={() => setShowRegConfirmPassword(!showRegConfirmPassword)}
+                        >
+                          <svg className="eye-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                          <svg className="eye-off-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="form-options">
+                    <label className="remember-me">
+                      <input
+                        type="checkbox"
+                        checked={regData.termsAccepted}
+                        onChange={(e) => setRegData({ ...regData, termsAccepted: e.target.checked })}
+                        required
+                      />
+                      <span>
+                        I agree to the <a href="#" className="inline-link">Terms &amp; Conditions</a>
+                      </span>
+                    </label>
+                  </div>
+
+                  <div className="step-actions-row">
+                    <button type="button" className="btn-auth-secondary" onClick={handlePrevStep} disabled={submittingReg}>
+                      Back
+                    </button>
+                    <button type="submit" className="btn-auth-submit" disabled={submittingReg}>
+                      {submittingReg ? 'Creating Account...' : 'Create Account'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* STEP 5: EMAIL OTP VERIFICATION */}
+              {regStep === 'awaiting_confirmation' && (
+                <div className="otp-verify-panel">
+                  <div className="otp-divider-line" aria-hidden="true" />
+                  <div className="otp-header-badge">
+                    <i className="fa-solid fa-envelope-circle-check" aria-hidden="true"></i>
+                    <span>OTP Verification</span>
+                  </div>
+                  <p className="otp-subtitle">
+                    Enter the 6-digit verification code sent to{' '}
+                    <strong>{regData.email.trim().toLowerCase()}</strong>
+                  </p>
+
+                  <div
+                    className="otp-boxes-row"
+                    role="group"
+                    aria-label="6-digit OTP verification code"
+                    onPaste={(e) => {
+                      const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+                      if (pasted) {
+                        e.preventDefault();
+                        setOtpCode(pasted);
+                        const focusIdx = Math.min(pasted.length, 5);
+                        otpInputRefs.current[focusIdx]?.focus();
+                      }
+                    }}
+                  >
+                    {Array.from({ length: 6 }).map((_, idx) => {
+                      const digit = otpCode[idx] || '';
+                      return (
+                        <input
+                          key={idx}
+                          ref={(el) => { otpInputRefs.current[idx] = el; }}
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={1}
+                          aria-label={`OTP digit ${idx + 1}`}
+                          className={`otp-digit-box ${digit ? 'is-filled' : ''}`}
+                          value={digit}
+                          onChange={(e) => {
+                            const val = e.target.value.replace(/\D/g, '').slice(-1);
+                            const chars = otpCode.padEnd(6, ' ').split('');
+                            chars[idx] = val || ' ';
+                            const nextOtp = chars.join('').replace(/\s+/g, '');
+                            setOtpCode(nextOtp);
+                            if (val && idx < 5) {
+                              otpInputRefs.current[idx + 1]?.focus();
+                            }
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Backspace' && !digit && idx > 0) {
+                              e.preventDefault();
+                              const chars = otpCode.padEnd(6, ' ').split('');
+                              chars[idx - 1] = ' ';
+                              setOtpCode(chars.join('').replace(/\s+/g, ''));
+                              otpInputRefs.current[idx - 1]?.focus();
+                            } else if (e.key === 'ArrowLeft' && idx > 0) {
+                              otpInputRefs.current[idx - 1]?.focus();
+                            } else if (e.key === 'ArrowRight' && idx < 5) {
+                              otpInputRefs.current[idx + 1]?.focus();
+                            }
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
+
+                  <div className="otp-divider-line otp-divider-line-sm" aria-hidden="true" />
+                  <p className="otp-expiry-note">
+                    {otpSecondsLeft > 0
+                      ? `Code Expires: ${Math.floor(otpSecondsLeft / 60)}m ${String(otpSecondsLeft % 60).padStart(2, '0')}s`
+                      : 'Code Expired — Click Resend Code'}
+                  </p>
+                  <div className="otp-divider-line" aria-hidden="true" />
+
+                  <div className="step-actions-row">
+                    <button
+                      type="button"
+                      className="btn-auth-secondary"
+                      onClick={handleResendConfirmation}
+                      disabled={resendingEmail || verifyingOtp}
+                    >
+                      {resendingEmail ? 'Sending...' : 'Resend Code'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-auth-submit"
+                      onClick={handleVerifyOtp}
+                      disabled={verifyingOtp || otpCode.length !== 6}
+                    >
+                      {verifyingOtp ? 'Verifying...' : 'Verify OTP'}
+                    </button>
+                  </div>
+                </div>
+              )}
             </form>
 
             <div className="login-footer">
-              <p>Protected by CampusHub Identity System</p>
+              {activeTab === 'login' ? (
+                <>
+                  <div className="auth-switch-divider">
+                    <button
+                      type="button"
+                      className="auth-switch-inline-btn"
+                      onClick={() => handleTabSwitch('register')}
+                    >
+                      <span>DON&apos;T HAVE AN ACCOUNT?</span>
+                      <strong>REGISTER</strong>
+                    </button>
+                  </div>
+                  <div className="auth-footer-links">
+                    <a href="#forgot" className="auth-footer-link" onClick={openForgotModal}>Forgot Password?</a>
+                  </div>
+                </>
+              ) : regStep !== 'awaiting_confirmation' ? (
+                <div className="auth-switch-divider">
+                  <button
+                    type="button"
+                    className="auth-switch-inline-btn"
+                    onClick={() => handleTabSwitch('login')}
+                  >
+                    <span>ALREADY HAVE AN ACCOUNT?</span>
+                    <strong>SIGN IN</strong>
+                  </button>
+                </div>
+              ) : null}
             </div>
           </div>
         </div>
       </main>
+
+      {/* Forgot Password OTP Recovery Modal */}
+      {forgotModal.isOpen && (
+        <div className="auth-modal-backdrop" onClick={closeForgotModal}>
+          <div className="auth-modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '420px', textAlign: 'left' }}>
+            <h3 className="auth-modal-title" style={{ textAlign: 'center', marginBottom: '0.5rem' }}>
+              {forgotModal.step === 'request' ? 'Account Recovery' : 'Verify Recovery Code'}
+            </h3>
+            <p className="auth-modal-message" style={{ textAlign: 'center', marginBottom: '1rem' }}>
+              {forgotModal.step === 'request'
+                ? 'Enter your institutional WMSU email address to receive a 6-digit password reset code.'
+                : `Enter the 6-digit code sent to ${forgotModal.email} and choose a new password.`}
+            </p>
+
+            {forgotModal.error && (
+              <div className="auth-inline-notice is-error" style={{ marginBottom: '0.75rem' }}>
+                <span>{forgotModal.error}</span>
+              </div>
+            )}
+            {forgotModal.success && (
+              <div className="auth-inline-notice is-success" style={{ marginBottom: '0.75rem' }}>
+                <span>{forgotModal.success}</span>
+              </div>
+            )}
+
+            {forgotModal.step === 'request' ? (
+              <form onSubmit={handleForgotRequestSubmit}>
+                <div className="form-group" style={{ marginBottom: '1rem' }}>
+                  <label className="form-label">WMSU Email</label>
+                  <div className="input-container">
+                    <input
+                      type="email"
+                      placeholder="username@wmsu.edu.ph"
+                      value={forgotModal.email}
+                      onChange={(e) => setForgotModal((prev) => ({ ...prev, email: e.target.value, error: '' }))}
+                      required
+                    />
+                  </div>
+                </div>
+                <div className="step-actions-row">
+                  <button type="button" className="btn-auth-secondary" onClick={closeForgotModal} disabled={forgotModal.submitting}>
+                    Cancel
+                  </button>
+                  <button type="submit" className="btn-auth-submit" disabled={forgotModal.submitting}>
+                    {forgotModal.submitting ? 'Sending...' : 'Send Recovery OTP'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleForgotResetSubmit}>
+                <div className="form-group" style={{ marginBottom: '0.75rem' }}>
+                  <label className="form-label">6-Digit OTP Code</label>
+                  <div className="input-container">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      placeholder="000000"
+                      value={forgotModal.otp}
+                      onChange={(e) => setForgotModal((prev) => ({ ...prev, otp: e.target.value.replace(/\D/g, '').slice(0, 6), error: '' }))}
+                      required
+                    />
+                  </div>
+                </div>
+                <div className="form-group" style={{ marginBottom: '0.75rem' }}>
+                  <label className="form-label">New Password (min. 8 characters)</label>
+                  <div className="input-container">
+                    <input
+                      type="password"
+                      placeholder="••••••••"
+                      value={forgotModal.newPassword}
+                      onChange={(e) => setForgotModal((prev) => ({ ...prev, newPassword: e.target.value, error: '' }))}
+                      required
+                    />
+                  </div>
+                </div>
+                <div className="form-group" style={{ marginBottom: '1rem' }}>
+                  <label className="form-label">Confirm New Password</label>
+                  <div className="input-container">
+                    <input
+                      type="password"
+                      placeholder="••••••••"
+                      value={forgotModal.confirmPassword}
+                      onChange={(e) => setForgotModal((prev) => ({ ...prev, confirmPassword: e.target.value, error: '' }))}
+                      required
+                    />
+                  </div>
+                </div>
+                <div className="step-actions-row">
+                  <button type="button" className="btn-auth-secondary" onClick={closeForgotModal} disabled={forgotModal.submitting}>
+                    Cancel
+                  </button>
+                  <button type="submit" className="btn-auth-submit" disabled={forgotModal.submitting}>
+                    {forgotModal.submitting ? 'Resetting...' : 'Reset Password'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Pre-Login Correction Resubmit Modal (Admin requested updated COR & ID) */}
+      {resubmitModal.isOpen && (
+        <div className="auth-modal-backdrop" onClick={closeResubmitModal}>
+          <div className="auth-modal-card warning resubmit-modal-card" onClick={(e) => e.stopPropagation()}>
+            <h3 className="auth-modal-title">Corrections Requested</h3>
+            <p className="auth-modal-message">
+              Please capture updated photos of your COR and WMSU Student ID before an Administrator can approve your account.
+            </p>
+            {resubmitModal.remarks && (
+              <div className="remarks-callout">
+                <strong>Admin Remarks:</strong> {resubmitModal.remarks}
+              </div>
+            )}
+
+            {renderCameraViewfinder()}
+            {renderDocCaptureGrid({
+              corPhoto: resubmitModal.corPhoto,
+              studentIdPhoto: resubmitModal.studentIdPhoto,
+              corTarget: 'resubmit_cor',
+              idTarget: 'resubmit_id'
+            })}
+
+            <div className="step-actions-row" style={{ marginTop: '1rem' }}>
+              <button
+                type="button"
+                className="btn-auth-secondary"
+                onClick={closeResubmitModal}
+                disabled={resubmitModal.submitting}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn-auth-submit"
+                onClick={handleResubmitSubmit}
+                disabled={resubmitModal.submitting}
+              >
+                {resubmitModal.submitting ? 'Submitting...' : 'Submit Updated Photos'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modern Notification Modal UI: Only displays on errors or validation warnings */}
+      {modalConfig.isOpen && (
+        <div className="auth-modal-backdrop" onClick={closeModal}>
+          <div className={`auth-modal-card ${modalConfig.type}`} onClick={(e) => e.stopPropagation()}>
+            <div className="auth-modal-icon-badge">
+              {modalConfig.type === 'success' && (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+              )}
+              {modalConfig.type === 'error' && (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+              )}
+              {modalConfig.type === 'warning' && (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+              )}
+            </div>
+
+            <h3 className="auth-modal-title">{modalConfig.title}</h3>
+            <p className="auth-modal-message">{modalConfig.message}</p>
+
+            <button type="button" className="btn-auth-submit modal-action-btn" onClick={closeModal}>
+              Continue
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
