@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import AdminLayout from '../../assets/components/AdminLayout';
 import AdminPostCard, { resolveAdminMediaUrl } from '../../assets/components/AdminPostCard';
@@ -24,6 +24,7 @@ const ContentFeed = () => {
 
   // Filter States
   const [activeTab, setActiveTab] = useState('all'); // 'all', 'announcements', 'events', 'archived', 'takedown'
+  const viewTabsRef = useRef(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
@@ -126,6 +127,21 @@ const ContentFeed = () => {
       setActiveTab(tabParam);
     }
   }, [location.search]);
+
+  // On mobile the view tabs scroll sideways; keep the active one (e.g. ?tab=takedown) fully in view.
+  useEffect(() => {
+    const strip = viewTabsRef.current;
+    const activeTabEl = strip?.querySelector('.acf-view-tab.is-active');
+    if (!strip || !activeTabEl || strip.scrollWidth <= strip.clientWidth) return;
+
+    const stripRect = strip.getBoundingClientRect();
+    const tabRect = activeTabEl.getBoundingClientRect();
+    if (tabRect.left < stripRect.left) {
+      strip.scrollBy({ left: tabRect.left - stripRect.left, behavior: 'smooth' });
+    } else if (tabRect.right > stripRect.right) {
+      strip.scrollBy({ left: tabRect.right - stripRect.right, behavior: 'smooth' });
+    }
+  }, [activeTab]);
 
   // Debounce search query
   useEffect(() => {
@@ -643,7 +659,7 @@ const ContentFeed = () => {
               <div className="acf-top-controls">
                 {/* Horizontal Editorial View Tabs + Actions */}
                 <div className="acf-views-toolbar">
-                  <nav className="acf-views-tabs" aria-label="Content views">
+                  <nav className="acf-views-tabs" aria-label="Content views" ref={viewTabsRef}>
                     {viewNavItems.map((tab) => {
                       const isActive = activeTab === tab.id;
                       return (
