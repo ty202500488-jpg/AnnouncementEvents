@@ -2673,3 +2673,111 @@ GLOBAL REUSABLE CONFIRMATION MODAL
   border-color: #881337;
   box-shadow: 0 0 0 3px rgba(136, 19, 55, 0.12);
 }
+
+/* ==========================================================================
+   MOBILE ADMIN POLISH (<= 640px)
+   KPI labels, labeled date filter, compact filter grid, centered notifications
+   ========================================================================== */
+
+/* Date filter label wrapper: transparent on desktop, labeled field on mobile */
+.admin-dashboard-container .admin-inline-date-field {
+  display: contents;
+}
+
+.admin-dashboard-container .admin-inline-date-label {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  /* KPI tiles: smaller label that wraps instead of hitting the icon */
+  .admin-dashboard-container .admin-kpi-strip {
+    gap: 0.5rem;
+  }
+
+  .admin-dashboard-container .admin-kpi-tile {
+    padding: 0.65rem 0.7rem;
+    gap: 0.4rem;
+  }
+
+  .admin-dashboard-container .admin-kpi-label {
+    font-size: 0.58rem;
+    letter-spacing: 0.01em;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .admin-dashboard-container .admin-kpi-value {
+    font-size: 1.25rem;
+  }
+
+  .admin-dashboard-container .admin-kpi-icon {
+    width: 32px;
+    height: 32px;
+    font-size: 0.85rem;
+  }
+
+  /* Filter bar: tight two-column grid, search on its own row */
+  .admin-dashboard-container .admin-inline-filter-card {
+    padding: 0.55rem;
+  }
+
+  .admin-dashboard-container .admin-inline-filter-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+
+  .admin-dashboard-container .admin-inline-search {
+    grid-column: 1 / -1;
+    order: -1;
+    min-width: 0;
+    flex: none;
+  }
+
+  .admin-dashboard-container .admin-inline-select,
+  .admin-dashboard-container input[type="date"].admin-inline-select {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+  }
+
+  .admin-dashboard-container .admin-inline-reset-btn {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  /* Labeled date field (fills the otherwise blank date control) */
+  .admin-dashboard-container .admin-inline-date-field {
+    display: block;
+    position: relative;
+    min-width: 0;
+  }
+
+  .admin-dashboard-container .admin-inline-date-label {
+    display: block;
+    position: absolute;
+    left: 0.7rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #64748b;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .admin-dashboard-container .admin-inline-date-field input[type="date"].admin-inline-select {
+    padding-left: 4.9rem;
+  }
+
+  /* Notification dropdown: centered on screen, never clipped on the left */
+  .admin-dashboard-container .admin-notif-dropdown {
+    position: fixed !important;
+    top: 72px !important;
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+    width: min(340px, calc(100vw - 1.5rem)) !important;
+    max-width: calc(100vw - 1.5rem) !important;
+  }
+}

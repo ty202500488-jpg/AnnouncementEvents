@@ -208,6 +208,11 @@
   gap: 1.25rem;
 }
 
+/* Mobile-only save bar (hidden on desktop) */
+.system-settings-page .mobile-save-bar {
+  display: none;
+}
+
 /* Settings Navigation Bar */
 .system-settings-page .settings-nav {
   background: #ffffff;
@@ -714,8 +719,28 @@
     align-items: stretch;
   }
 
+  /* Remove the 320px flex-basis that became a huge vertical gap in column layout */
+  .system-settings-page .header-title-area {
+    flex: 0 0 auto;
+  }
+
+  .system-settings-page .settings-header {
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    padding-bottom: 0.75rem;
+  }
+
+  /* Save button moves below the form on mobile */
   .system-settings-page .header-actions {
-    justify-content: flex-end;
+    display: none;
+  }
+
+  .system-settings-page .mobile-save-bar {
+    display: flex;
+  }
+
+  .system-settings-page .mobile-save-bar .btn {
+    width: 100%;
   }
 
   .system-settings-page .form-row {

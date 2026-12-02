@@ -839,3 +839,11 @@ MODALS (STRICTLY SCOPED)
     align-items: flex-start;
   }
 }
+@media (max-width: 640px) {
+  .archives-page {
+    gap: 0.85rem;
+  }
+  .archives-page .archives-header {
+    gap: 0.6rem;
+  }
+}

@@ -283,10 +283,10 @@ const Archives = () => {
               <i className="fa-solid fa-house" aria-hidden="true"></i>
               <Link to="/admin">Home</Link>
               <span className="archives-breadcrumb-separator">/</span>
-              <span className="archives-breadcrumb-current">Archives</span>
+              <span className="archives-breadcrumb-current">Archived Records</span>
             </nav>
             <div>
-              <h1 className="archives-title">Archives</h1>
+              <h1 className="archives-title">Archived Records</h1>
             </div>
           </div>
 
