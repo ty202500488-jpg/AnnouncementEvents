@@ -1521,6 +1521,26 @@ const SystemSettings = () => {
               </section>
             )}
           </main>
+
+          {/* Mobile-only Save button (desktop uses the header button) */}
+          <div className="mobile-save-bar">
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleSaveSettings}
+              disabled={!isDirty || saving}
+            >
+              {saving ? (
+                <>
+                  <i className="fa-solid fa-circle-notch fa-spin"></i> Saving...
+                </>
+              ) : (
+                <>
+                  <i className="fa-solid fa-floppy-disk"></i> Save Changes
+                </>
+              )}
+            </button>
+          </div>
         </div>
 
         {/* PART 4.4: SCHOOL YEAR SWITCHING CONFIRMATION MODAL */}

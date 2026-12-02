@@ -331,6 +331,7 @@ const AdminLayout = ({ children, headerCenter = null, fullBleed = false }) => {
 
               {showNotifDropdown && (
                 <div
+                  className="admin-notif-dropdown"
                   style={{
                     position: 'absolute',
                     top: 'calc(100% + 0.5rem)',

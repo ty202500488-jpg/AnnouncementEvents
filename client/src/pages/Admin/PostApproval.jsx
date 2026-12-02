@@ -437,17 +437,20 @@ const PostApproval = () => {
               </select>
             )}
 
-            <input
-              type="date"
-              className="admin-inline-select"
-              value={submissionDateFilter}
-              aria-label="Filter by submission date"
-              onChange={(e) => {
-                setSubmissionDateFilter(e.target.value);
-                setPagination(prev => ({ ...prev, page: 1 }));
-              }}
-              title="Filter by Submission Date"
-            />
+            <label className="admin-inline-date-field">
+              <span className="admin-inline-date-label">Submitted</span>
+              <input
+                type="date"
+                className="admin-inline-select"
+                value={submissionDateFilter}
+                aria-label="Filter by submission date"
+                onChange={(e) => {
+                  setSubmissionDateFilter(e.target.value);
+                  setPagination(prev => ({ ...prev, page: 1 }));
+                }}
+                title="Filter by Submission Date"
+              />
+            </label>
 
             <select 
               className="admin-inline-select"
