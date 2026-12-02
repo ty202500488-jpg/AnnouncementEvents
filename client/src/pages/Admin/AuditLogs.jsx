@@ -538,92 +538,94 @@ const AuditLogs = () => {
               <span className="admin-table-matching">{totalRecords} Matching</span>
             </div>
 
-            <table className="audit-logs-table">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>User</th>
-                  <th>Action</th>
-                  <th>Module</th>
-                  <th>Description</th>
-                  <th>Status</th>
-                  <th className="text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {logs.map((log) => {
-                  const modulePrefix = log.module ? `[${log.module}] ` : '';
-                  const descriptionText = formatAuditDescription(log);
+            <div className="audit-table-scroll">
+              <table className="audit-logs-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>User</th>
+                    <th>Action</th>
+                    <th>Module</th>
+                    <th>Description</th>
+                    <th>Status</th>
+                    <th className="text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {logs.map((log) => {
+                    const modulePrefix = log.module ? `[${log.module}] ` : '';
+                    const descriptionText = formatAuditDescription(log);
 
-                  const isPostArchiveLog =
-                    String(log.action || '').toLowerCase().includes('archive') &&
-                    ['post', 'announcement', 'event'].includes(String(log.target_type || '').toLowerCase());
-                  const canDeleteArchivedPost = Boolean(log.target_post_id && log.target_post_is_archived);
-                  const alreadyPurgedPost = isPostArchiveLog && !log.target_post_id;
+                    const isPostArchiveLog =
+                      String(log.action || '').toLowerCase().includes('archive') &&
+                      ['post', 'announcement', 'event'].includes(String(log.target_type || '').toLowerCase());
+                    const canDeleteArchivedPost = Boolean(log.target_post_id && log.target_post_is_archived);
+                    const alreadyPurgedPost = isPostArchiveLog && !log.target_post_id;
 
-                  return (
-                    <tr key={log.id} className="audit-logs-row">
-                      <td className="cell-nowrap cell-timestamp">
-                        {new Date(log.created_at).toLocaleString('en-US', {
-                          month: 'short',
-                          day: '2-digit',
-                          year: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </td>
-                      <td>
-                        <div className="audit-user-cell">
-                          <span className="audit-user-name">{log.actor_label || 'System'}</span>
-                          <span className="audit-user-role">@{String(log.actor_role || 'system').toLowerCase()}</span>
-                        </div>
-                      </td>
-                      <td className="cell-action">
-                        <span className="audit-action-pill">{log.action}</span>
-                        {alreadyPurgedPost && (
-                          <span className="audit-purged-tag">Deleted</span>
-                        )}
-                      </td>
-                      <td>
-                        <span className="audit-module-text">{log.module || 'system'}</span>
-                      </td>
-                      <td className="cell-description" title={`${modulePrefix}${descriptionText}`}>
-                        <span className="audit-desc-text">{descriptionText}</span>
-                      </td>
-                      <td className="cell-nowrap">
-                        <span className={`audit-logs-badge ${renderBadgeClass(log.outcome || log.status)}`}>
-                          {log.outcome || log.status || 'SUCCESS'}
-                        </span>
-                      </td>
-                      <td className="text-right cell-nowrap">
-                        <div className="admin-action-pill-group">
-                          <button
-                            type="button"
-                            className="admin-action-icon is-view"
-                            onClick={() => handleOpenDetails(log)}
-                            title="View Audit Record Details"
-                            aria-label="View Audit Record Details"
-                          >
-                            <i className="fa-solid fa-eye"></i>
-                          </button>
-                          {canDeleteArchivedPost && (
+                    return (
+                      <tr key={log.id} className="audit-logs-row">
+                        <td className="cell-nowrap cell-timestamp">
+                          {new Date(log.created_at).toLocaleString('en-US', {
+                            month: 'short',
+                            day: '2-digit',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </td>
+                        <td>
+                          <div className="audit-user-cell">
+                            <span className="audit-user-name">{log.actor_label || 'System'}</span>
+                            <span className="audit-user-role">@{String(log.actor_role || 'system').toLowerCase()}</span>
+                          </div>
+                        </td>
+                        <td className="cell-action">
+                          <span className="audit-action-pill">{log.action}</span>
+                          {alreadyPurgedPost && (
+                            <span className="audit-purged-tag">Deleted</span>
+                          )}
+                        </td>
+                        <td>
+                          <span className="audit-module-text">{log.module || 'system'}</span>
+                        </td>
+                        <td className="cell-description" title={`${modulePrefix}${descriptionText}`}>
+                          <span className="audit-desc-text">{descriptionText}</span>
+                        </td>
+                        <td className="cell-nowrap">
+                          <span className={`audit-logs-badge ${renderBadgeClass(log.outcome || log.status)}`}>
+                            {log.outcome || log.status || 'SUCCESS'}
+                          </span>
+                        </td>
+                        <td className="text-right cell-nowrap">
+                          <div className="admin-action-pill-group">
                             <button
                               type="button"
-                              className="admin-action-icon is-danger"
-                              onClick={() => setPostToDelete(log)}
-                              title="Permanently delete this archived post and notify creator"
-                              aria-label="Delete archived post"
+                              className="admin-action-icon is-view"
+                              onClick={() => handleOpenDetails(log)}
+                              title="View Audit Record Details"
+                              aria-label="View Audit Record Details"
                             >
-                              <i className="fa-solid fa-trash-can"></i>
+                              <i className="fa-solid fa-eye"></i>
                             </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                            {canDeleteArchivedPost && (
+                              <button
+                                type="button"
+                                className="admin-action-icon is-danger"
+                                onClick={() => setPostToDelete(log)}
+                                title="Permanently delete this archived post and notify creator"
+                                aria-label="Delete archived post"
+                              >
+                                <i className="fa-solid fa-trash-can"></i>
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
 
             {/* ==================== INTEGRATED PAGINATION BAR ==================== */}
             {!loading && logs.length > 0 && (

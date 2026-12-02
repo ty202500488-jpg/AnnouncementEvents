@@ -105,7 +105,7 @@
   font-weight: 700;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   white-space: normal;
-  word-break: break-word;
+  overflow-wrap: break-word;
   line-height: 1.35;
   max-width: 100%;
 }
@@ -365,8 +365,31 @@
   background: #ffffff;
   border-radius: 0.75rem;
   border: 1px solid #e2e8f0;
-  overflow-x: auto;
+  overflow: hidden;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+}
+
+/* Only the table scrolls sideways, so the card head and pagination stay in place.
+   The admin shell hides scrollbars globally; bring back a thin one as a scroll cue. */
+.audit-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin !important;
+}
+
+.audit-table-scroll::-webkit-scrollbar {
+  display: block !important;
+  height: 6px !important;
+}
+
+.audit-table-scroll::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 4px;
+}
+
+.audit-table-scroll::-webkit-scrollbar-track {
+  background-color: #f8fafc;
 }
 
 .audit-logs-table {
@@ -707,4 +730,25 @@
   .modal-grid { grid-template-columns: 1fr; }
   .filter-group { width: 100%; }
   .audit-select, .search-input { width: 100%; }
+
+  /* Filter bar: the reset button sits inline at the end of the last dropdown row
+     instead of taking the shared full-width row. Taking 2rem off each dropdown's
+     basis leaves room for the 36px button; flex-grow then fills every row. */
+  .admin-dashboard-container .audit-logs-page .admin-inline-filter-row {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .admin-dashboard-container .audit-logs-page .admin-inline-search {
+    flex: 1 1 100%;
+  }
+
+  .admin-dashboard-container .audit-logs-page .admin-inline-select {
+    flex: 1 1 calc(50% - 2rem);
+  }
+
+  .admin-dashboard-container .audit-logs-page .admin-inline-reset-btn {
+    flex: 0 0 36px;
+    width: 36px;
+  }
 }

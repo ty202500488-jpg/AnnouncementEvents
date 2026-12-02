@@ -1608,6 +1608,35 @@
 }
 
 /* ====================================================
+   ACCOUNT RECOVERY MODAL ACTIONS
+   Compact Cancel / submit buttons with single-line labels, side by side on
+   every screen size (equal widths when they fit). Scoped to this modal because
+   .step-actions-row and the auth button classes are shared across the
+   login and registration flow.
+   ==================================================== */
+.auth-page-root .auth-recovery-modal form {
+  /* The card centers its children, so without this the form would shrink to
+     the width of the compact button row and narrow the inputs with it. */
+  width: 100%;
+}
+
+.auth-page-root .auth-recovery-modal .step-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.auth-page-root .auth-recovery-modal .step-actions-row .btn-auth-secondary,
+.auth-page-root .auth-recovery-modal .step-actions-row .btn-auth-submit {
+  flex: 1 1 0;
+  width: auto;
+  margin-top: 0;
+  padding: 0.6rem 1rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+/* ====================================================
    RESPONSIVENESS & ACCESSIBILITY
    ==================================================== */
 @media (max-width: 580px) {
