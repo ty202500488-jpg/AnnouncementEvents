@@ -5,10 +5,13 @@ import QRCheckInScanner from '../../assets/components/QRCheckInScanner';
 import {
   EventPostMeta,
   EventPostActionBar,
-  EventRegisterButton,
+  EventAttendanceButton,
+  EventDetailsModal,
   PostOwnerActionMenu,
   ExpandablePostText,
   PostEditDeleteModals,
+  CancelRegistrationModal,
+  PortalToast,
   applyEventRegistrationUpdate,
   updatePostRequest,
   deletePostRequest,
@@ -28,8 +31,17 @@ export default function MyEvents() {
   const [submittingPost, setSubmittingPost] = useState(false);
   const [deletingPost, setDeletingPost] = useState(null);
   const [registeringModalEvent, setRegisteringModalEvent] = useState(null);
+  const [selectedEvent, setSelectedEvent] = useState(null);
   const [scannerEvent, setScannerEvent] = useState(null);
+  const [cancellingEvent, setCancellingEvent] = useState(null);
+  const [isCancelling, setIsCancelling] = useState(false);
+  const [toast, setToast] = useState(null);
   const token = localStorage.getItem('token');
+
+  const showToast = (title, message, type = 'success') => {
+    setToast({ title, message, type });
+    setTimeout(() => setToast(null), 3500);
+  };
 
   const handleOpenEditPost = (item) => {
     setEditingPost(item);
@@ -124,9 +136,14 @@ export default function MyEvents() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [scannerEvent]);
 
-  const handleCancelRegistration = async (eventId) => {
-    if (!window.confirm('Are you sure you want to cancel your registration for this event?')) return;
+  const handleCancelRegistration = (eventItem) => {
+    setCancellingEvent(eventItem);
+  };
 
+  const confirmCancelRegistration = async () => {
+    if (!cancellingEvent) return;
+    const eventId = cancellingEvent.id;
+    setIsCancelling(true);
     try {
       const storedUser = localStorage.getItem('user');
       const parsedUser = storedUser ? JSON.parse(storedUser) : {};
@@ -143,9 +160,18 @@ export default function MyEvents() {
 
       if (response.ok) {
         setMyEvents(prev => prev.filter(ev => ev.id !== eventId));
+        setSelectedEvent(prev => (prev?.id === eventId ? null : prev));
+        showToast('Unregistered', `Cancelled registration for "${cancellingEvent.title || 'event'}".`, 'success');
+      } else {
+        const errData = await response.json().catch(() => ({}));
+        showToast('Cancel Failed', errData.message || 'Could not cancel registration.', 'error');
       }
     } catch (err) {
       console.error('Failed to cancel event registration', err);
+      showToast('Network Error', 'Failed to cancel event registration.', 'error');
+    } finally {
+      setIsCancelling(false);
+      setCancellingEvent(null);
     }
   };
 
@@ -257,7 +283,7 @@ export default function MyEvents() {
                   }}
                 >
                   {/* Post Header */}
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 1rem 0.875rem 1rem' }}>
+                  <div className="my-events-card-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', padding: '0 1rem 0.875rem 1rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
                       <div 
                         style={{ 
@@ -381,7 +407,7 @@ export default function MyEvents() {
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
+                    <div className="my-events-card-header-actions" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
                       {item.is_owner && (
                         <PostOwnerActionMenu
                           isOpen={activeMenuKey === (item.id || item.event_id)}
@@ -396,30 +422,36 @@ export default function MyEvents() {
                           }}
                         />
                       )}
-                      <EventRegisterButton
+                      <EventAttendanceButton
                         isRegistered={Boolean(item.is_registered)}
                         registrationStatus={item.registration_status || 'Registered'}
-                        requiresRegistration={item.requires_registration !== false}
-                        registeredCount={currentRegistered}
-                        capacity={item.max_capacity || item.capacity}
+                        attendanceStatus={item.attendance_status}
+                        attendanceOpenTime={item.attendance_open_time}
+                        attendanceCloseTime={item.attendance_close_time}
                         userAttendanceStatus={item.user_attendance_status}
-                        onToggleRegister={
-                          isUpcoming
-                            ? () => {
-                                if (String(item.registration_status || '').toLowerCase() === 'rejected') {
-                                  setRegisteringModalEvent(item);
-                                } else {
-                                  handleCancelRegistration(item.id);
-                                }
-                              }
+                        userCheckinTime={item.user_checkin_time}
+                        onScanAttendance={
+                          item.is_registered && item.attendance_status === 'ACTIVE'
+                            ? () => setScannerEvent(item)
                             : null
                         }
                       />
                     </div>
                   </div>
 
-                  {/* Post Content & Media */}
-                  <div style={{ padding: postImage ? '0.25rem 1rem 0.75rem 1rem' : '0.5rem 1rem 1rem 1rem' }}>
+                  {/* Post Content & Media (click to open full event details & unregister) */}
+                  <div
+                    onClick={() => setSelectedEvent(item)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedEvent(item);
+                      }
+                    }}
+                    style={{ padding: postImage ? '0.25rem 1rem 0.75rem 1rem' : '0.5rem 1rem 1rem 1rem', cursor: 'pointer' }}
+                  >
                     <h3 style={{ fontWeight: 800, color: '#16162b', fontSize: postImage ? '1.0625rem' : '1.125rem', lineHeight: 1.35, margin: 0, ...(postImage ? {} : { textTransform: 'uppercase', letterSpacing: '0.01em' }) }}>
                       {item.title}
                     </h3>
@@ -429,16 +461,20 @@ export default function MyEvents() {
                     />
                   </div>
                   {postImage && (
-                    <div style={{
-                      backgroundColor: '#0f172a',
-                      width: '100%',
-                      maxHeight: '450px',
-                      overflow: 'hidden',
-                      display: 'flex',
-                      justifyContent: 'center',
-                      alignItems: 'center',
-                      position: 'relative'
-                    }}>
+                    <div
+                      onClick={() => setSelectedEvent(item)}
+                      style={{
+                        backgroundColor: '#0f172a',
+                        width: '100%',
+                        maxHeight: '450px',
+                        overflow: 'hidden',
+                        display: 'flex',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        position: 'relative',
+                        cursor: 'pointer'
+                      }}
+                    >
                       <img
                         src={postImage}
                         alt={item.title}
@@ -466,7 +502,7 @@ export default function MyEvents() {
                             if (String(item.registration_status || '').toLowerCase() === 'rejected') {
                               setRegisteringModalEvent(item);
                             } else {
-                              handleCancelRegistration(item.id);
+                              handleCancelRegistration(item);
                             }
                           }
                         : null
@@ -477,6 +513,7 @@ export default function MyEvents() {
                         : null
                     }
                     hideRegisterAction
+                    hideAttendanceAction
                   />
                 </article>
               );
@@ -553,6 +590,31 @@ export default function MyEvents() {
         onCloseDelete={() => setDeletingPost(null)}
         onConfirmDelete={handleDeletePost}
       />
+      <EventDetailsModal
+        event={selectedEvent}
+        skipCancelConfirm
+        onClose={() => setSelectedEvent(null)}
+        onToggleRegister={
+          selectedEvent &&
+          !(selectedEvent.event_date && new Date(selectedEvent.event_date) < new Date(new Date().setHours(0, 0, 0, 0)))
+            ? () => {
+                if (String(selectedEvent.registration_status || '').toLowerCase() === 'rejected') {
+                  setRegisteringModalEvent(selectedEvent);
+                  setSelectedEvent(null);
+                } else {
+                  handleCancelRegistration(selectedEvent);
+                }
+              }
+            : null
+        }
+      />
+      <CancelRegistrationModal
+        event={cancellingEvent}
+        submitting={isCancelling}
+        onClose={() => setCancellingEvent(null)}
+        onConfirm={confirmCancelRegistration}
+      />
+      <PortalToast toast={toast} onClose={() => setToast(null)} />
     </DashboardLayout>
   );
 }

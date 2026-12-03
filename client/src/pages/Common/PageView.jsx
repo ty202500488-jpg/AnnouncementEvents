@@ -2,7 +2,7 @@
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import '../styles/PageView.css';
 import '../styles/StudentDashboard.css';
-import { PortalNavbar, PortalMobileBottomNav, buildPortalProfileMenuItems, EventPostMeta, EventPostActionBar, EventRegisterButton, EventViewRegistrationsButton, PostAudienceBadge, getInitials, applyEventRegistrationUpdate, ExpandablePostText } from '../../assets/components/PortalShellElements';
+import { PortalNavbar, PortalMobileBottomNav, buildPortalProfileMenuItems, EventPostMeta, EventPostActionBar, EventDetailsModal, EventRegisterButton, EventViewRegistrationsButton, PostAudienceBadge, getInitials, applyEventRegistrationUpdate, ExpandablePostText } from '../../assets/components/PortalShellElements';
 import EventRegistrationModal from '../../assets/components/EventRegistrationModal';
 import EventRegistrationsManagerModal from '../../assets/components/EventRegistrationsManagerModal';
 import { formatPostTimestamp } from '../../utils/dateUtils';
@@ -22,6 +22,7 @@ export default function PageView({ role = 'guest' }) {
   const [isSubmittingFollow, setIsSubmittingFollow] = useState(false);
   const [registeringEventId, setRegisteringEventId] = useState(null);
   const [registeringModalEvent, setRegisteringModalEvent] = useState(null);
+  const [selectedEventModal, setSelectedEventModal] = useState(null);
   const [viewingRegistrationsEvent, setViewingRegistrationsEvent] = useState(null);
   const [activeMenuId, setActiveMenuId] = useState(null);
   const [editingPost, setEditingPost] = useState(null);
@@ -828,7 +829,13 @@ export default function PageView({ role = 'guest' }) {
                     </div>
 
                     {/* 2. FEED-STYLE MEDIA / CONTENT CONTAINER */}
-                    <div style={{ padding: postImage ? '0.25rem 1rem 0.75rem 1rem' : '0.5rem 1rem 1rem 1rem' }}>
+                    <div
+                      onClick={isEvent ? () => setSelectedEventModal(item) : undefined}
+                      style={{
+                        padding: postImage ? '0.25rem 1rem 0.75rem 1rem' : '0.5rem 1rem 1rem 1rem',
+                        cursor: isEvent ? 'pointer' : 'default',
+                      }}
+                    >
                       {item.title && (
                         <h3 style={{ fontWeight: 800, color: '#16162b', fontSize: postImage ? '1.0625rem' : '1.125rem', lineHeight: 1.35, margin: 0, ...(postImage ? {} : { textTransform: 'uppercase', letterSpacing: '0.01em' }) }}>
                           {item.title}
@@ -841,6 +848,7 @@ export default function PageView({ role = 'guest' }) {
                     </div>
                     {postImage && (
                       <div
+                        onClick={isEvent ? () => setSelectedEventModal(item) : undefined}
                         style={{
                           backgroundColor: '#0f172a',
                           width: '100%',
@@ -850,6 +858,7 @@ export default function PageView({ role = 'guest' }) {
                           justifyContent: 'center',
                           alignItems: 'center',
                           position: 'relative',
+                          cursor: isEvent ? 'pointer' : 'default',
                         }}
                       >
                         <img
@@ -1146,6 +1155,21 @@ export default function PageView({ role = 'guest' }) {
           </div>
         </div>
       )}
+
+      <EventDetailsModal
+        event={selectedEventModal ? { ...selectedEventModal, department_name: page?.page_name, page_avatar_url: page?.avatar_url, department_code: page?.page_code } : null}
+        onClose={() => setSelectedEventModal(null)}
+        isRegistering={Boolean(selectedEventModal && registeringEventId === (selectedEventModal.id || selectedEventModal.post_id))}
+        onToggleRegister={
+          selectedEventModal && !(page?.is_owner || selectedEventModal.is_owner)
+            ? () => {
+                const target = selectedEventModal;
+                setSelectedEventModal(null);
+                handleEventRegister(target);
+              }
+            : null
+        }
+      />
 
       {registeringModalEvent && (
         <EventRegistrationModal

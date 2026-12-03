@@ -618,25 +618,6 @@ body {
     gap: 0.4rem;
     flex-shrink: 0;
   }
-  .btn-nav-ghost,
-  .landing-page-wrapper .btn-nav {
-    padding: 0.44rem 0.9rem;
-    font-size: 0.78rem;
-    line-height: 1.2;
-    white-space: nowrap;
-  }
-}
-
-@media (max-width: 380px) {
-  .logo-text {
-    font-size: 0.9rem;
-  }
-  .btn-nav-ghost,
-  .landing-page-wrapper .btn-nav {
-    padding: 0.4rem 0.75rem;
-    font-size: 0.74rem;
-    line-height: 1.2;
-  }
 }
 
 .landing-page-wrapper .btn-nav {
@@ -662,6 +643,28 @@ body {
     box-shadow 0.2s ease,
     border-color 0.2s ease;
   animation: navRightEnter 0.7s 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@media (max-width: 768px) {
+  .landing-page-wrapper .btn-nav-ghost,
+  .landing-page-wrapper .btn-nav {
+    padding: 0.44rem 0.9rem;
+    font-size: 0.78rem;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 380px) {
+  .logo-text {
+    font-size: 0.9rem;
+  }
+  .landing-page-wrapper .btn-nav-ghost,
+  .landing-page-wrapper .btn-nav {
+    padding: 0.4rem 0.75rem;
+    font-size: 0.74rem;
+    line-height: 1.2;
+  }
 }
 
 .landing-page-wrapper .btn-nav::before {

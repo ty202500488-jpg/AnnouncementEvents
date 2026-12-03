@@ -50,8 +50,19 @@ export function buildPortalProfileMenuItems({
       ? '/staff/settings'
       : '/student/settings';
 
+  const myEventsItem = !isMyPage
+    ? [
+        {
+          label: 'My Events',
+          href: isStaff ? '/staff/my-events' : '/student/my-events',
+          icon: 'fa-solid fa-calendar-check',
+        },
+      ]
+    : [];
+
   items.push(
     ...extraItems,
+    ...myEventsItem,
     {
       label: 'Following',
       href: followingHref,
@@ -1588,17 +1599,42 @@ export function EventDetailsModal({
   onClose,
   onToggleRegister,
   isRegistering = false,
+  skipCancelConfirm = false,
 }) {
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
+
+  useEffect(() => {
+    setConfirmingCancel(false);
+  }, [event]);
+
   useEffect(() => {
     if (!event) return undefined;
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose?.();
+      if (e.key === 'Escape') {
+        if (confirmingCancel) setConfirmingCancel(false);
+        else onClose?.();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [event, onClose]);
+  }, [event, onClose, confirmingCancel]);
 
   if (!event) return null;
+
+  const statusLower = String(event.registration_status || '').toLowerCase();
+  const isCurrentlyRegistered =
+    Boolean(event.is_registered) ||
+    statusLower === 'registered' ||
+    statusLower === 'pending';
+
+  const handleRegisterButtonClick = () => {
+    if (!onToggleRegister) return;
+    if (isCurrentlyRegistered && !skipCancelConfirm) {
+      setConfirmingCancel(true);
+      return;
+    }
+    onToggleRegister();
+  };
 
   const deptName = event.department_name || event.page_name || 'University Event';
   const postImage = event.image_url || event.image || null;
@@ -1761,13 +1797,23 @@ export function EventDetailsModal({
             requiresRegistration={event.requires_registration !== false}
             registeredCount={currentRegistered}
             capacity={event.max_capacity || event.capacity}
+            userAttendanceStatus={event.user_attendance_status}
             isRegistering={isRegistering}
-            onToggleRegister={onToggleRegister}
+            onToggleRegister={onToggleRegister ? handleRegisterButtonClick : null}
             compactOnMobile={false}
             solidPrimary
           />
         </div>
       </div>
+      <CancelRegistrationModal
+        event={confirmingCancel ? event : null}
+        submitting={isRegistering}
+        onClose={() => setConfirmingCancel(false)}
+        onConfirm={async () => {
+          await onToggleRegister?.();
+          setConfirmingCancel(false);
+        }}
+      />
     </div>,
     document.body
   );
@@ -1883,6 +1929,161 @@ export function EventViewRegistrationsButton({
 }
 
 /**
+ * Compact header/action-bar attendance button (Attendance / Present / Scheduled / Closed).
+ */
+export function EventAttendanceButton({
+  isRegistered = false,
+  registrationStatus = null,
+  attendanceStatus = undefined,
+  attendanceOpenTime = null,
+  attendanceCloseTime = null,
+  userAttendanceStatus = null,
+  userCheckinTime = null,
+  onScanAttendance = null,
+  compactOnMobile = true,
+}) {
+  const effectiveStatus = registrationStatus || (isRegistered ? 'Registered' : null);
+  const normStatus = String(effectiveStatus || '').toLowerCase();
+  const isConfirmed = normStatus === 'registered' || normStatus === 'attended';
+  const responsiveBtnClass = compactOnMobile ? 'event-action-responsive-btn' : undefined;
+  const responsiveLabelClass = compactOnMobile ? 'event-action-responsive-label' : undefined;
+
+  const attendanceBtn =
+    attendanceStatus !== undefined
+      ? getAttendanceButtonState({
+          attendanceStatus,
+          attendanceOpenTime,
+          attendanceCloseTime,
+          userAttendanceStatus,
+          registrationStatus: effectiveStatus,
+        })
+      : null;
+
+  const parsedCheckinDate = userCheckinTime ? new Date(userCheckinTime) : null;
+  const formattedCheckinTime =
+    parsedCheckinDate && !Number.isNaN(parsedCheckinDate.getTime())
+      ? parsedCheckinDate.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+      : '';
+
+  if (attendanceBtn?.visible) {
+    if (attendanceBtn.mode === 'PRESENT') {
+      return (
+        <span
+          className={responsiveBtnClass}
+          title={
+            formattedCheckinTime
+              ? `Attendance recorded at ${formattedCheckinTime}`
+              : attendanceBtn.tooltip
+          }
+          aria-label="Present"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.35rem',
+            padding: '0.45rem 0.8rem',
+            borderRadius: '0.5rem',
+            backgroundColor: '#ecfdf5',
+            color: '#047857',
+            border: '1px solid #a7f3d0',
+            fontSize: '0.8rem',
+            fontWeight: 700,
+          }}
+        >
+          <i className="fa-solid fa-circle-check" aria-hidden="true"></i>
+          <span className={responsiveLabelClass}>Present</span>
+        </span>
+      );
+    }
+
+    if (attendanceBtn.mode === 'ACTIVE') {
+      return (
+        <button
+          type="button"
+          className={responsiveBtnClass}
+          onClick={onScanAttendance || undefined}
+          disabled={!onScanAttendance}
+          title={attendanceBtn.tooltip || 'Scan QR Attendance'}
+          aria-label="Attendance"
+          style={{
+            backgroundColor: '#8c1030',
+            color: '#ffffff',
+            border: '1px solid #8c1030',
+            padding: '0.45rem 0.875rem',
+            borderRadius: '0.5rem',
+            fontSize: '0.8rem',
+            fontWeight: 700,
+            cursor: onScanAttendance ? 'pointer' : 'not-allowed',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.35rem',
+          }}
+        >
+          <i className="fa-solid fa-qrcode" aria-hidden="true"></i>
+          <span className={responsiveLabelClass}>Attendance</span>
+        </button>
+      );
+    }
+
+    return (
+      <button
+        type="button"
+        className={responsiveBtnClass}
+        disabled
+        title={attendanceBtn.tooltip}
+        aria-label={attendanceBtn.label}
+        style={{
+          backgroundColor: '#f1f5f9',
+          color: '#64748b',
+          border: '1px solid #cbd5e1',
+          padding: '0.45rem 0.875rem',
+          borderRadius: '0.5rem',
+          fontSize: '0.8rem',
+          fontWeight: 600,
+          cursor: 'not-allowed',
+          opacity: 0.7,
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '0.35rem',
+        }}
+      >
+        <i className={`fa-solid ${attendanceBtn.mode === 'SCHEDULED' ? 'fa-clock' : 'fa-lock'}`} aria-hidden="true"></i>
+        <span className={responsiveLabelClass}>{attendanceBtn.label}</span>
+      </button>
+    );
+  }
+
+  if (onScanAttendance && isConfirmed) {
+    return (
+      <button
+        type="button"
+        className={responsiveBtnClass}
+        onClick={onScanAttendance}
+        title="Scan Attendance"
+        aria-label="Scan Attendance"
+        style={{
+          backgroundColor: '#ffffff',
+          color: '#475569',
+          border: '1px solid #e2e8f0',
+          padding: '0.45rem 0.875rem',
+          borderRadius: '0.5rem',
+          fontSize: '0.8rem',
+          fontWeight: 600,
+          cursor: 'pointer',
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '0.35rem',
+        }}
+      >
+        <i className="fa-solid fa-qrcode" aria-hidden="true"></i>
+        <span className={responsiveLabelClass}>Scan Attendance</span>
+      </button>
+    );
+  }
+
+  return null;
+}
+
+/**
  * Consistent action bar for event posts (Register / Pending / Unregister + Scan Attendance + Staff View Registrations).
  */
 export function EventPostActionBar({
@@ -1899,6 +2100,7 @@ export function EventPostActionBar({
   onScanAttendance = null,
   onViewRegistrations = null,
   hideRegisterAction = false,
+  hideAttendanceAction = false,
   hideViewRegistrations = false,
   attendanceStatus = undefined,
   attendanceOpenTime = null,
@@ -1911,7 +2113,7 @@ export function EventPostActionBar({
   const isConfirmed = normStatus === 'registered' || normStatus === 'attended';
   const isRejected = normStatus === 'rejected';
   const attendanceBtn =
-    attendanceStatus !== undefined
+    !hideAttendanceAction && attendanceStatus !== undefined
       ? getAttendanceButtonState({
           attendanceStatus,
           attendanceOpenTime,
@@ -1942,19 +2144,13 @@ export function EventPostActionBar({
 
   const hasBottomActions =
     (!hideRegisterAction && Boolean(onToggleRegister)) ||
-    Boolean(onScanAttendance && isConfirmed) ||
-    Boolean(attendanceBtn?.visible) ||
+    (!hideAttendanceAction && Boolean(onScanAttendance && isConfirmed)) ||
+    (!hideAttendanceAction && Boolean(attendanceBtn?.visible)) ||
     (!hideViewRegistrations && Boolean(onViewRegistrations && isOwner));
 
   if (!hasBottomActions && !(isRejected && rejectionReason)) {
     return null;
   }
-
-  const parsedCheckinDate = userCheckinTime ? new Date(userCheckinTime) : null;
-  const formattedCheckinTime =
-    parsedCheckinDate && !Number.isNaN(parsedCheckinDate.getTime())
-      ? parsedCheckinDate.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-      : '';
 
   return (
     <div
@@ -1976,139 +2172,62 @@ export function EventPostActionBar({
             border: '1px solid #fecdd3',
             color: '#9f1239',
             fontSize: '0.78rem',
+            lineHeight: 1.4,
+            wordBreak: 'break-word',
           }}
         >
-          <strong>Registration Declined:</strong> {rejectionReason}
+          <strong style={{ backgroundColor: 'transparent', color: '#881337' }}>Registration Declined:</strong>{' '}
+          {rejectionReason}
         </div>
       )}
 
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'flex-start',
-          gap: '0.5rem',
-          flexWrap: 'wrap',
-        }}
-      >
-        {!hideViewRegistrations && isOwner && (
-          <EventViewRegistrationsButton
-            registeredCount={registeredCount}
-            capacity={capacity}
-            pendingCount={pendingCount}
-            onViewRegistrations={onViewRegistrations}
-          />
-        )}
+      {hasBottomActions && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'flex-start',
+            gap: '0.5rem',
+            flexWrap: 'wrap',
+          }}
+        >
+          {!hideViewRegistrations && isOwner && (
+            <EventViewRegistrationsButton
+              registeredCount={registeredCount}
+              capacity={capacity}
+              pendingCount={pendingCount}
+              onViewRegistrations={onViewRegistrations}
+            />
+          )}
 
-        {attendanceBtn?.visible ? (
-          attendanceBtn.mode === 'PRESENT' ? (
-            <span
-              title={
-                formattedCheckinTime
-                  ? `Attendance recorded at ${formattedCheckinTime}`
-                  : attendanceBtn.tooltip
-              }
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.4rem 0.75rem',
-                borderRadius: '0.5rem',
-                backgroundColor: '#ecfdf5',
-                color: '#047857',
-                border: '1px solid #a7f3d0',
-                fontSize: '0.8rem',
-                fontWeight: 700,
-              }}
-            >
-              <i className="fa-solid fa-circle-check"></i>
-              <span>Present</span>
-            </span>
-          ) : attendanceBtn.mode === 'ACTIVE' ? (
-            <button
-              type="button"
-              onClick={onScanAttendance || undefined}
-              disabled={!onScanAttendance}
-              title={attendanceBtn.tooltip}
-              style={{
-                backgroundColor: '#8c1030',
-                color: '#ffffff',
-                border: 'none',
-                padding: '0.45rem 0.875rem',
-                borderRadius: '0.5rem',
-                fontSize: '0.8125rem',
-                fontWeight: 700,
-                cursor: onScanAttendance ? 'pointer' : 'not-allowed',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-              }}
-            >
-              <i className="fa-solid fa-qrcode"></i>
-              <span>Attendance</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled
-              title={attendanceBtn.tooltip}
-              style={{
-                backgroundColor: '#f1f5f9',
-                color: '#64748b',
-                border: '1px solid #cbd5e1',
-                padding: '0.45rem 0.875rem',
-                borderRadius: '0.5rem',
-                fontSize: '0.8125rem',
-                fontWeight: 600,
-                cursor: 'not-allowed',
-                opacity: 0.7,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-              }}
-            >
-              <i className={`fa-solid ${attendanceBtn.mode === 'SCHEDULED' ? 'fa-clock' : 'fa-lock'}`}></i>
-              <span>{attendanceBtn.label}</span>
-            </button>
-          )
-        ) : (
-          onScanAttendance &&
-          isConfirmed && (
-            <button
-              type="button"
-              onClick={onScanAttendance}
-              style={{
-                backgroundColor: '#ffffff',
-                color: '#475569',
-                border: '1px solid #e2e8f0',
-                padding: '0.45rem 0.875rem',
-                borderRadius: '0.5rem',
-                fontSize: '0.8125rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-              }}
-            >
-              <i className="fa-solid fa-qrcode"></i> Scan Attendance
-            </button>
-          )
-        )}
+          {!hideAttendanceAction && (
+            <EventAttendanceButton
+              isRegistered={isRegistered}
+              registrationStatus={registrationStatus}
+              attendanceStatus={attendanceStatus}
+              attendanceOpenTime={attendanceOpenTime}
+              attendanceCloseTime={attendanceCloseTime}
+              userAttendanceStatus={userAttendanceStatus}
+              userCheckinTime={userCheckinTime}
+              onScanAttendance={onScanAttendance}
+              compactOnMobile={false}
+            />
+          )}
 
-        {!hideRegisterAction && (
-          <EventRegisterButton
-            isRegistered={isRegistered}
-            registrationStatus={registrationStatus}
-            requiresRegistration={requiresRegistration}
-            registeredCount={registeredCount}
-            capacity={capacity}
-            isRegistering={isRegistering}
-            onToggleRegister={onToggleRegister}
-            userAttendanceStatus={userAttendanceStatus}
-          />
-        )}
-      </div>
+          {!hideRegisterAction && (
+            <EventRegisterButton
+              isRegistered={isRegistered}
+              registrationStatus={registrationStatus}
+              requiresRegistration={requiresRegistration}
+              registeredCount={registeredCount}
+              capacity={capacity}
+              isRegistering={isRegistering}
+              onToggleRegister={onToggleRegister}
+              userAttendanceStatus={userAttendanceStatus}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -2717,5 +2836,136 @@ export function ExpandablePostText({
         )}
       </p>
     </div>
+  );
+}
+
+/**
+ * In-app confirmation modal for cancelling an event registration (replaces browser window.confirm).
+ */
+export function CancelRegistrationModal({
+  event,
+  submitting = false,
+  onClose,
+  onConfirm,
+}) {
+  if (!event || typeof document === 'undefined' || !document.body) return null;
+
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="cancel-reg-modal-title"
+      onClick={() => {
+        if (!submitting) onClose?.();
+      }}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 10000,
+        backgroundColor: 'rgba(15, 23, 42, 0.55)',
+        backdropFilter: 'blur(4px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '1rem',
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: '100%',
+          maxWidth: '400px',
+          backgroundColor: '#ffffff',
+          borderRadius: '1rem',
+          border: '1px solid #e2e8f0',
+          boxShadow: '0 20px 50px rgba(15, 23, 42, 0.22)',
+          overflow: 'hidden',
+        }}
+      >
+        <div style={{ padding: '1.25rem 1.25rem 1rem 1.25rem', display: 'flex', gap: '0.85rem', alignItems: 'flex-start' }}>
+          <div
+            style={{
+              width: '2.5rem',
+              height: '2.5rem',
+              borderRadius: '9999px',
+              backgroundColor: '#fff1f2',
+              color: '#be123c',
+              border: '1px solid #fecdd3',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+              fontSize: '1rem',
+            }}
+          >
+            <i className="fa-solid fa-calendar-xmark" aria-hidden="true"></i>
+          </div>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <h3
+              id="cancel-reg-modal-title"
+              style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#0f172a', lineHeight: 1.3 }}
+            >
+              Cancel Registration?
+            </h3>
+            <p style={{ margin: '0.35rem 0 0 0', fontSize: '0.84rem', color: '#475569', lineHeight: 1.45 }}>
+              Are you sure you want to unregister from{' '}
+              <strong style={{ color: '#0f172a' }}>{event.title || 'this event'}</strong>? Your slot will be released.
+            </p>
+          </div>
+        </div>
+
+        <div
+          style={{
+            padding: '0.85rem 1.25rem',
+            backgroundColor: '#f8fafc',
+            borderTop: '1px solid #e2e8f0',
+            display: 'flex',
+            justifyContent: 'flex-end',
+            gap: '0.5rem',
+          }}
+        >
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={onClose}
+            style={{
+              padding: '0.5rem 0.95rem',
+              borderRadius: '0.5rem',
+              border: '1px solid #cbd5e1',
+              backgroundColor: '#ffffff',
+              color: '#334155',
+              fontSize: '0.8125rem',
+              fontWeight: 600,
+              cursor: submitting ? 'not-allowed' : 'pointer',
+            }}
+          >
+            Keep Slot
+          </button>
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={onConfirm}
+            style={{
+              padding: '0.5rem 1rem',
+              borderRadius: '0.5rem',
+              border: 'none',
+              backgroundColor: '#be123c',
+              color: '#ffffff',
+              fontSize: '0.8125rem',
+              fontWeight: 700,
+              cursor: submitting ? 'not-allowed' : 'pointer',
+              opacity: submitting ? 0.7 : 1,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+            }}
+          >
+            {submitting && <i className="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>}
+            <span>{submitting ? 'Cancelling...' : 'Yes, Unregister'}</span>
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
   );
 }
