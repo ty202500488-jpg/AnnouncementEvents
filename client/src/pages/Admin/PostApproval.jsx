@@ -26,6 +26,13 @@ function formatCleanDateTime(value) {
   });
 }
 
+function toLocalIsoDate(d) {
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
 const PostApproval = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -34,10 +41,48 @@ const PostApproval = () => {
   const [activeTab, setActiveTab] = useState(searchParams.get('tab') || 'pending');
   const [contentTypeFilter, setContentTypeFilter] = useState('all'); // 'all', 'announcement', 'event'
   const [statusFilter, setStatusFilter] = useState('all');
-  const [submissionDateFilter, setSubmissionDateFilter] = useState('');
+  const [datePreset, setDatePreset] = useState('ALL');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [sortOrder, setSortOrder] = useState('oldest');
+
+  const handleDatePresetChange = (preset) => {
+    setDatePreset(preset);
+    setPagination(prev => ({ ...prev, page: 1 }));
+    if (preset === 'custom') return;
+    if (preset === 'ALL') {
+      setDateFrom('');
+      setDateTo('');
+      return;
+    }
+    const now = new Date();
+    const todayStr = toLocalIsoDate(now);
+    if (preset === 'today') {
+      setDateFrom(todayStr);
+      setDateTo(todayStr);
+    } else if (preset === '7d') {
+      const start = new Date(now);
+      start.setDate(now.getDate() - 6);
+      setDateFrom(toLocalIsoDate(start));
+      setDateTo(todayStr);
+    } else if (preset === '30d') {
+      const start = new Date(now);
+      start.setDate(now.getDate() - 29);
+      setDateFrom(toLocalIsoDate(start));
+      setDateTo(todayStr);
+    } else if (preset === 'this_month') {
+      const start = new Date(now.getFullYear(), now.getMonth(), 1);
+      setDateFrom(toLocalIsoDate(start));
+      setDateTo(todayStr);
+    } else if (preset === 'last_month') {
+      const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const end = new Date(now.getFullYear(), now.getMonth(), 0);
+      setDateFrom(toLocalIsoDate(start));
+      setDateTo(toLocalIsoDate(end));
+    }
+  };
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -101,7 +146,8 @@ const PostApproval = () => {
       tab: activeTab,
       type: contentTypeFilter,
       status: statusFilter,
-      submissionDate: submissionDateFilter,
+      dateFrom,
+      dateTo,
       search: debouncedSearch,
       sort: sortOrder,
       page: pagination.page,
@@ -145,7 +191,7 @@ const PostApproval = () => {
     } finally {
       setLoading(false);
     }
-  }, [activeTab, contentTypeFilter, statusFilter, submissionDateFilter, debouncedSearch, sortOrder, pagination.page, pagination.limit, navigate]);
+  }, [activeTab, contentTypeFilter, statusFilter, dateFrom, dateTo, debouncedSearch, sortOrder, pagination.page, pagination.limit, navigate]);
 
   useEffect(() => {
     fetchApprovalData();
@@ -437,20 +483,52 @@ const PostApproval = () => {
               </select>
             )}
 
-            <label className="admin-inline-date-field">
-              <span className="admin-inline-date-label">Submitted</span>
-              <input
-                type="date"
-                className="admin-inline-select"
-                value={submissionDateFilter}
-                aria-label="Filter by submission date"
-                onChange={(e) => {
-                  setSubmissionDateFilter(e.target.value);
-                  setPagination(prev => ({ ...prev, page: 1 }));
-                }}
-                title="Filter by Submission Date"
-              />
-            </label>
+            <select
+              id="pa-date-range-filter"
+              className="admin-inline-select"
+              value={datePreset}
+              onChange={(e) => handleDatePresetChange(e.target.value)}
+              aria-label="Filter by date range"
+            >
+              <option value="ALL">All Dates</option>
+              <option value="today">Today</option>
+              <option value="7d">Last 7 Days</option>
+              <option value="30d">Last 30 Days</option>
+              <option value="this_month">This Month</option>
+              <option value="last_month">Last Month</option>
+              <option value="custom">Custom Range</option>
+            </select>
+
+            {datePreset === 'custom' && (
+              <>
+                <input
+                  id="pa-date-from"
+                  type="date"
+                  className="admin-inline-select"
+                  value={dateFrom}
+                  max={dateTo || undefined}
+                  aria-label="Start date"
+                  title="Start date"
+                  onChange={(e) => {
+                    setDateFrom(e.target.value);
+                    setPagination(prev => ({ ...prev, page: 1 }));
+                  }}
+                />
+                <input
+                  id="pa-date-to"
+                  type="date"
+                  className="admin-inline-select"
+                  value={dateTo}
+                  min={dateFrom || undefined}
+                  aria-label="End date"
+                  title="End date"
+                  onChange={(e) => {
+                    setDateTo(e.target.value);
+                    setPagination(prev => ({ ...prev, page: 1 }));
+                  }}
+                />
+              </>
+            )}
 
             <select 
               className="admin-inline-select"
@@ -474,7 +552,9 @@ const PostApproval = () => {
                 setSearchQuery('');
                 setContentTypeFilter('all');
                 setStatusFilter('all');
-                setSubmissionDateFilter('');
+                setDatePreset('ALL');
+                setDateFrom('');
+                setDateTo('');
                 setSortOrder('oldest');
                 setPagination(prev => ({ ...prev, page: 1 }));
               }}
@@ -507,12 +587,6 @@ const PostApproval = () => {
               <p>{error}</p>
               <button type="button" className="btn-pa-primary" onClick={fetchApprovalData}>Retry</button>
             </div>
-          ) : items.length === 0 ? (
-            <div className="pa-empty-state">
-              <i className="fa-solid fa-circle-check pa-empty-icon pa-text-emerald"></i>
-              <h3>Review Queue Clear</h3>
-              <p>No pending submissions require administrative review at this time.</p>
-            </div>
           ) : (
             <div className="pa-table-responsive">
               <table className="pa-data-table">
@@ -529,7 +603,17 @@ const PostApproval = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {items.map(item => (
+                  {items.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} style={{ padding: 0, borderBottom: 'none' }}>
+                        <div className="pa-empty-state">
+                          <i className="fa-solid fa-circle-check pa-empty-icon pa-text-emerald"></i>
+                          <h3>Review Queue Clear</h3>
+                          <p>No pending submissions require administrative review at this time.</p>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : items.map(item => (
                     <tr key={`${item.type}-${item.id}`}>
                       <td>
                         <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#64748b', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>

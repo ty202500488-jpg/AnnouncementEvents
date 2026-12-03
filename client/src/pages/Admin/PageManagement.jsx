@@ -506,12 +506,6 @@ const PageManagement = () => {
               <p>{error}</p>
               <button type="button" className="btn-pm-primary" onClick={fetchPagesData}>Retry</button>
             </div>
-          ) : pagesList.length === 0 ? (
-            <div className="pm-empty-state">
-              <i className="fa-solid fa-layer-group empty-icon"></i>
-              <h3>No Pages Found</h3>
-              <p>No organization or departmental pages match your selected tab or search criteria.</p>
-            </div>
           ) : (
             <div className="table-responsive">
               <table className="pm-data-table">
@@ -528,7 +522,17 @@ const PageManagement = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {pagesList.map(page => (
+                  {pagesList.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} style={{ padding: 0, borderBottom: 'none' }}>
+                        <div className="pm-empty-state">
+                          <i className="fa-solid fa-layer-group empty-icon"></i>
+                          <h3>No Pages Found</h3>
+                          <p>No organization or departmental pages match your selected tab or search criteria.</p>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : pagesList.map(page => (
                     <tr key={page.id}>
                       <td>
                         <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#64748b', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>

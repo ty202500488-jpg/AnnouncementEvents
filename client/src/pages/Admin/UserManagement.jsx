@@ -741,12 +741,6 @@ const UserManagement = () => {
                 <p>{error}</p>
                 <button type="button" className="btn-um-primary" onClick={fetchTabData}>Retry</button>
               </div>
-            ) : users.length === 0 ? (
-              <div className="um-empty-state">
-                <i className="fa-solid fa-users-slash empty-icon"></i>
-                <h3>No Users Found</h3>
-                <p>No registered accounts matched your active filters.</p>
-              </div>
             ) : (
               <div className="table-responsive">
                 <table className="um-data-table">
@@ -762,7 +756,17 @@ const UserManagement = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {users.map(u => {
+                    {users.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} style={{ padding: 0, borderBottom: 'none' }}>
+                          <div className="um-empty-state">
+                            <i className="fa-solid fa-users-slash empty-icon"></i>
+                            <h3>No Users Found</h3>
+                            <p>No registered accounts matched your active filters.</p>
+                          </div>
+                        </td>
+                      </tr>
+                    ) : users.map(u => {
                       const acctStatus = String(u.status || 'Active');
                       const isSuspended = acctStatus.toLowerCase() === 'suspended';
                       return (
@@ -890,12 +894,6 @@ const UserManagement = () => {
                 <div className="skeleton-row"></div>
                 <div className="skeleton-row"></div>
               </div>
-            ) : verificationQueue.length === 0 ? (
-              <div className="um-empty-state">
-                <i className="fa-solid fa-circle-check empty-icon text-emerald"></i>
-                <h3>Queue Empty</h3>
-                <p>No student submissions are currently awaiting verification review.</p>
-              </div>
             ) : (
               <div className="table-responsive">
                 <table className="um-data-table">
@@ -912,7 +910,17 @@ const UserManagement = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {verificationQueue.map(item => {
+                    {verificationQueue.length === 0 ? (
+                      <tr>
+                        <td colSpan={8} style={{ padding: 0, borderBottom: 'none' }}>
+                          <div className="um-empty-state">
+                            <i className="fa-solid fa-circle-check empty-icon text-emerald"></i>
+                            <h3>Queue Empty</h3>
+                            <p>No student submissions are currently awaiting verification review.</p>
+                          </div>
+                        </td>
+                      </tr>
+                    ) : verificationQueue.map(item => {
                       const verificationStatus = item.verification_status || item.status || 'Pending';
                       return (
                       <tr key={item.id}>
@@ -982,12 +990,6 @@ const UserManagement = () => {
               <div className="table-skeleton-container">
                 <div className="skeleton-row"></div>
               </div>
-            ) : staffAssignments.length === 0 ? (
-              <div className="um-empty-state">
-                <i className="fa-solid fa-user-gear empty-icon"></i>
-                <h3>No Staff Assignments</h3>
-                <p>No active Staff access permissions have been assigned yet.</p>
-              </div>
             ) : (
               <div className="table-responsive">
                 <table className="um-data-table">
@@ -1003,7 +1005,17 @@ const UserManagement = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {staffAssignments.map(s => (
+                    {staffAssignments.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} style={{ padding: 0, borderBottom: 'none' }}>
+                          <div className="um-empty-state">
+                            <i className="fa-solid fa-user-gear empty-icon"></i>
+                            <h3>No Staff Assignments</h3>
+                            <p>No active Staff access permissions have been assigned yet.</p>
+                          </div>
+                        </td>
+                      </tr>
+                    ) : staffAssignments.map(s => (
                       <tr key={s.id}>
                         <td><span className="um-id-tag">#{s.user_id || s.id}</span></td>
                         <td className="font-semibold text-slate-800">{s.first_name} {s.last_name}</td>

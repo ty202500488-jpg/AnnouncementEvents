@@ -519,15 +519,6 @@ const AuditLogs = () => {
             <div className="skeleton-row"></div>
             <div className="skeleton-row"></div>
           </div>
-        ) : logs.length === 0 ? (
-          <div className="audit-logs-empty">
-            <i className="fa-solid fa-folder-open"></i>
-            <h3>No audit records match your filters</h3>
-            <p>Try adjusting your search query, date selection, or resetting filters.</p>
-            <button className="btn-clear-filters" onClick={handleClearFilters}>
-              Reset All Filters
-            </button>
-          </div>
         ) : (
           <div className="audit-table-wrapper">
             <div className="admin-table-head">
@@ -551,7 +542,20 @@ const AuditLogs = () => {
                 </tr>
               </thead>
               <tbody>
-                {logs.map((log) => {
+                {logs.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} style={{ padding: 0, borderBottom: 'none' }}>
+                      <div className="audit-logs-empty" style={{ border: 'none', boxShadow: 'none' }}>
+                        <i className="fa-solid fa-folder-open"></i>
+                        <h3>No audit records match your filters</h3>
+                        <p>Try adjusting your search query, date selection, or resetting filters.</p>
+                        <button className="btn-clear-filters" onClick={handleClearFilters}>
+                          Reset All Filters
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ) : logs.map((log) => {
                   const modulePrefix = log.module ? `[${log.module}] ` : '';
                   const descriptionText = formatAuditDescription(log);
 

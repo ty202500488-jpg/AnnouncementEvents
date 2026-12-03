@@ -385,6 +385,7 @@
   letter-spacing: 0.03em;
   padding: 0.85rem 1rem;
   border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
 }
 
 .audit-logs-row {

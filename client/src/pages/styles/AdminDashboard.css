@@ -1440,7 +1440,8 @@ UNIFIED ADMIN TABLE CARD DESIGN SYSTEM
 .admin-dashboard-container .ov-activity-table thead th,
 .admin-dashboard-container .reports-data-table thead th,
 .admin-dashboard-container .history-table thead th,
-.admin-dashboard-container .changes-table thead th {
+.admin-dashboard-container .changes-table thead th,
+.admin-dashboard-container .acf-engagement-table thead th {
   background-color: #881337;
   border-top: none;
   border-bottom: 1.5px solid #6d0f27;
@@ -1449,7 +1450,10 @@ UNIFIED ADMIN TABLE CARD DESIGN SYSTEM
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
+  line-height: 1.25;
   padding: 0.85rem 1.15rem;
+  white-space: nowrap;
+  vertical-align: middle;
 }
 
 .admin-dashboard-container .reports-data-table thead th.sortable-th:hover {
@@ -1515,11 +1519,6 @@ UNIFIED ADMIN TABLE CARD DESIGN SYSTEM
   transform: translateY(-1px);
 }
 
-.admin-action-icon:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
 .admin-action-icon.is-view {
   color: #475569;
 }
@@ -1563,6 +1562,12 @@ UNIFIED ADMIN TABLE CARD DESIGN SYSTEM
 .admin-action-icon.is-danger:hover:not(:disabled) {
   background-color: #fef2f2;
   color: #b91c1c;
+}
+
+.admin-action-icon:disabled {
+  color: #94a3b8;
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 /* ==========================================

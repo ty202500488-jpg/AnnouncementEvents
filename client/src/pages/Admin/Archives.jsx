@@ -5,6 +5,13 @@ import Pagination from '../../assets/components/Pagination';
 import ConfirmationModal from '../../assets/components/ConfirmationModal';
 import '../styles/Archives.css';
 
+const toLocalIsoDate = (d) => {
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+};
+
 const Archives = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -42,6 +49,7 @@ const Archives = () => {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [recordTypeFilter, setRecordTypeFilter] = useState('ALL');
   const [reasonFilter, setReasonFilter] = useState('ALL');
+  const [datePreset, setDatePreset] = useState('ALL');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [sortBy, setSortBy] = useState('newest');
@@ -168,6 +176,41 @@ const Archives = () => {
     fetchArchivedRecords(pagination.currentPage);
   };
 
+  const handleDatePresetChange = (preset) => {
+    setDatePreset(preset);
+    if (preset === 'custom') return;
+    if (preset === 'ALL') {
+      setDateFrom('');
+      setDateTo('');
+      return;
+    }
+    const now = new Date();
+    const todayStr = toLocalIsoDate(now);
+    if (preset === 'today') {
+      setDateFrom(todayStr);
+      setDateTo(todayStr);
+    } else if (preset === '7d') {
+      const start = new Date(now);
+      start.setDate(now.getDate() - 6);
+      setDateFrom(toLocalIsoDate(start));
+      setDateTo(todayStr);
+    } else if (preset === '30d') {
+      const start = new Date(now);
+      start.setDate(now.getDate() - 29);
+      setDateFrom(toLocalIsoDate(start));
+      setDateTo(todayStr);
+    } else if (preset === 'this_month') {
+      const start = new Date(now.getFullYear(), now.getMonth(), 1);
+      setDateFrom(toLocalIsoDate(start));
+      setDateTo(todayStr);
+    } else if (preset === 'last_month') {
+      const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const end = new Date(now.getFullYear(), now.getMonth(), 0);
+      setDateFrom(toLocalIsoDate(start));
+      setDateTo(toLocalIsoDate(end));
+    }
+  };
+
   const handleClearFilters = () => {
     setSearchQuery('');
     setDebouncedSearch('');
@@ -176,6 +219,7 @@ const Archives = () => {
     setReasonFilter('ALL');
     setSelectedAcademicYear('ALL');
     setSearchParams({});
+    setDatePreset('ALL');
     setDateFrom('');
     setDateTo('');
     setSortBy('newest');
@@ -190,6 +234,8 @@ const Archives = () => {
         type: recordTypeFilter,
         reason: reasonFilter,
         academicYearId: selectedAcademicYear,
+        startDate: dateFrom,
+        endDate: dateTo,
         dateFrom,
         dateTo,
         export: 'true',
@@ -419,6 +465,47 @@ const Archives = () => {
             </select>
 
             <select
+              id="date-range-filter"
+              value={datePreset}
+              onChange={(e) => handleDatePresetChange(e.target.value)}
+              className="admin-inline-select"
+              aria-label="Filter by date range"
+            >
+              <option value="ALL">All Dates</option>
+              <option value="today">Today</option>
+              <option value="7d">Last 7 Days</option>
+              <option value="30d">Last 30 Days</option>
+              <option value="this_month">This Month</option>
+              <option value="last_month">Last Month</option>
+              <option value="custom">Custom Range</option>
+            </select>
+
+            {datePreset === 'custom' && (
+              <>
+                <input
+                  id="archive-date-from"
+                  type="date"
+                  className="admin-inline-select"
+                  value={dateFrom}
+                  max={dateTo || undefined}
+                  onChange={(e) => setDateFrom(e.target.value)}
+                  aria-label="Start date"
+                  title="Start date"
+                />
+                <input
+                  id="archive-date-to"
+                  type="date"
+                  className="admin-inline-select"
+                  value={dateTo}
+                  min={dateFrom || undefined}
+                  onChange={(e) => setDateTo(e.target.value)}
+                  aria-label="End date"
+                  title="End date"
+                />
+              </>
+            )}
+
+            <select
               id="sort-filter"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
@@ -466,25 +553,6 @@ const Archives = () => {
                 <i className="fa-solid fa-rotate-right"></i> Retry
               </button>
             </div>
-          ) : records.length === 0 ? (
-            <div className="archives-empty-state">
-              <i className="fa-solid fa-box-open"></i>
-              <h3>
-                {searchQuery || activeCategory !== 'ALL' || selectedAcademicYear !== 'ALL' || reasonFilter !== 'ALL' || dateFrom
-                  ? 'No records match your filters'
-                  : 'No archived records yet'}
-              </h3>
-              <p>
-                {searchQuery || activeCategory !== 'ALL' || selectedAcademicYear !== 'ALL' || reasonFilter !== 'ALL' || dateFrom
-                  ? 'Try adjusting your search criteria or clear active filters.'
-                  : 'Records will appear here when announcements, events, or pages are archived.'}
-              </p>
-              {(searchQuery || activeCategory !== 'ALL' || selectedAcademicYear !== 'ALL' || reasonFilter !== 'ALL' || dateFrom) && (
-                <button onClick={handleClearFilters} className="archives-btn archives-btn-primary">
-                  Clear Filters
-                </button>
-              )}
-            </div>
           ) : (
             <>
               {/* Administrative Archives Data Table */}
@@ -504,7 +572,30 @@ const Archives = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {records.map((record) => {
+                    {records.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} style={{ padding: 0, borderBottom: 'none' }}>
+                          <div className="archives-empty-state">
+                            <i className="fa-solid fa-box-open"></i>
+                            <h3>
+                              {searchQuery || activeCategory !== 'ALL' || selectedAcademicYear !== 'ALL' || reasonFilter !== 'ALL' || dateFrom || dateTo
+                                ? 'No records match your filters'
+                                : 'No archived records yet'}
+                            </h3>
+                            <p>
+                              {searchQuery || activeCategory !== 'ALL' || selectedAcademicYear !== 'ALL' || reasonFilter !== 'ALL' || dateFrom || dateTo
+                                ? 'Try adjusting your search criteria or clear active filters.'
+                                : 'Records will appear here when announcements, events, or pages are archived.'}
+                            </p>
+                            {(searchQuery || activeCategory !== 'ALL' || selectedAcademicYear !== 'ALL' || reasonFilter !== 'ALL' || dateFrom || dateTo) && (
+                              <button onClick={handleClearFilters} className="archives-btn archives-btn-primary">
+                                Clear Filters
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ) : records.map((record) => {
                       const recordTypeUpper = String(record.type || '').toUpperCase();
                       const isRestorable = ['ANNOUNCEMENT', 'EVENT', 'PAGE'].includes(recordTypeUpper);
                       const ownerLabel =
@@ -556,20 +647,20 @@ const Archives = () => {
                               >
                                 <i className="fa-solid fa-eye"></i>
                               </button>
-                              {isRestorable && (
-                                <button
-                                  type="button"
-                                  className="admin-action-icon is-approve"
-                                  title="Restore Record"
-                                  aria-label="Restore Record"
-                                  onClick={() => {
-                                    setRecordToRestore(record);
-                                    setIsRestoreModalOpen(true);
-                                  }}
-                                >
-                                  <i className="fa-solid fa-rotate-left"></i>
-                                </button>
-                              )}
+                              <button
+                                type="button"
+                                className="admin-action-icon is-approve"
+                                disabled={!isRestorable}
+                                title={isRestorable ? 'Restore Record' : 'This record type cannot be restored'}
+                                aria-label={isRestorable ? 'Restore Record' : 'Restore unavailable for this record'}
+                                onClick={() => {
+                                  if (!isRestorable) return;
+                                  setRecordToRestore(record);
+                                  setIsRestoreModalOpen(true);
+                                }}
+                              >
+                                <i className="fa-solid fa-rotate-left"></i>
+                              </button>
                             </div>
                           </td>
                         </tr>

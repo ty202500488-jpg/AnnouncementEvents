@@ -916,7 +916,7 @@ const Reports = () => {
                 <div className="loading-spinner"></div>
                 <p>Loading database records...</p>
               </div>
-            ) : paginatedRows.length > 0 ? (
+            ) : (
               <table className="reports-data-table">
                 <thead>
                   <tr>
@@ -942,7 +942,17 @@ const Reports = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {paginatedRows.map((row, rIdx) => (
+                  {paginatedRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={currentSchema.length || 1} style={{ padding: 0, borderBottom: 'none' }}>
+                        <div className="table-empty-state">
+                          <i className="fa-solid fa-inbox empty-icon"></i>
+                          <h4>No Records Match Filters</h4>
+                          <p>Try modifying your date scope or selecting broader college/department criteria.</p>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : paginatedRows.map((row, rIdx) => (
                     <tr key={row.id || row.student_id || row.attendance_id || rIdx}>
                       {currentSchema.map(col => (
                         <td key={col.key} className={col.key.includes('status') ? 'status-td' : ''}>
@@ -968,12 +978,6 @@ const Reports = () => {
                   ))}
                 </tbody>
               </table>
-            ) : (
-              <div className="table-empty-state">
-                <i className="fa-solid fa-inbox empty-icon"></i>
-                <h4>No Records Match Filters</h4>
-                <p>Try modifying your date scope or selecting broader college/department criteria.</p>
-              </div>
             )}
           </div>
 

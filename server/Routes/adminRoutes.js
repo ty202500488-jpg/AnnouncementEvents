@@ -2883,6 +2883,10 @@ router.get('/post-approval', async (req, res) => {
             type = 'all',
             status = 'all',
             submissionDate = '',
+            startDate = '',
+            endDate = '',
+            dateFrom = '',
+            dateTo = '',
             search = '',
             sort = 'oldest',
             page = 1,
@@ -2913,7 +2917,18 @@ router.get('/post-approval', async (req, res) => {
             clauses.push(`LOWER(p.post_type) = LOWER($${params.length})`);
         }
 
-        if (submissionDate && String(submissionDate).trim()) {
+        const effStartDate = String(startDate || dateFrom || '').trim();
+        const effEndDate = String(endDate || dateTo || '').trim();
+        if (effStartDate || effEndDate) {
+            if (effStartDate) {
+                params.push(effStartDate);
+                clauses.push(`DATE(p.created_at) >= DATE($${params.length})`);
+            }
+            if (effEndDate) {
+                params.push(effEndDate);
+                clauses.push(`DATE(p.created_at) <= DATE($${params.length})`);
+            }
+        } else if (submissionDate && String(submissionDate).trim()) {
             params.push(String(submissionDate).trim());
             clauses.push(`DATE(p.created_at) = DATE($${params.length})`);
         }
@@ -3901,7 +3916,9 @@ router.patch('/archives/:id/restore', handleRestoreArchive);
 
 router.get('/archives/export', async (req, res) => {
     try {
-        const { category = 'ALL', search = '', startDate = '', endDate = '', academicYearId = 'all' } = req.query;
+        const { category = 'ALL', search = '', startDate = '', endDate = '', dateFrom = '', dateTo = '', academicYearId = 'all' } = req.query;
+        const effStartDate = (startDate || dateFrom || '').trim();
+        const effEndDate = (endDate || dateTo || '').trim();
         const params = [];
         const clauses = [];
 
@@ -3924,12 +3941,12 @@ router.get('/archives/export', async (req, res) => {
             params.push(`%${search.trim()}%`);
             clauses.push(`(p.title ILIKE $${params.length} OR pg.page_name ILIKE $${params.length})`);
         }
-        if (startDate) {
-            params.push(startDate);
+        if (effStartDate) {
+            params.push(effStartDate);
             clauses.push(`DATE(COALESCE(p.archived_at, p.created_at)) >= DATE($${params.length})`);
         }
-        if (endDate) {
-            params.push(endDate);
+        if (effEndDate) {
+            params.push(effEndDate);
             clauses.push(`DATE(COALESCE(p.archived_at, p.created_at)) <= DATE($${params.length})`);
         }
 

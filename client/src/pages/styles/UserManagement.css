@@ -463,6 +463,7 @@ Scoped strictly under .user-management-container & .um-*
   font-size: 0.68rem;
   letter-spacing: 0.05em;
   background-color: #f8fafc;
+  white-space: nowrap;
 }
 
 .user-management-container .user-name-cell { display: flex; flex-direction: column; }

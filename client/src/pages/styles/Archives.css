@@ -487,17 +487,19 @@ TABLE & CONTAINER
 
 .archives-page .archives-table th {
   background-color: #f8fafc;
-  padding: 0.85rem 1rem !important;
+  padding: 0.85rem 1.15rem;
   font-weight: 700;
   color: var(--wmsu-text-muted);
   border-bottom: 1px solid var(--wmsu-border);
   text-transform: uppercase;
   font-size: 0.68rem;
   letter-spacing: 0.05em;
+  white-space: nowrap;
+  vertical-align: middle;
 }
 
 .archives-page .archives-table td {
-  padding: 0.85rem 1rem !important;
+  padding: 0.85rem 1.15rem;
   border-bottom: 1px solid #f1f5f9;
   color: var(--wmsu-text-main);
   vertical-align: middle;
