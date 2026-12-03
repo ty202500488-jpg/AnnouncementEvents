@@ -663,3 +663,82 @@ Scoped strictly under .user-management-container & .um-*
 .user-management-container .font-semibold { font-weight: 600; }
 .user-management-container .margin-top-16 { margin-top: 1rem; }
 .user-management-container .margin-right-4 { margin-right: 0.25rem; }
+
+@media (max-width: 640px) {
+  .user-management-container .um-header {
+    gap: 0.75rem;
+  }
+
+  .user-management-container .um-title {
+    font-size: 1.25rem;
+  }
+
+  .user-management-container .um-header-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    width: 100%;
+  }
+
+  .user-management-container .um-header-actions .btn-um-primary,
+  .user-management-container .um-header-actions .btn-um-grant,
+  .user-management-container .um-header-actions .btn-um-secondary {
+    width: 100%;
+    justify-content: center;
+    padding: 0.5rem 0.65rem;
+    font-size: 0.78rem;
+  }
+
+  .user-management-container .um-header-actions .btn-um-secondary {
+    grid-column: 1 / -1;
+  }
+
+  .user-management-container .admin-kpi-strip .admin-kpi-tile:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .user-management-container .um-controls-card {
+    padding: 0.85rem;
+  }
+
+  .user-management-container .um-toolbar.um-ref-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.65rem 0.5rem;
+  }
+
+  .user-management-container .um-ref-field.um-ref-search {
+    flex: 1 1 100%;
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+  }
+
+  .user-management-container .um-ref-field:not(.um-ref-search) {
+    flex: 1 1 calc(50% - 0.3rem);
+    min-width: 0;
+    max-width: none;
+    width: auto;
+  }
+
+  .user-management-container .um-ref-reset-wrap {
+    flex: 0 0 38px;
+  }
+
+  .user-management-container .um-ref-reset-wrap:nth-child(even) {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .user-management-container .um-ref-reset-wrap:nth-child(even) .btn-um-secondary.um-reset-btn {
+    width: 100%;
+    gap: 0.4rem;
+  }
+
+  .user-management-container .um-ref-reset-wrap:nth-child(even) .btn-um-secondary.um-reset-btn::after {
+    content: 'Reset Filters';
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+}

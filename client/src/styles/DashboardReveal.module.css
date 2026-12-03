@@ -62,9 +62,8 @@
 
 /* 3. Workspace Reveal (380ms, smooth deceleration curve) */
 .workspaceReveal {
-  animation: drWorkspaceReveal 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: drWorkspaceReveal 380ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
   transform-origin: center top;
-  will-change: transform, opacity;
 }
 
 @keyframes drWorkspaceReveal {

@@ -687,6 +687,62 @@
   border: 0;
 }
 
+/* School Year & Taxonomy Section Toolbars */
+.system-settings-page .sy-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+}
+
+.system-settings-page .sy-section-head > div {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.system-settings-page .sy-history-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.system-settings-page .sy-history-filters {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.system-settings-page .sy-filter-control {
+  padding: 0.45rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #1e293b;
+  font-size: 0.8rem;
+  font-family: inherit;
+  height: 36px;
+}
+
+.system-settings-page .sy-filter-control:focus {
+  outline: none;
+  border-color: #7B0D1E;
+}
+
+.system-settings-page .taxonomy-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.85rem;
+}
+
 /* Responsive Breakpoints */
 @media (max-width: 900px) {
   .system-settings-page .desktop-category-list {
@@ -695,12 +751,14 @@
 
   .system-settings-page .mobile-category-select {
     display: block;
+    min-width: 0;
   }
 
   .system-settings-page .mobile-category-select select {
     width: 100%;
-    padding: 0.75rem;
-    font-size: 0.9375rem;
+    min-width: 0;
+    padding: 0.6rem 0.75rem;
+    font-size: 0.875rem;
     font-weight: 600;
     color: #1e293b;
     border: 1px solid #cbd5e1;
@@ -711,23 +769,49 @@
 
 @media (max-width: 640px) {
   .system-settings-page {
-    padding: 1rem;
+    padding: 0;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .settings-toast {
+    top: 4.25rem;
+    left: 0.75rem;
+    right: 0.75rem;
+    max-width: calc(100vw - 1.5rem);
+    padding: 0.65rem 0.85rem;
+    font-size: 0.78rem;
   }
 
   .system-settings-page .settings-header {
     flex-direction: column;
     align-items: stretch;
+    gap: 0.35rem;
+    margin-bottom: 0.7rem;
+    padding-bottom: 0.6rem;
   }
 
-  /* Remove the 320px flex-basis that became a huge vertical gap in column layout */
-  .system-settings-page .header-title-area {
+  /* Remove flex-basis that becomes vertical height in column layout */
+  .system-settings-page .header-title-area,
+  .system-settings-page .sy-section-head > div {
     flex: 0 0 auto;
   }
 
-  .system-settings-page .settings-header {
-    gap: 0.5rem;
-    margin-bottom: 1rem;
-    padding-bottom: 0.75rem;
+  .system-settings-page .header-title-area h1 {
+    font-size: 1.15rem;
+    margin-bottom: 0.2rem;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .system-settings-page .header-description {
+    font-size: 0.78rem;
+  }
+
+  .system-settings-page .last-updated-meta {
+    font-size: 0.72rem;
+    margin-top: 0.3rem;
+    flex-wrap: wrap;
   }
 
   /* Save button moves below the form on mobile */
@@ -735,12 +819,148 @@
     display: none;
   }
 
+  .system-settings-page .settings-body-layout {
+    gap: 0.75rem;
+  }
+
+  .system-settings-page .settings-nav {
+    padding: 0.35rem 0.45rem;
+    gap: 0.4rem;
+    border-radius: 0.6rem;
+  }
+
+  .system-settings-page .mobile-category-select select {
+    padding: 0.45rem 0.65rem;
+    font-size: 0.82rem;
+    height: 36px;
+  }
+
+  .system-settings-page .reset-defaults-box {
+    padding-left: 0.4rem;
+    flex-shrink: 0;
+  }
+
+  .system-settings-page .btn-link-danger {
+    font-size: 0.9rem;
+    padding: 0.35rem;
+  }
+
+  .system-settings-page .settings-content-card {
+    padding: 0.85rem;
+    border-radius: 0.65rem;
+  }
+
+  .system-settings-page .settings-section h2 {
+    font-size: 0.98rem;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .system-settings-page .section-desc {
+    font-size: 0.78rem;
+    margin-bottom: 0.8rem;
+    line-height: 1.4;
+  }
+
+  .system-settings-page .btn {
+    min-height: 36px;
+    padding: 0.42rem 0.9rem;
+    font-size: 0.8rem;
+  }
+
+  .system-settings-page .sy-section-head,
+  .system-settings-page .taxonomy-section-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.6rem;
+    margin-bottom: 0.8rem;
+  }
+
+  .system-settings-page .sy-section-head .btn,
+  .system-settings-page .taxonomy-section-head .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .system-settings-page .current-period-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.45rem;
+    padding: 0.7rem 0.85rem;
+    margin-bottom: 0.9rem;
+  }
+
+  .system-settings-page .badge-label {
+    font-size: 0.68rem;
+  }
+
+  .system-settings-page .badge-value {
+    font-size: 0.92rem;
+  }
+
+  .system-settings-page .status-pill {
+    padding: 0.2rem 0.6rem;
+    font-size: 0.7rem;
+  }
+
+  .system-settings-page .history-subsection {
+    margin-top: 1rem;
+    padding-top: 0.9rem;
+  }
+
+  .system-settings-page .history-subsection h3,
+  .system-settings-page .taxonomy-block h3 {
+    font-size: 0.88rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .system-settings-page .sy-history-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.55rem;
+    margin-bottom: 0.7rem;
+  }
+
+  .system-settings-page .sy-history-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.45rem;
+    width: 100%;
+  }
+
+  .system-settings-page .sy-filter-control {
+    width: 100%;
+    min-width: 0;
+    height: 34px;
+    padding: 0.35rem 0.6rem;
+    font-size: 0.78rem;
+  }
+
   .system-settings-page .mobile-save-bar {
     display: flex;
+    margin-bottom: 0.4rem;
   }
 
   .system-settings-page .mobile-save-bar .btn {
     width: 100%;
+  }
+
+  .system-settings-page .form-group {
+    margin-bottom: 0.8rem;
+  }
+
+  .system-settings-page .form-group label {
+    font-size: 0.8rem;
+    margin-bottom: 0.25rem;
+  }
+
+  .system-settings-page .form-group input[type="text"],
+  .system-settings-page .form-group input[type="number"],
+  .system-settings-page .form-group input[type="date"],
+  .system-settings-page .form-group select,
+  .system-settings-page .form-group textarea {
+    padding: 0.48rem 0.7rem;
+    font-size: 0.82rem;
   }
 
   .system-settings-page .form-row {
@@ -749,19 +969,66 @@
   }
 
   .system-settings-page .card-toggle-group {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.75rem;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    padding: 0.7rem 0.75rem;
+  }
+
+  .system-settings-page .toggle-info {
+    padding-right: 0;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .system-settings-page .toggle-label {
+    font-size: 0.84rem;
+  }
+
+  .system-settings-page .toggle-desc {
+    font-size: 0.74rem;
+    line-height: 1.35;
   }
 
   .system-settings-page .card-toggle-group .switch {
-    align-self: flex-end;
+    align-self: center;
   }
 
-  .system-settings-page .current-period-banner {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.75rem;
+  .system-settings-page .table-responsive {
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
+  }
+
+  .system-settings-page .history-table {
+    font-size: 0.76rem;
+  }
+
+  .system-settings-page .history-table th,
+  .system-settings-page .history-table td {
+    padding: 0.55rem 0.65rem;
+    white-space: nowrap;
+  }
+
+  .system-settings-page .taxonomy-block + .taxonomy-block {
+    margin-top: 1.15rem;
+    padding-top: 1.15rem;
+  }
+
+  .settings-modal-card,
+  .system-settings-page .modal-card {
+    padding: 1rem;
+  }
+
+  .settings-modal-actions,
+  .system-settings-page .modal-actions {
+    flex-direction: column-reverse;
+    gap: 0.45rem;
+  }
+
+  .settings-modal-actions .btn,
+  .system-settings-page .modal-actions .btn {
+    width: 100%;
   }
 }
 

@@ -636,6 +636,25 @@ MODALS (STRICTLY SCOPED)
   margin-bottom: 0.4rem;
 }
 
+@media (max-width: 640px) {
+  .page-management-container .pm-header {
+    gap: 0.75rem;
+  }
+
+  .page-management-container .pm-title {
+    font-size: 1.25rem;
+  }
+
+  .page-management-container .pm-header-actions {
+    width: 100%;
+  }
+
+  .page-management-container .pm-header-actions .btn-pm-primary {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
 @media (max-width: 600px) {
   .pm-modal-backdrop .info-grid {
     grid-template-columns: 1fr;

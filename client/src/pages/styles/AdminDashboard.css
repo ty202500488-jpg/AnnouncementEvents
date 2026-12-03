@@ -2067,16 +2067,34 @@ GLOBAL REUSABLE CONFIRMATION MODAL
   padding: 1.35rem 1.5rem;
 }
 
-.admin-dashboard-container .main-viewport.admin-main-fullbleed {
-  overflow: hidden;
+@media (min-width: 1100px) {
+  .admin-dashboard-container .main-viewport.admin-main-fullbleed {
+    overflow: hidden;
+  }
+
+  .admin-dashboard-container .main-viewport.admin-main-fullbleed .admin-viewport-body {
+    flex: 1 1 0;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    padding: 0;
+  }
 }
 
-.admin-dashboard-container .main-viewport.admin-main-fullbleed .admin-viewport-body {
-  flex: 1 1 0;
-  height: 100%;
-  min-height: 0;
-  overflow: hidden;
-  padding: 0;
+@media (max-width: 1099px) {
+  .admin-dashboard-container .main-viewport.admin-main-fullbleed {
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .admin-dashboard-container .main-viewport.admin-main-fullbleed .admin-viewport-body {
+    flex: 1 0 auto;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    padding: 0;
+  }
 }
 
 .admin-dashboard-container .content-feed-container .acf-center-track,
@@ -2721,34 +2739,54 @@ GLOBAL REUSABLE CONFIRMATION MODAL
     font-size: 0.85rem;
   }
 
-  /* Filter bar: tight two-column grid, search on its own row */
+  /* Filter bar: balanced two-column flow, search on its own row, no orphan gaps */
   .admin-dashboard-container .admin-inline-filter-card {
-    padding: 0.55rem;
+    padding: 0.65rem;
   }
 
   .admin-dashboard-container .admin-inline-filter-row {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.4rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
   }
 
   .admin-dashboard-container .admin-inline-search {
-    grid-column: 1 / -1;
+    flex: 1 1 100%;
     order: -1;
     min-width: 0;
-    flex: none;
+    width: 100%;
   }
 
   .admin-dashboard-container .admin-inline-select,
-  .admin-dashboard-container input[type="date"].admin-inline-select {
-    width: 100%;
+  .admin-dashboard-container input[type="date"].admin-inline-select,
+  .admin-dashboard-container .admin-inline-date-field {
+    flex: 1 1 calc(50% - 0.25rem);
+    width: auto;
     max-width: none;
     min-width: 0;
   }
 
-  .admin-dashboard-container .admin-inline-reset-btn {
-    grid-column: 1 / -1;
+  .admin-dashboard-container .admin-inline-date-field input[type="date"].admin-inline-select {
     width: 100%;
+  }
+
+  .admin-dashboard-container .admin-inline-reset-btn {
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+  }
+
+  .admin-dashboard-container .admin-inline-reset-btn:nth-child(even) {
+    flex: 1 1 100%;
+    width: 100%;
+    gap: 0.4rem;
+  }
+
+  .admin-dashboard-container .admin-inline-reset-btn:nth-child(even)::after {
+    content: 'Reset Filters';
+    font-size: 0.78rem;
+    font-weight: 600;
   }
 
   /* Labeled date field (fills the otherwise blank date control) */

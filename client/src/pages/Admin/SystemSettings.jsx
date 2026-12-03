@@ -898,7 +898,7 @@ const SystemSettings = () => {
             {/* 2. SCHOOL YEAR MANAGEMENT & AUTO-ARCHIVING (PART 4) */}
             {activeTab === 'academic_year' && (
               <section className="settings-section">
-                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
+                <div className="sy-section-head">
                   <div>
                     <h2 style={{ marginBottom: '0.25rem' }}><i className="fa-solid fa-graduation-cap"></i> School Year Management</h2>
                     <p className="section-desc" style={{ marginBottom: 0 }}>
@@ -935,9 +935,9 @@ const SystemSettings = () => {
 
                 {/* School Years Directory & History Table */}
                 <div className="history-subsection">
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+                  <div className="sy-history-toolbar">
                     <h3 style={{ margin: 0 }}><i className="fa-solid fa-clock-rotate-left"></i> All School Years & Historical Records</h3>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                    <div className="sy-history-filters">
                       <input
                         type="text"
                         placeholder="Search school year..."
@@ -946,7 +946,7 @@ const SystemSettings = () => {
                           setSySearch(e.target.value);
                           setSyPage(1);
                         }}
-                        style={{ padding: '0.42rem 0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.8rem' }}
+                        className="sy-filter-control"
                       />
                       <select
                         value={syStatusFilter}
@@ -954,7 +954,7 @@ const SystemSettings = () => {
                           setSyStatusFilter(e.target.value);
                           setSyPage(1);
                         }}
-                        style={{ padding: '0.42rem 0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.8rem' }}
+                        className="sy-filter-control"
                       >
                         <option value="all">All Statuses</option>
                         <option value="Active">Active</option>
@@ -1079,7 +1079,7 @@ const SystemSettings = () => {
 
                 {/* Announcement & Event Categories */}
                 <div className="taxonomy-block">
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', marginBottom: '0.85rem' }}>
+                  <div className="taxonomy-section-head">
                     <h3 style={{ margin: 0 }}><i className="fa-solid fa-tags"></i> Announcement & Event Categories</h3>
                     <button
                       type="button"
@@ -1144,7 +1144,7 @@ const SystemSettings = () => {
 
                 {/* Colleges & Departments */}
                 <div className="taxonomy-block">
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', marginBottom: '0.85rem' }}>
+                  <div className="taxonomy-section-head">
                     <h3 style={{ margin: 0 }}><i className="fa-solid fa-graduation-cap"></i> WMSU Colleges & Academic Departments</h3>
                     <button
                       type="button"

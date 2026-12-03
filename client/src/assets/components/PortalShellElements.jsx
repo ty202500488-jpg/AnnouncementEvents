@@ -164,7 +164,7 @@ export function PortalMobileBottomNav({
 
   const items = navConfigs[context] || navConfigs.student;
 
-  return (
+  const navElement = (
     <nav className="mobile-bottom-nav portal-mobile-nav" aria-label="Mobile Navigation">
       {items.map((item) => {
         const isActive =
@@ -198,6 +198,11 @@ export function PortalMobileBottomNav({
       })}
     </nav>
   );
+
+  if (typeof document !== 'undefined' && document.body) {
+    return createPortal(navElement, document.body);
+  }
+  return navElement;
 }
 
 /**

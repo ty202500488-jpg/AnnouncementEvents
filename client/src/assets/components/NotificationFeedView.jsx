@@ -107,10 +107,12 @@ export default function NotificationFeedView({ endpoint }) {
                 </span>
               </label>
             ) : (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+              <div className="notif-toolbar-heading" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
                 <h2 className="notif-toolbar-title">Notifications</h2>
                 {unreadCount > 0 && (
-                  <span className="notif-badge-count">{unreadCount} unread</span>
+                  <span className="notif-badge-count">
+                    {unreadCount}<span className="notif-badge-word"> unread</span>
+                  </span>
                 )}
               </div>
             )}
@@ -153,7 +155,8 @@ export default function NotificationFeedView({ endpoint }) {
                     }}
                   >
                     <i className={`fa-solid ${isMarkingAll ? 'fa-spinner fa-spin' : 'fa-check-double'}`} aria-hidden="true"></i>
-                    <span>{isMarkingAll ? 'Marking...' : 'Mark all as read'}</span>
+                    <span className="notif-btn-label-full">{isMarkingAll ? 'Marking...' : 'Mark all as read'}</span>
+                    <span className="notif-btn-label-short">{isMarkingAll ? '...' : 'Read all'}</span>
                   </button>
                 )}
                 <button

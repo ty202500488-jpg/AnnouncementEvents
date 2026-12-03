@@ -982,19 +982,28 @@ Scoped strictly under .content-feed-container & .feed-*
   flex-shrink: 0;
 }
 
-/* Mobile: the view tabs stay on one line and scroll sideways instead of wrapping.
-   A scroll container also clips vertically, so the strip gets bottom padding to keep
-   the active underline (0.7rem below the tab) visible; the matching negative margin
-   leaves the toolbar layout unchanged. */
+/* Mobile: stack tabs and action buttons cleanly into two balanced rows,
+   with the active underline anchored directly to the tabs' own bottom border. */
 @media (max-width: 767px) {
+  .content-feed-container .acf-views-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.7rem;
+    padding: 0;
+    border-bottom: none;
+  }
+
   .content-feed-container .acf-views-tabs {
+    width: 100%;
     flex-wrap: nowrap;
+    gap: 1.15rem;
     overflow-x: auto;
     overflow-y: hidden;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    padding-bottom: 0.75rem;
-    margin-bottom: -0.75rem;
+    border-bottom: 1px solid #cbd5e1;
+    padding-bottom: 0;
+    margin-bottom: 0;
   }
 
   .content-feed-container .acf-views-tabs::-webkit-scrollbar {
@@ -1003,6 +1012,27 @@ Scoped strictly under .content-feed-container & .feed-*
 
   .content-feed-container .acf-view-tab {
     flex-shrink: 0;
+    padding: 0.4rem 0 0.65rem 0;
+    font-size: 0.875rem;
+  }
+
+  .content-feed-container .acf-view-tab.is-active::after {
+    bottom: 0;
+  }
+
+  .content-feed-container .acf-toolbar-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
+
+  .content-feed-container .acf-filters-toggle-btn,
+  .content-feed-container .acf-create-post-btn {
+    width: 100%;
+    justify-content: center;
+    min-height: 38px;
+    padding: 0.45rem 0.75rem;
   }
 }
 
@@ -2286,7 +2316,7 @@ Scoped strictly under .content-feed-container & .feed-*
 /* Responsive Tablet & Mobile (< 1100px) */
 @media (max-width: 1099px) {
   .content-feed-container.acf-workspace {
-    padding: 1rem 1.15rem 2rem;
+    padding: 1rem 1.15rem calc(5.5rem + env(safe-area-inset-bottom));
   }
 
   .content-feed-container .acf-shell {

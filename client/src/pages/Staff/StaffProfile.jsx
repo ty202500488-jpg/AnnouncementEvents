@@ -98,7 +98,7 @@ export default function StaffProfile() {
   return (
     <StaffDashboardLayout activePage="profile">
       {/* ==================== CENTER MAIN CONTENT (PROFILE MANAGEMENT) ==================== */}
-      <main className="lg-col-6 space-y-6" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', paddingBottom: '2rem' }}>
+      <main className="lg-col-6 space-y-6 profile-page-main">
         {saveMessage && (
           <div className="alert-success">
             <i className="fa-solid fa-circle-check"></i>
@@ -116,17 +116,19 @@ export default function StaffProfile() {
             <div className="profile-header-text">
               <h2>{user.firstName} {user.lastName}</h2>
               <p className="profile-program-tag">{user.program}</p>
-              <p className="profile-institution">Western Mindanao State University • ID: {user.studentId}</p>
+              <p className="profile-institution">
+                Western Mindanao State University • <span style={{ whiteSpace: 'nowrap' }}>ID: {user.studentId}</span>
+              </p>
             </div>
           </div>
         </div>
 
         {/* Profile Details & Form Card */}
-        <div className="card" style={{ padding: '1.75rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', marginBottom: '1.5rem', borderBottom: '1px solid var(--slate-100)', paddingBottom: '1rem' }}>
-            <div>
-              <h3 style={{ fontWeight: 700, color: 'var(--slate-900)', fontSize: '1rem', margin: 0 }}>Personal Information</h3>
-              <p style={{ fontSize: '0.8125rem', color: 'var(--slate-500)', margin: '0.25rem 0 0 0' }}>Manage your personal details and academic program settings.</p>
+        <div className="card profile-details-card">
+          <div className="profile-section-head">
+            <div className="profile-section-heading">
+              <h3>Personal Information</h3>
+              <p>Manage your personal details and academic program settings.</p>
             </div>
             {!isEditing ? (
               <button type="button" onClick={() => setIsEditing(true)} className="edit-profile-btn">
