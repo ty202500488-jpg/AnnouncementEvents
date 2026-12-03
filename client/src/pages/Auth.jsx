@@ -1470,7 +1470,7 @@ export default function Auth() {
       {/* Forgot Password OTP Recovery Modal */}
       {forgotModal.isOpen && (
         <div className="auth-modal-backdrop" onClick={closeForgotModal}>
-          <div className="auth-modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '420px', textAlign: 'left' }}>
+          <div className="auth-modal-card auth-recovery-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '420px', textAlign: 'left' }}>
             <h3 className="auth-modal-title" style={{ textAlign: 'center', marginBottom: '0.5rem' }}>
               {forgotModal.step === 'request' ? 'Account Recovery' : 'Verify Recovery Code'}
             </h3>

@@ -475,7 +475,11 @@ export function PortalNavbar({
               aria-label="Notifications"
             >
               <i className="fa-solid fa-bell" style={{ fontSize: '1.05rem' }}></i>
-              {unreadNotifCount > 0 && <span className="badge-dot"></span>}
+              {unreadNotifCount > 0 && (
+                <span className="badge-dot" aria-label={`${unreadNotifCount} unread notifications`}>
+                  {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
+                </span>
+              )}
             </button>
 
             {showNotifDropdown && (

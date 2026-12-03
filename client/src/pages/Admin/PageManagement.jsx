@@ -6,9 +6,7 @@ import ConfirmationModal from '../../assets/components/ConfirmationModal';
 import SearchableUserSelect from '../../assets/components/SearchableUserSelect';
 import '../styles/PageManagement.css';
 
-const VALID_PAGE_TABS = ['all', 'pending', 'active', 'suspended', 'archived', 'rejected'];
-
-const PageManagement = () => {
+const VALID_PAGE_TABS = ['all', 'pending', 'active', 'suspended', 'archived', 'rejected'];const PageManagement = () => {
   const navigate = useNavigate();
   const { tab: routeTab } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();

@@ -369,7 +369,7 @@ export default function MyPageReports({ onSwitchToStaffDashboard }) {
             >
               <button
                 type="button"
-                className="reports-csv-btn"
+                className="reports-report-action reports-report-action-secondary"
                 onClick={() => window.print()}
               >
                 <i className="fa-solid fa-print" aria-hidden="true"></i>
@@ -377,8 +377,7 @@ export default function MyPageReports({ onSwitchToStaffDashboard }) {
               </button>
               <button
                 type="button"
-                className="reports-open-btn"
-                style={{ flex: 'none' }}
+                className="reports-report-action reports-report-action-primary"
                 onClick={() => handleExportCSV(activeReportView)}
                 disabled={exporting || loading || detailLoading}
               >
