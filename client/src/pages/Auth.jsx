@@ -1397,6 +1397,7 @@ export default function Auth() {
                           className="inline-link"
                           onClick={(e) => {
                             e.preventDefault();
+                            e.stopPropagation();
                             setLegalModalDoc('terms');
                           }}
                         >
@@ -1748,6 +1749,10 @@ export default function Auth() {
         activeDoc={legalModalDoc}
         onChangeDoc={setLegalModalDoc}
         onClose={() => setLegalModalDoc(null)}
+        onAcceptTerms={activeTab === 'register' ? () => {
+          setRegData((prev) => ({ ...prev, termsAccepted: true }));
+          setLegalModalDoc(null);
+        } : undefined}
       />
     </div>
   );

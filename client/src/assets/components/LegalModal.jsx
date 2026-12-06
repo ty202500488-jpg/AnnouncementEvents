@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { X, ShieldCheck, FileText } from 'lucide-react';
 
-export default function LegalModal({ activeDoc, onChangeDoc, onClose }) {
+export default function LegalModal({ activeDoc, onChangeDoc, onClose, onAcceptTerms }) {
   useEffect(() => {
     if (!activeDoc) return undefined;
     const handleKeyDown = (e) => {
@@ -31,10 +31,10 @@ export default function LegalModal({ activeDoc, onChangeDoc, onClose }) {
             </span>
             <div>
               <h3 id="legal-modal-title" className="auth-legal-modal-title">
-                {isTerms ? 'Terms of Service' : 'Privacy Policy'}
+                {isTerms ? 'Terms & Conditions' : 'Privacy Policy'}
               </h3>
               <p className="auth-legal-modal-meta">
-                CRIMSON &middot; WMSU Campus Portal &middot; Effective 2026
+                CRIMSON &middot; WMSU Campus Announcements &amp; Events Portal &middot; Effective 2026
               </p>
             </div>
           </div>
@@ -57,7 +57,7 @@ export default function LegalModal({ activeDoc, onChangeDoc, onClose }) {
             className={`auth-legal-tab ${isTerms ? 'is-active' : ''}`}
             onClick={() => onChangeDoc('terms')}
           >
-            Terms of Service
+            Terms &amp; Conditions
           </button>
           <button
             type="button"
@@ -74,56 +74,72 @@ export default function LegalModal({ activeDoc, onChangeDoc, onClose }) {
           {isTerms ? (
             <>
               <p className="auth-legal-intro">
-                Welcome to <strong>CRIMSON</strong>, the official campus announcements and events portal for{' '}
-                <strong>Western Mindanao State University (WMSU)</strong>. By accessing or signing in to this
-                platform, you agree to be bound by the following terms.
+                Welcome to <strong>CRIMSON</strong>, the official Campus Announcements &amp; Events Portal of{' '}
+                <strong>Western Mindanao State University (WMSU)</strong>. By creating an account or accessing
+                this system, you agree to comply with the following Terms &amp; Conditions.
               </p>
 
               <section className="auth-legal-section">
-                <h4>1. Eligibility &amp; Institutional Accounts</h4>
+                <h4>1. Eligibility, Registration &amp; Verification</h4>
                 <p>
-                  Access to CRIMSON is intended for bonafide WMSU students, faculty, staff, and authorized
-                  campus organizations. You must register using a valid <code>@wmsu.edu.ph</code> email address
-                  and provide accurate personal and academic details, including live verification photos of your
-                  Certificate of Registration (COR) and WMSU Student ID when required.
+                  CRIMSON is exclusively for bonafide WMSU students, faculty, staff, and authorized university
+                  offices and organizations. Student registration requires a valid <code>@wmsu.edu.ph</code>{' '}
+                  institutional email, email confirmation, accurate academic details (Student ID, college,
+                  program, and year level), and live-captured verification photos of your Certificate of
+                  Registration (COR) and WMSU Student ID. Accounts remain subject to administrator verification
+                  and correction resubmission when required.
                 </p>
               </section>
 
               <section className="auth-legal-section">
                 <h4>2. Account Security &amp; Responsibility</h4>
                 <p>
-                  You are responsible for maintaining the confidentiality of your login credentials and one-time
-                  passcodes (OTPs). Any activity performed under your account—including event registrations, QR
-                  attendance check-ins, and official page postings—is your responsibility. Notify system
-                  administrators immediately if you suspect unauthorized access.
+                  You are responsible for safeguarding your password and one-time passcodes (OTPs) used for
+                  account recovery. All actions performed under your account—including event registrations, QR
+                  attendance check-ins, page management, and post submissions—are recorded in system audit logs
+                  and are your responsibility. Report suspected unauthorized access to WMSU administrators
+                  immediately.
                 </p>
               </section>
 
               <section className="auth-legal-section">
-                <h4>3. Acceptable Use &amp; Campus Conduct</h4>
+                <h4>3. Events, Registrations &amp; QR Attendance</h4>
                 <p>
-                  You agree to use CRIMSON strictly for legitimate academic, co-curricular, and university
-                  communication purposes. You must not impersonate another student or office, submit falsified
-                  verification documents, manipulate QR attendance records, or publish misleading, offensive,
+                  Event slots may be subject to capacity limits, registration deadlines, and organizer approval.
+                  Attendance check-ins use time-limited QR credentials and active attendance windows managed by
+                  event staff. You must only check in for yourself when physically present; sharing, forging, or
+                  manipulating QR attendance records is strictly prohibited.
+                </p>
+              </section>
+
+              <section className="auth-legal-section">
+                <h4>4. Campus Pages, Posts &amp; Admin Moderation</h4>
+                <p>
+                  Campus pages, announcements, and events submitted by staff or page managers are subject to
+                  administrative review before appearing on the campus feed or enabling registration and
+                  attendance activities. WMSU administrators reserve the right to approve, request corrections,
+                  decline, archive, or take down any post and suspend accounts that violate university policies.
+                </p>
+              </section>
+
+              <section className="auth-legal-section">
+                <h4>5. Acceptable Use &amp; Campus Conduct</h4>
+                <p>
+                  You agree to use CRIMSON strictly for legitimate academic, co-curricular, and official
+                  university communication. You must not impersonate another student, staff member, or office,
+                  submit falsified COR/ID documents, bypass security controls, or publish misleading, offensive,
                   or unauthorized content.
                 </p>
               </section>
 
               <section className="auth-legal-section">
-                <h4>4. Announcements, Events &amp; Moderation</h4>
+                <h4>6. Data Privacy &amp; Policy Updates</h4>
                 <p>
-                  University and college announcements, event schedules, and registration slots are managed by
-                  authorized WMSU administrators and staff page managers. Administrators reserve the right to
-                  review, approve, archive, or remove posts and suspend accounts that violate university
-                  policies.
-                </p>
-              </section>
-
-              <section className="auth-legal-section">
-                <h4>5. Updates to These Terms</h4>
-                <p>
-                  WMSU may update these Terms of Service to reflect operational, security, or policy changes.
-                  Continued use of the portal after updates constitutes acceptance of the revised terms.
+                  Personal information and verification documents are handled in accordance with the{' '}
+                  <strong>Philippine Data Privacy Act of 2012 (RA 10173)</strong> as detailed in our Privacy
+                  Policy. WMSU may update these Terms &amp; Conditions to reflect operational, security, or
+                  university policy changes; continued use of the portal constitutes acceptance of the updated
+                  terms.
                 </p>
               </section>
             </>
@@ -192,10 +208,30 @@ export default function LegalModal({ activeDoc, onChangeDoc, onClose }) {
           )}
         </div>
 
-        <div className="auth-legal-modal-footer">
-          <button type="button" className="btn-auth-submit auth-legal-accept-btn" onClick={onClose}>
-            I Understand
-          </button>
+        <div className="auth-legal-modal-footer" style={{ gap: '0.6rem' }}>
+          {onAcceptTerms ? (
+            <>
+              <button
+                type="button"
+                className="btn-auth-secondary"
+                onClick={onClose}
+                style={{ height: '40px', padding: '0 1.2rem', fontSize: '0.86rem' }}
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                className="btn-auth-submit auth-legal-accept-btn"
+                onClick={onAcceptTerms}
+              >
+                I Agree
+              </button>
+            </>
+          ) : (
+            <button type="button" className="btn-auth-submit auth-legal-accept-btn" onClick={onClose}>
+              I Understand
+            </button>
+          )}
         </div>
       </div>
     </div>
