@@ -83,7 +83,7 @@ export default function StudentDashboard() {
 
   const fetchDashboardContent = async () => {
     try {
-      const response = await fetch('http://localhost:5000/users/dashboard-data', {
+      const response = await fetch('/dashboard-data', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -117,7 +117,7 @@ export default function StudentDashboard() {
 
     setTogglingPageId(pageId);
     const method = currentFollowState ? 'DELETE' : 'POST';
-    const endpoint = `http://localhost:5000/api/pages/${pageId}/follow`;
+    const endpoint = `/pages/${pageId}/follow`;
 
     try {
       const response = await fetch(endpoint, {
@@ -188,8 +188,8 @@ export default function StudentDashboard() {
     const isEvent = editingPost._type === 'Event';
     const targetId = editingPost.id || editingPost.post_id;
     const editEndpoint = isEvent
-      ? `http://localhost:5000/api/events/${targetId}`
-      : `http://localhost:5000/api/announcements/${targetId}`;
+      ? `/events/${targetId}`
+      : `/announcements/${targetId}`;
 
     try {
       const bodyData = isEvent
@@ -232,8 +232,8 @@ export default function StudentDashboard() {
     const isEvent = deletingPost._type === 'Event';
     const deleteId = deletingPost.id || deletingPost.post_id;
     const deleteEndpoint = isEvent
-      ? `http://localhost:5000/api/events/${deleteId}`
-      : `http://localhost:5000/api/announcements/${deleteId}`;
+      ? `/events/${deleteId}`
+      : `/announcements/${deleteId}`;
 
     try {
       const res = await fetch(deleteEndpoint, {

@@ -140,7 +140,7 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
         return;
       }
 
-      const response = await fetch('http://localhost:5000/api/my-page-status', {
+      const response = await fetch('/my-page-status', {
         headers: { Authorization: `Bearer ${authToken}` },
       });
 
@@ -181,7 +181,7 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
 
   const fetchPagePosts = async (pageId, authToken) => {
     try {
-      const res = await fetch(`http://localhost:5000/api/mypage/posts?pageId=${pageId}`, {
+      const res = await fetch(`/mypage/posts?pageId=${pageId}`, {
         headers: { Authorization: `Bearer ${authToken}` },
       });
       if (res.ok) {
@@ -210,7 +210,7 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
 
     try {
       const authToken = localStorage.getItem('token');
-      const response = await fetch('http://localhost:5000/api/mypage/update', {
+      const response = await fetch('/mypage/update', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -305,8 +305,8 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
       ? editingPost.event_id || editingPost.id
       : editingPost.announcement_id || editingPost.id;
     const editEndpoint = isEvent
-      ? `http://localhost:5000/api/events/${targetId}`
-      : `http://localhost:5000/api/announcements/${targetId}`;
+      ? `/events/${targetId}`
+      : `/announcements/${targetId}`;
     const authToken = localStorage.getItem('token');
 
     try {
@@ -368,8 +368,8 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
       ? deletingPost.event_id || deletingPost.id
       : deletingPost.announcement_id || deletingPost.id;
     const deleteEndpoint = isEventPost
-      ? `http://localhost:5000/api/events/${deleteId}`
-      : `http://localhost:5000/api/announcements/${deleteId}`;
+      ? `/events/${deleteId}`
+      : `/announcements/${deleteId}`;
 
     try {
       const res = await fetch(deleteEndpoint, {

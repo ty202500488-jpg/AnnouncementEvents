@@ -122,7 +122,7 @@ export default function Events() {
   useEffect(() => {
     const fetchEvents = async () => {
       try {
-        const response = await fetch('http://localhost:5000/users/events-data', {
+        const response = await fetch('/events-data', {
           method: 'GET',
           headers: {
             'Content-Type': 'application/json',
@@ -147,7 +147,7 @@ export default function Events() {
     if (!pageId || !token) return;
     const method = currentFollowState ? 'DELETE' : 'POST';
     try {
-      const response = await fetch(`http://localhost:5000/api/pages/${pageId}/follow`, {
+      const response = await fetch(`/pages/${pageId}/follow`, {
         method,
         headers: {
           'Content-Type': 'application/json',

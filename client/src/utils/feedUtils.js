@@ -13,7 +13,7 @@ export function shuffleFeedItems(items) {
 export async function hidePostOnServer(postId, token, reason = null) {
   if (!postId || !token) return;
   try {
-    await fetch(`http://localhost:5000/users/posts/${postId}/hide`, {
+    await fetch(`/posts/${postId}/hide`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -29,7 +29,7 @@ export async function hidePostOnServer(postId, token, reason = null) {
 export async function unhidePostOnServer(postId, token) {
   if (!postId || !token) return;
   try {
-    await fetch(`http://localhost:5000/users/posts/${postId}/hide`, {
+    await fetch(`/posts/${postId}/hide`, {
       method: 'DELETE',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -43,7 +43,7 @@ export async function unhidePostOnServer(postId, token) {
 export async function hideAllFromPageOnServer(pageId, token) {
   if (!pageId || !token) return;
   try {
-    await fetch(`http://localhost:5000/users/pages/${pageId}/hide-all`, {
+    await fetch(`/pages/${pageId}/hide-all`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,

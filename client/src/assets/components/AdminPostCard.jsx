@@ -2,8 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { EventPostMeta, PostAudienceBadge, ExpandablePostText } from './PortalShellElements';
 import { formatPostTimestamp } from '../../utils/dateUtils';
-
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+import { API_BASE } from '../../utils/apiConfig';
 
 /** Normalize image URLs across base64 data URIs (stripping newlines), relative /uploads paths, and remote URLs. */
 export function resolveAdminMediaUrl(rawUrl) {

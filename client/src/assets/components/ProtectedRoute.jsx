@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-
-const API_BASE = 'http://localhost:5000';
+import { API_BASE } from '../../utils/apiConfig';
 
 export function getDashboardPathForRole(roleName) {
   const norm = String(roleName || '').toLowerCase();
