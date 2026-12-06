@@ -1,20 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
+import { getDashboardPathForRole, normalizeRole } from '../../utils/authRole';
 
-const API_BASE = 'http://localhost:5000';
-
-export function getDashboardPathForRole(roleName) {
-  const norm = String(roleName || '').toLowerCase();
-  if (norm === 'admin') return '/admin/dashboard';
-  if (norm === 'staff') return '/staff/dashboard';
-  return '/student/dashboard';
-}
+export { getDashboardPathForRole, normalizeRole };
 
 export async function performSecureLogout() {
   const token = localStorage.getItem('token');
   if (token) {
     try {
-      await fetch(`${API_BASE}/api/users/logout`, {
+      await fetch('/api/users/logout', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -33,23 +27,12 @@ export async function performSecureLogout() {
 
 export function ProtectedRoute({ allowedRoles = [], children }) {
   const location = useLocation();
-  const [authState, setAuthState] = useState(() => {
-    if (location.state?.dashboardReveal) {
-      try {
-        const token = localStorage.getItem('token');
-        const storedRaw = localStorage.getItem('user');
-        const stored = storedRaw ? JSON.parse(storedRaw) : null;
-        const role = String(stored?.role_name || stored?.role || '').toLowerCase();
-        if (token && stored && role) {
-          return { loading: false, authenticated: true, role };
-        }
-      } catch (_) {}
-    }
-    return {
-      loading: true,
-      authenticated: false,
-      role: null
-    };
+  const [retryTick, setRetryTick] = useState(0);
+  const [authState, setAuthState] = useState({
+    loading: true,
+    authenticated: false,
+    role: null,
+    networkError: false
   });
 
   useEffect(() => {
@@ -58,13 +41,13 @@ export function ProtectedRoute({ allowedRoles = [], children }) {
       const token = localStorage.getItem('token');
       if (!token) {
         if (isMounted) {
-          setAuthState({ loading: false, authenticated: false, role: null });
+          setAuthState({ loading: false, authenticated: false, role: null, networkError: false });
         }
         return;
       }
 
       try {
-        const res = await fetch(`${API_BASE}/api/users/me`, {
+        const res = await fetch('/api/users/me', {
           headers: {
             Authorization: `Bearer ${token}`
           }
@@ -74,27 +57,28 @@ export function ProtectedRoute({ allowedRoles = [], children }) {
           localStorage.removeItem('token');
           localStorage.removeItem('user');
           if (isMounted) {
-            setAuthState({ loading: false, authenticated: false, role: null });
+            setAuthState({ loading: false, authenticated: false, role: null, networkError: false });
           }
           return;
         }
 
         const data = await res.json();
         const backendUser = data?.user;
-        const authoritativeRole = String(
-          backendUser?.role_name || backendUser?.role || ''
-        ).toLowerCase();
+        const authoritativeRole = normalizeRole(
+          backendUser?.role_name || backendUser?.role,
+          backendUser?.role_id
+        );
 
         if (!backendUser || !authoritativeRole) {
           localStorage.removeItem('token');
           localStorage.removeItem('user');
           if (isMounted) {
-            setAuthState({ loading: false, authenticated: false, role: null });
+            setAuthState({ loading: false, authenticated: false, role: null, networkError: false });
           }
           return;
         }
 
-        // Overwrite any tampered localStorage values with the authoritative backend identity
+        // Always overwrite localStorage with the authoritative backend identity
         try {
           const existingRaw = localStorage.getItem('user');
           const existing = existingRaw ? JSON.parse(existingRaw) : {};
@@ -108,35 +92,30 @@ export function ProtectedRoute({ allowedRoles = [], children }) {
           };
           localStorage.setItem('user', JSON.stringify(syncedUser));
         } catch (_) {
-          localStorage.setItem('user', JSON.stringify(backendUser));
+          localStorage.setItem('user', JSON.stringify({
+            ...backendUser,
+            role: authoritativeRole,
+            role_name: authoritativeRole
+          }));
         }
 
         if (isMounted) {
           setAuthState({
             loading: false,
             authenticated: true,
-            role: authoritativeRole
+            role: authoritativeRole,
+            networkError: false
           });
         }
       } catch (_) {
-        // Fallback if backend is temporarily unreachable during initial paint:
-        // still never allow missing token or unparsed user
-        try {
-          const storedRaw = localStorage.getItem('user');
-          const stored = storedRaw ? JSON.parse(storedRaw) : null;
-          const fallbackRole = String(stored?.role_name || stored?.role || '').toLowerCase();
-          if (stored && fallbackRole && isMounted) {
-            setAuthState({
-              loading: false,
-              authenticated: true,
-              role: fallbackRole
-            });
-            return;
-          }
-        } catch (_) {}
-
+        // Security: Never fall back to trusting localStorage role when /api/users/me fails.
         if (isMounted) {
-          setAuthState({ loading: false, authenticated: false, role: null });
+          setAuthState({
+            loading: false,
+            authenticated: false,
+            role: null,
+            networkError: true
+          });
         }
       }
     };
@@ -145,7 +124,7 @@ export function ProtectedRoute({ allowedRoles = [], children }) {
     return () => {
       isMounted = false;
     };
-  }, [location.pathname]);
+  }, [location.pathname, retryTick]);
 
   if (authState.loading) {
     return (
@@ -161,11 +140,60 @@ export function ProtectedRoute({ allowedRoles = [], children }) {
     );
   }
 
+  if (authState.networkError) {
+    return (
+      <div
+        className="min-h-screen flex items-center justify-center p-6"
+        style={{ backgroundColor: 'var(--workspace-canvas-bg, #f3f5f9)' }}
+      >
+        <div
+          style={{
+            maxWidth: '420px',
+            width: '100%',
+            background: '#ffffff',
+            border: '1px solid #e2e8f0',
+            borderRadius: '14px',
+            padding: '1.75rem',
+            textAlign: 'center',
+            boxShadow: '0 8px 24px rgba(15, 23, 42, 0.06)'
+          }}
+        >
+          <h2 style={{ margin: '0 0 0.5rem', fontSize: '1.1rem', color: '#0f172a', fontWeight: 700 }}>
+            Unable to Verify Session
+          </h2>
+          <p style={{ margin: '0 0 1.25rem', fontSize: '0.875rem', color: '#475569', lineHeight: 1.5 }}>
+            We could not reach the authentication server to verify your permissions. Please check your connection and try again.
+          </p>
+          <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center' }}>
+            <button
+              type="button"
+              onClick={() => {
+                setAuthState({ loading: true, authenticated: false, role: null, networkError: false });
+                setRetryTick((t) => t + 1);
+              }}
+              style={{
+                background: '#7B0D1E',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '8px',
+                padding: '0.6rem 1.25rem',
+                fontWeight: 600,
+                cursor: 'pointer'
+              }}
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!authState.authenticated) {
     return <Navigate to="/auth" state={{ from: location.pathname }} replace />;
   }
 
-  const normalizedAllowed = allowedRoles.map((r) => String(r).toLowerCase());
+  const normalizedAllowed = allowedRoles.map((r) => normalizeRole(r));
   if (normalizedAllowed.length > 0 && !normalizedAllowed.includes(authState.role)) {
     return <Navigate to={getDashboardPathForRole(authState.role)} replace />;
   }
@@ -192,7 +220,7 @@ export function PublicOnlyRoute({ children }) {
       }
 
       try {
-        const res = await fetch(`${API_BASE}/api/users/me`, {
+        const res = await fetch('/api/users/me', {
           headers: { Authorization: `Bearer ${token}` }
         });
         if (!res.ok) {
@@ -204,7 +232,7 @@ export function PublicOnlyRoute({ children }) {
           return;
         }
         const data = await res.json();
-        const role = String(data?.user?.role_name || data?.user?.role || '').toLowerCase();
+        const role = normalizeRole(data?.user?.role_name || data?.user?.role, data?.user?.role_id);
         if (role && isMounted) {
           setCheckState({ loading: false, authenticated: true, role });
           return;

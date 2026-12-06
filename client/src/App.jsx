@@ -131,6 +131,7 @@ function App() {
         {/* Admin Routes (Strictly Protected for Administrator Role) */}
         <Route path="/admin" element={<ProtectedRoute allowedRoles={['admin']}><AdminDashboard /></ProtectedRoute>} />
         <Route path="/admin/dashboard" element={<ProtectedRoute allowedRoles={['admin']}><AdminDashboard /></ProtectedRoute>} />
+        <Route path="/admin/page/:pageId" element={<ProtectedRoute allowedRoles={['admin']}><PageView role="admin" /></ProtectedRoute>} />
         <Route path="/admin/content-feed" element={<ProtectedRoute allowedRoles={['admin']}><ContentFeed /></ProtectedRoute>} />
         <Route path="/admin/users" element={<ProtectedRoute allowedRoles={['admin']}><UserManagement /></ProtectedRoute>} />
         <Route path="/admin/pages" element={<ProtectedRoute allowedRoles={['admin']}><PageManagement /></ProtectedRoute>} />

@@ -1704,7 +1704,7 @@ const SystemSettings = () => {
               aria-modal="true"
               aria-labelledby="sy-details-modal-title"
             >
-              <div className="admin-global-modal-card" style={{ maxWidth: '620px' }} onClick={(e) => e.stopPropagation()}>
+              <div className="admin-global-modal-card sy-details-modal-card" onClick={(e) => e.stopPropagation()}>
                 <div className="admin-global-modal-header variant-primary">
                   <div className="admin-global-modal-icon variant-primary">
                     <i className="fa-solid fa-graduation-cap"></i>
@@ -1728,35 +1728,37 @@ const SystemSettings = () => {
                   </button>
                 </div>
 
-                <div className="admin-global-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                <div className="admin-global-modal-body sy-details-modal-body">
                   {yearDetailsModal.error && (
-                    <div style={{ padding: '0.65rem 0.85rem', borderRadius: '8px', background: '#fff1f2', color: '#9f1239', fontSize: '0.82rem' }}>
+                    <div className="sy-details-error">
                       {yearDetailsModal.error}
                     </div>
                   )}
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.75rem', padding: '0.85rem', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '0.82rem' }}>
+                  <div className="sy-details-meta-grid">
                     <div>
-                      <div style={{ color: '#64748b', fontSize: '0.72rem', fontWeight: 600, textTransform: 'uppercase' }}>Duration</div>
-                      <div style={{ fontWeight: 700, color: '#0f172a', marginTop: '0.15rem' }}>{startDateStr} &rarr; {endDateStr}</div>
+                      <div className="sy-details-meta-label">Duration</div>
+                      <div className="sy-details-meta-value">{startDateStr} &rarr; {endDateStr}</div>
                     </div>
                     <div>
-                      <div style={{ color: '#64748b', fontSize: '0.72rem', fontWeight: 600, textTransform: 'uppercase' }}>Status</div>
-                      <div style={{ fontWeight: 700, color: sy.is_active ? '#047857' : '#881337', marginTop: '0.15rem' }}>{statusText}</div>
+                      <div className="sy-details-meta-label">Status</div>
+                      <div className={`sy-details-meta-value ${sy.is_active ? 'is-active' : 'is-completed'}`}>
+                        {statusText}
+                      </div>
                     </div>
                     <div>
-                      <div style={{ color: '#64748b', fontSize: '0.72rem', fontWeight: 600, textTransform: 'uppercase' }}>Updated By</div>
-                      <div style={{ fontWeight: 600, color: '#334155', marginTop: '0.15rem' }}>{sy.updated_by_name || 'System Admin'}</div>
+                      <div className="sy-details-meta-label">Updated By</div>
+                      <div className="sy-details-meta-value is-muted">{sy.updated_by_name || 'System Admin'}</div>
                     </div>
                   </div>
 
                   {yearDetailsModal.loading ? (
-                    <div style={{ textAlign: 'center', padding: '1rem', color: '#64748b', fontSize: '0.84rem' }}>
+                    <div className="sy-details-loading">
                       <i className="fa-solid fa-spinner fa-spin"></i> Loading historical metrics...
                     </div>
                   ) : (
                     <>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '0.65rem' }}>
+                      <div className="sy-details-metrics-grid">
                         {[
                           { label: 'Announcements', value: sy.announcements_count || 0, icon: 'fa-bullhorn', cat: 'ANNOUNCEMENT' },
                           { label: 'Events', value: sy.events_count || 0, icon: 'fa-calendar-days', cat: 'EVENT' },
@@ -1767,37 +1769,27 @@ const SystemSettings = () => {
                           <button
                             key={m.label}
                             type="button"
+                            className="sy-details-metric-card"
                             onClick={() => {
                               setYearDetailsModal({ isOpen: false, loading: false, data: null, error: '' });
                               navigate(`/admin/archives?academicYearId=${syId}&category=${m.cat}`);
                             }}
-                            style={{
-                              padding: '0.75rem 0.65rem',
-                              borderRadius: '10px',
-                              border: '1px solid #e2e8f0',
-                              background: '#ffffff',
-                              textAlign: 'left',
-                              cursor: 'pointer',
-                              display: 'flex',
-                              flexDirection: 'column',
-                              gap: '0.2rem',
-                            }}
                             title={`Open ${m.label} for SY ${sy.start_year}–${sy.end_year} in Archives`}
                           >
-                            <span style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 600 }}>
-                              <i className={`fa-solid ${m.icon}`} style={{ color: '#881337', marginRight: '0.3rem' }}></i>
-                              {m.label}
+                            <span className="sy-details-metric-label">
+                              <i className={`fa-solid ${m.icon}`} aria-hidden="true"></i>
+                              <span>{m.label}</span>
                             </span>
-                            <span style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a' }}>
+                            <span className="sy-details-metric-value">
                               {Number(m.value).toLocaleString()}
                             </span>
                           </button>
                         ))}
                       </div>
 
-                      <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
-                        <i className="fa-solid fa-lock" style={{ marginRight: '0.35rem' }}></i>
-                        Historical school year records are read-only by default. Click any metric card above to inspect records in Archives.
+                      <div className="sy-details-note">
+                        <i className="fa-solid fa-lock" aria-hidden="true"></i>
+                        <span>Historical school year records are read-only by default. Click any metric card above to inspect records in Archives.</span>
                       </div>
                     </>
                   )}

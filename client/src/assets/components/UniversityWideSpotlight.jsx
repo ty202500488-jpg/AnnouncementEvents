@@ -250,7 +250,7 @@ export default function UniversityWideSpotlight({ role = 'student', variant = 'd
   const handleNavigateToPage = useCallback((pageId) => {
     setSelectedPost(null);
     if (role === 'admin') {
-      navigate(`/page/${pageId}`);
+      navigate(`/admin/page/${pageId}`);
       return;
     }
     navigate(`/${role === 'staff' ? 'staff' : 'student'}/page/${pageId}`);

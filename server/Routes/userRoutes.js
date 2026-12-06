@@ -409,11 +409,14 @@ router.post('/', registerLimiter, async (req, res) => {
         const pendingId = pendingIns.rows[0].pending_id;
 
         try {
-            await sendVerificationEmail(normalizedEmail, first_name.trim(), otpCode);
+            const emailRes = await sendVerificationEmail(normalizedEmail, first_name.trim(), otpCode);
+            if (!emailRes || !emailRes.sent) {
+                throw new Error('Verification email transport did not confirm delivery.');
+            }
         } catch (emailErr) {
             await client.query('ROLLBACK');
             tx = false;
-            return res.status(502).json({ message: 'Failed to send verification OTP email.' });
+            return res.status(502).json({ message: 'Failed to send verification OTP email. Please try again later.' });
         }
 
         await client.query('COMMIT');
@@ -1104,7 +1107,10 @@ router.post('/resend-confirmation', otpResendLimiter, async (req, res) => {
                 const confirmUrl = `${process.env.CLIENT_URL || 'http://localhost:5173'}/confirm-email?token=${rawToken}`;
 
                 try {
-                    await sendVerificationEmail(user.email, user.first_name, confirmUrl);
+                    const emailRes = await sendVerificationEmail(user.email, user.first_name, confirmUrl);
+                    if (!emailRes || !emailRes.sent) {
+                        throw new Error('Verification email transport did not confirm delivery.');
+                    }
                 } catch (emailErr) {
                     await client.query('ROLLBACK');
                     tx = false;
@@ -1176,7 +1182,10 @@ router.post('/resend-confirmation', otpResendLimiter, async (req, res) => {
         );
 
         try {
-            await sendVerificationEmail(pending.email, pending.first_name, otpCode);
+            const emailRes = await sendVerificationEmail(pending.email, pending.first_name, otpCode);
+            if (!emailRes || !emailRes.sent) {
+                throw new Error('OTP email transport did not confirm delivery.');
+            }
         } catch (emailErr) {
             await client.query('ROLLBACK');
             tx = false;
@@ -1218,6 +1227,9 @@ router.post('/login', loginLimiter, async (req, res) => {
         }
 
         const trimmedEmail = email.trim();
+        if (!trimmedEmail) {
+            return res.status(400).json({ message: 'Email and password are required.' });
+        }
 
         const result = await pool.query(
             `SELECT u.user_id, u.first_name, u.middle_initial, u.last_name, u.email,
@@ -1655,6 +1667,15 @@ router.post('/forgot-password', passwordResetLimiter, async (req, res) => {
         if (!normalizedEmail) {
             return res.status(400).json({ message: 'Email address is required.' });
         }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+            return res.status(400).json({ message: 'Please enter a valid email address.' });
+        }
+        if (!/^[^\s@]+@wmsu\.edu\.ph$/.test(normalizedEmail)) {
+            return res.status(400).json({
+                code: 'INVALID_EMAIL_DOMAIN',
+                message: 'Password recovery requires your official WMSU school email (@wmsu.edu.ph).'
+            });
+        }
 
         const genericSuccessMessage = 'If an active verified account exists for this email, a 6-digit password reset code has been sent.';
 
@@ -1740,11 +1761,14 @@ router.post('/forgot-password', passwordResetLimiter, async (req, res) => {
         );
 
         try {
-            await sendPasswordResetEmail(user.email, user.first_name, otpCode);
+            const emailRes = await sendPasswordResetEmail(user.email, user.first_name, otpCode);
+            if (!emailRes || !emailRes.sent) {
+                throw new Error('Password reset email transport did not confirm delivery.');
+            }
         } catch (emailErr) {
             await client.query('ROLLBACK');
             tx = false;
-            return res.status(502).json({ message: 'Failed to send password reset email.' });
+            return res.status(502).json({ message: 'Failed to send password reset email. Please try again later.' });
         }
 
         await client.query('COMMIT');
@@ -1768,6 +1792,114 @@ router.post('/forgot-password', passwordResetLimiter, async (req, res) => {
         }
         console.error('Forgot password error:', error);
         return res.status(500).json({ message: 'Server error while processing password reset request.' });
+    } finally {
+        client?.release();
+    }
+});
+
+// -------- VERIFY PASSWORD RESET OTP (NON-CONSUMING STEP 2 CHECK) -------- //
+router.post('/verify-reset-otp', otpVerifyLimiter, async (req, res) => {
+    let client;
+    let tx = false;
+    try {
+        const normalizedEmail = String(req.body?.email || '').trim().toLowerCase();
+        const otp = String(req.body?.otp || '').trim();
+
+        if (!normalizedEmail || !/^\d{6}$/.test(otp)) {
+            return res.status(400).json({ message: 'Email and a valid 6-digit OTP code are required.' });
+        }
+
+        const expectedHash = crypto.createHash('sha256').update(`reset:${normalizedEmail}:${otp}`).digest('hex');
+
+        client = await pool.connect();
+        await client.query('BEGIN');
+        tx = true;
+
+        const userRes = await client.query(
+            `SELECT u.user_id, r.role_name
+             FROM users u
+             JOIN roles r ON u.role_id = r.role_id
+             WHERE LOWER(u.email) = $1
+             LIMIT 1`,
+            [normalizedEmail]
+        );
+        if (userRes.rowCount === 0) {
+            await client.query('ROLLBACK');
+            tx = false;
+            return res.status(400).json({ message: 'Invalid or expired password reset code.' });
+        }
+        const user = userRes.rows[0];
+
+        const tokRes = await client.query(
+            `SELECT token_id, token_hash, expires_at, used_at, otp_attempts
+             FROM auth_tokens
+             WHERE user_id = $1 AND token_type = 'password_reset'
+             ORDER BY created_at DESC
+             LIMIT 1
+             FOR UPDATE`,
+            [user.user_id]
+        );
+
+        if (tokRes.rowCount === 0 || tokRes.rows[0].used_at) {
+            await client.query('ROLLBACK');
+            tx = false;
+            return res.status(400).json({ message: 'Invalid or already used password reset code.' });
+        }
+
+        const tok = tokRes.rows[0];
+        if (new Date() > new Date(tok.expires_at)) {
+            await client.query('ROLLBACK');
+            tx = false;
+            return res.status(400).json({ code: 'OTP_EXPIRED', message: 'Your password reset code has expired. Please request a new one.' });
+        }
+
+        const currentAttempts = Number(tok.otp_attempts || 0);
+        if (currentAttempts >= MAX_OTP_ATTEMPTS) {
+            await client.query('ROLLBACK');
+            tx = false;
+            return res.status(429).json({
+                code: 'OTP_MAX_ATTEMPTS',
+                message: 'Too many incorrect attempts. Please request a new password reset code.'
+            });
+        }
+
+        if (!timingSafeHexEqual(tok.token_hash, expectedHash)) {
+            const nextAttempts = currentAttempts + 1;
+            await client.query(
+                `UPDATE auth_tokens SET otp_attempts = $1 WHERE token_id = $2`,
+                [nextAttempts, tok.token_id]
+            );
+            await client.query('COMMIT');
+            tx = false;
+
+            await logAudit(req, {
+                action: 'Password Reset OTP Verification Failed',
+                module: 'auth',
+                actorUserId: user.user_id,
+                actorRole: user.role_name,
+                outcome: 'FAILURE',
+                isSecurityEvent: true,
+                details: { email: normalizedEmail, attempt: nextAttempts }
+            });
+
+            if (nextAttempts >= MAX_OTP_ATTEMPTS) {
+                return res.status(429).json({
+                    code: 'OTP_MAX_ATTEMPTS',
+                    message: 'Too many incorrect attempts. Your reset code has been invalidated.'
+                });
+            }
+            return res.status(400).json({ message: 'Invalid password reset code.' });
+        }
+
+        await client.query('COMMIT');
+        tx = false;
+        return res.status(200).json({ valid: true, message: 'Verification code confirmed. You may now set a new password.' });
+    } catch (error) {
+        if (client && tx) {
+            try { await client.query('ROLLBACK'); } catch (_) {}
+        }
+        console.error('Verify reset OTP error:', error);
+        return res.status(500).json({ message: 'Server error while verifying reset code.' });
     } finally {
         client?.release();
     }
@@ -1888,8 +2020,10 @@ router.post('/reset-password', passwordResetLimiter, async (req, res) => {
         );
 
         await client.query(
-            `UPDATE auth_tokens SET used_at = NOW() WHERE token_id = $1`,
-            [tok.token_id]
+            `UPDATE auth_tokens
+             SET used_at = NOW()
+             WHERE user_id = $1 AND token_type = 'password_reset' AND used_at IS NULL`,
+            [user.user_id]
         );
 
         await client.query('COMMIT');

@@ -12,18 +12,21 @@ export function resolveSearchResultUrl(item, portalContext = 'student') {
   if (item.url) return item.url;
 
   if (item.type === 'page') {
+    if (portalContext === 'admin') return `/admin/page/${item.id}`;
     if (portalContext === 'guest') return `/page/${item.id}`;
     if (portalContext === 'staff' || portalContext === 'mypage') return `/staff/page/${item.id}`;
     return `/student/page/${item.id}`;
   }
 
   if (item.type === 'event') {
+    if (portalContext === 'admin') return '/admin/content-feed';
     if (portalContext === 'guest') return '/auth';
     if (portalContext === 'mypage') return '/staff/mypage/events';
     if (portalContext === 'staff') return '/staff/events';
     return '/student/events';
   }
 
+  if (portalContext === 'admin') return '/admin/content-feed';
   if (portalContext === 'guest') return '/auth';
   if (portalContext === 'mypage') return '/staff/mypage/announcements';
   if (portalContext === 'staff') return '/staff/announcements';
