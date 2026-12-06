@@ -43,6 +43,10 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
   const handleEventRegister = async (eventItem) => {
     const eventId = eventItem.id || eventItem.post_id;
     const statusLower = String(eventItem.registration_status || '').toLowerCase();
+    if (statusLower === 'attended') {
+      showToast('Attendance has already been recorded for this event.', 'info');
+      return;
+    }
     const isAlreadySubmitted = Boolean(eventItem.is_registered) || statusLower === 'registered' || statusLower === 'pending';
 
     if (!isAlreadySubmitted) {
@@ -146,7 +150,7 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
       };
 
       // Fetch Feed Data
-      const response = await fetch('http://localhost:5000/users/dashboard-data', {
+      const response = await fetch('/dashboard-data', {
         method: 'POST',
         headers
       });
@@ -159,21 +163,22 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
       }
 
       // Fetch Categories
-      const catRes = await fetch('http://localhost:5000/api/categories', { headers });
+      const catRes = await fetch('/categories', { headers });
       if (catRes.ok) {
         const catData = await catRes.json();
         if (catData.categories) setCategories(catData.categories);
       }
 
       // Fetch Page Status
-      const statusRes = await fetch('http://localhost:5000/api/my-page-status', { headers });
+      const statusRes = await fetch('/my-page-status', { headers });
       if (statusRes.ok) {
         const statusData = await statusRes.json();
         if (statusData.exists) {
           if (statusData.pageName) setPageName(statusData.pageName);
           if (statusData.pageCode) setPageCode(statusData.pageCode);
-          if (statusData.profile_image || statusData.logo || statusData.image_url) {
-            setPageAvatarUrl(statusData.profile_image || statusData.logo || statusData.image_url);
+          const resolvedAvatar = statusData.profileImage || statusData.profile_image || statusData.logo || statusData.image_url;
+          if (resolvedAvatar) {
+            setPageAvatarUrl(resolvedAvatar);
           }
           if (statusData.pageId || statusData.id) setMyPageId(statusData.pageId || statusData.id);
           setPageApprovalStatus(statusData.status || 'Pending');
@@ -214,7 +219,7 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
     setTogglingPageId(pageId);
     const method = currentFollowState ? 'DELETE' : 'POST';
     try {
-      const response = await fetch(`http://localhost:5000/api/pages/${pageId}/follow`, {
+      const response = await fetch(`/pages/${pageId}/follow`, {
         method,
         headers: {
           'Content-Type': 'application/json',
@@ -284,8 +289,8 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
     const isEvent = deletingPost._type === 'Event' || deletingPost.post_type === 'event';
     const deleteId = deletingPost.event_id || deletingPost.announcement_id || deletingPost.id || deletingPost.post_id;
     const deleteEndpoint = isEvent
-      ? `http://localhost:5000/api/events/${deleteId}`
-      : `http://localhost:5000/api/announcements/${deleteId}`;
+      ? `/events/${deleteId}`
+      : `/announcements/${deleteId}`;
     try {
       const res = await fetch(deleteEndpoint, {
         method: 'DELETE',
@@ -462,8 +467,8 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
       if (editingPost) {
         const isEvent = editingPost._type === 'Event';
         const endpoint = isEvent 
-          ? `http://localhost:5000/api/events/${editingPost.event_id || editingPost.id}` 
-          : `http://localhost:5000/api/announcements/${editingPost.announcement_id || editingPost.id}`;
+          ? `/events/${editingPost.event_id || editingPost.id}` 
+          : `/announcements/${editingPost.announcement_id || editingPost.id}`;
 
         const bodyData = isEvent ? {
           event_title: quickTitle,
@@ -510,7 +515,7 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
         }
       } else {
         if (postType === 'announcement') {
-          const response = await fetch('http://localhost:5000/api/announcements', {
+          const response = await fetch('/announcements', {
             method: 'POST',
             headers,
             body: JSON.stringify({
@@ -536,7 +541,7 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
             showToast('Announcement Published', 'Your announcement is now live.', 'success');
           }
         } else {
-          const response = await fetch('http://localhost:5000/api/events', {
+          const response = await fetch('/events', {
             method: 'POST',
             headers,
             body: JSON.stringify({
@@ -987,7 +992,9 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <button type="button" onClick={() => fileInputRef.current?.click()} title="Add Photo" aria-label="Add Photo" style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.4rem', padding: '0.4rem 0.55rem', cursor: 'pointer', color: '#15803d', fontSize: '1.05rem' }}><i className="fa-solid fa-image"></i></button>
                     <button type="button" onClick={() => setPostType(postType === 'event' ? 'announcement' : 'event')} title="Toggle Event" aria-label="Toggle Event" style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.4rem', padding: '0.4rem 0.55rem', cursor: 'pointer', color: '#b45309', fontSize: '1.05rem' }}><i className="fa-solid fa-calendar-days"></i></button>
-                    <button type="button" onClick={() => { const loc = prompt('Enter Location:', location); if(loc !== null) setLocation(loc); }} title="Set Location" aria-label="Set Location" style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.4rem', padding: '0.4rem 0.55rem', cursor: 'pointer', color: '#be123c', fontSize: '1.05rem' }}><i className="fa-solid fa-location-dot"></i></button>
+                    {postType === 'event' && (
+                      <button type="button" onClick={() => { const loc = prompt('Enter Location:', location); if(loc !== null) setLocation(loc); }} title="Set Location" aria-label="Set Location" style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.4rem', padding: '0.4rem 0.55rem', cursor: 'pointer', color: '#be123c', fontSize: '1.05rem' }}><i className="fa-solid fa-location-dot"></i></button>
+                    )}
                   </div>
                 </div>
 
@@ -1339,7 +1346,6 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
                     onToggleRegister={!(isMyOwnPage || item.is_owner) ? () => handleEventRegister(item) : null}
                     onViewRegistrations={() => setViewingRegistrationsEvent(item)}
                     hideRegisterAction
-                    hideViewRegistrations
                   />
                 )}
               </article>

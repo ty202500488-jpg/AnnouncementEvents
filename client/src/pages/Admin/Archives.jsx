@@ -846,7 +846,7 @@ const Archives = () => {
                 >
                   Close
                 </button>
-                {['ANNOUNCEMENT', 'EVENT', 'PAGE'].includes(String(selectedRecord.type || '').toUpperCase()) && (
+                {['ANNOUNCEMENT', 'EVENT', 'PAGE'].includes(String(selectedRecord?.type || '').toUpperCase()) && (
                   <button
                     type="button"
                     className="archives-btn archives-btn-primary"

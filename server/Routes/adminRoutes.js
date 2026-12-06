@@ -169,16 +169,17 @@ router.put('/official-page', async (req, res) => {
     try {
         const pageId = await getOrCreateAdminPageId(req.user.user_id);
         const { page_name, page_description, avatar_url } = req.body;
+        const hasAvatarField = Object.prototype.hasOwnProperty.call(req.body || {}, 'avatar_url');
         const upd = await pool.query(
             `UPDATE pages
              SET page_name = COALESCE(NULLIF(TRIM($1), ''), page_name),
                  page_description = COALESCE($2, page_description),
-                 avatar_url = COALESCE($3, avatar_url),
+                 avatar_url = CASE WHEN $5::boolean THEN NULLIF(TRIM(COALESCE($3, '')), '') ELSE avatar_url END,
                  status = 'Approved',
                  updated_at = NOW()
              WHERE page_id = $4
              RETURNING page_id, page_name, page_code, page_description, page_type, status, avatar_url, cover_url`,
-            [page_name || null, page_description ?? null, avatar_url !== undefined ? (avatar_url || null) : null, pageId]
+            [page_name || null, page_description ?? null, hasAvatarField ? String(avatar_url ?? '') : null, pageId, hasAvatarField]
         );
         return res.json({ message: 'Official page updated successfully.', page: upd.rows[0] });
     } catch (error) {
@@ -2672,12 +2673,23 @@ router.get('/pages', async (req, res) => {
 router.post('/pages', async (req, res) => {
     const client = await pool.connect();
     try {
-        const { name, page_name, code, page_code, description, category, department_id, organization_id } = req.body;
+        const { name, page_name, code, page_code, description, category, college, department_id, organization_id } = req.body;
         const pName = (name || page_name || '').trim();
         if (!pName) return res.status(400).json({ message: 'Page name is required.' });
 
         const pCode = (code || page_code || pName.split(' ').map(w => w[0]).join('')).slice(0, 12).toUpperCase();
-        const pType = department_id ? 'department' : (category === 'office' ? 'office' : 'organization');
+        const normCategory = String(category || '').trim().toLowerCase();
+        let resolvedDepartmentId = department_id ? Number(department_id) : null;
+        if (!resolvedDepartmentId && college && String(college).trim()) {
+            const deptMatch = await client.query(
+                `SELECT department_id FROM departments WHERE LOWER(department_name) = LOWER($1) OR LOWER(department_code) = LOWER($1) LIMIT 1`,
+                [String(college).trim()]
+            );
+            if (deptMatch.rows[0]) resolvedDepartmentId = deptMatch.rows[0].department_id;
+        }
+        const pType = resolvedDepartmentId || normCategory === 'department' || normCategory === 'college'
+            ? 'department'
+            : (normCategory === 'office' ? 'office' : 'organization');
 
         await client.query('BEGIN');
 
@@ -2690,7 +2702,7 @@ router.post('/pages', async (req, res) => {
                 pCode,
                 description || '',
                 pType,
-                department_id ? Number(department_id) : null,
+                resolvedDepartmentId,
                 organization_id ? Number(organization_id) : null,
                 req.user.user_id
             ]
@@ -3054,7 +3066,7 @@ const handlePostDecision = async (req, res) => {
             postStatus = 'Rejected';
             logDecision = 'reject';
         } else if (norm.includes('correction')) {
-            modStatus = 'Pending';
+            modStatus = 'Correction';
             postStatus = 'Pending';
             logDecision = 'correction';
         }
@@ -4029,6 +4041,7 @@ const handleRestoreArchive = async (req, res) => {
                  status = 'Pending',
                  moderation_status = 'Pending',
                  archived_at = NULL,
+                 archived_by = NULL,
                  updated_at = NOW()
              WHERE post_id = $1`,
             [recordId]
@@ -4625,7 +4638,8 @@ router.get('/reports/:category', async (req, res) => {
 
             const whereSql = `WHERE ${clauses.join(' AND ')}`;
             const cRes = await pool.query(
-                `SELECT COUNT(*)::int AS cnt
+                `SELECT COUNT(*)::int AS cnt,
+                        COUNT(*) FILTER (WHERE UPPER(COALESCE(ar.status, '')) IN ('PRESENT', 'LATE'))::int AS total_present
                  FROM event_registrations er
                  JOIN posts p ON er.event_post_id = p.post_id
                  JOIN event_details ed ON p.post_id = ed.post_id
@@ -4636,6 +4650,7 @@ router.get('/reports/:category', async (req, res) => {
                 params
             );
             total = cRes.rows[0].cnt;
+            const totalPresent = cRes.rows[0].total_present || 0;
 
             params.push(limitNum, offset);
             const r = await pool.query(
@@ -4665,7 +4680,6 @@ router.get('/reports/:category', async (req, res) => {
             );
             rows = r.rows;
 
-            const totalPresent = rows.filter(x => ['PRESENT', 'LATE'].includes(String(x.attendance_status || '').toUpperCase())).length;
             analytics = {
                 summaryPills: {
                     total_registrations: total,
@@ -4695,8 +4709,28 @@ router.get('/reports/:category', async (req, res) => {
             }
 
             const whereSql = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
-            const c = await pool.query(`SELECT COUNT(*)::int AS cnt FROM pages p LEFT JOIN departments d ON p.department_id = d.department_id ${whereSql}`, params);
+            const c = await pool.query(
+                `SELECT COUNT(*)::int AS cnt,
+                        COUNT(*) FILTER (WHERE LOWER(COALESCE(p.status, '')) IN ('approved', 'active'))::int AS active_pages
+                 FROM pages p
+                 LEFT JOIN departments d ON p.department_id = d.department_id
+                 ${whereSql}`,
+                params
+            );
             total = c.rows[0].cnt;
+            const activePagesTotal = c.rows[0].active_pages || 0;
+
+            const distRes = await pool.query(
+                `SELECT p.page_name AS label, COUNT(DISTINCT po.post_id)::int AS count
+                 FROM pages p
+                 LEFT JOIN departments d ON p.department_id = d.department_id
+                 LEFT JOIN posts po ON p.page_id = po.page_id
+                 ${whereSql}
+                 GROUP BY p.page_id, p.page_name
+                 ORDER BY count DESC, p.page_name ASC
+                 LIMIT 6`,
+                params
+            );
 
             params.push(limitNum, offset);
             const r = await pool.query(
@@ -4733,9 +4767,9 @@ router.get('/reports/:category', async (req, res) => {
             analytics = {
                 summaryPills: {
                     total_pages: total,
-                    active_pages: rows.filter(x => ['approved', 'active'].includes(String(x.status).toLowerCase())).length
+                    active_pages: activePagesTotal
                 },
-                distribution: rows.slice(0, 6).map(x => ({ label: x.page_name, count: x.total_posts || 0 }))
+                distribution: distRes.rows
             };
         } else if (category === 'moderation') {
             const params = [];
@@ -4755,8 +4789,19 @@ router.get('/reports/:category', async (req, res) => {
             }
 
             const whereSql = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
-            const c = await pool.query(`SELECT COUNT(*)::int AS cnt FROM post_moderation_logs m ${whereSql}`, params);
+            const c = await pool.query(
+                `SELECT COUNT(*)::int AS cnt,
+                        COUNT(*) FILTER (WHERE LOWER(COALESCE(m.decision, '')) LIKE '%approv%')::int AS approved_cnt,
+                        COUNT(*) FILTER (WHERE LOWER(COALESCE(m.decision, '')) LIKE '%reject%')::int AS rejected_cnt,
+                        COUNT(*) FILTER (WHERE LOWER(COALESCE(m.decision, '')) LIKE '%correction%')::int AS correction_cnt
+                 FROM post_moderation_logs m
+                 ${whereSql}`,
+                params
+            );
             total = c.rows[0].cnt;
+            const approvedTotal = c.rows[0].approved_cnt || 0;
+            const rejectedTotal = c.rows[0].rejected_cnt || 0;
+            const correctionTotal = c.rows[0].correction_cnt || 0;
 
             params.push(limitNum, offset);
             const r = await pool.query(
@@ -4794,13 +4839,13 @@ router.get('/reports/:category', async (req, res) => {
             analytics = {
                 summaryPills: {
                     total_reviews: total,
-                    approved: rows.filter(x => String(x.decision).toLowerCase().includes('approv')).length,
-                    rejected: rows.filter(x => String(x.decision).toLowerCase().includes('reject')).length
+                    approved: approvedTotal,
+                    rejected: rejectedTotal
                 },
                 distribution: [
-                    { label: 'Approved', count: rows.filter(x => String(x.decision).toLowerCase().includes('approv')).length },
-                    { label: 'Rejected', count: rows.filter(x => String(x.decision).toLowerCase().includes('reject')).length },
-                    { label: 'Correction', count: rows.filter(x => String(x.decision).toLowerCase().includes('correction')).length }
+                    { label: 'Approved', count: approvedTotal },
+                    { label: 'Rejected', count: rejectedTotal },
+                    { label: 'Correction', count: correctionTotal }
                 ]
             };
         }
@@ -4879,8 +4924,10 @@ function buildAuditFilterClauses(query) {
 
     if (module && module !== 'ALL') {
         const normMod = String(module).toLowerCase();
-        if (normMod.includes('post') || normMod.includes('content') || normMod.includes('approval')) {
-            clauses.push(`LOWER(l.module) IN ('posts', 'post approval', 'content feed')`);
+        if (normMod.includes('post') || normMod.includes('content') || normMod.includes('approval') || normMod.includes('announcement')) {
+            clauses.push(`LOWER(l.module) IN ('posts', 'post approval', 'content feed', 'announcements', 'events')`);
+        } else if (normMod.includes('verif')) {
+            clauses.push(`(LOWER(l.module) = 'student verification' OR (LOWER(l.module) IN ('users', 'user management') AND LOWER(l.action) LIKE '%verif%'))`);
         } else if (normMod.includes('page')) {
             clauses.push(`LOWER(l.module) IN ('pages', 'page management')`);
         } else if (normMod.includes('user')) {
@@ -5717,9 +5764,23 @@ router.put('/academic-years/:id', async (req, res) => {
             return res.status(409).json({ message: conflict.message });
         }
 
-        const nextStatus = existing.is_active
+        const wantsActive = String(status || '').trim().toLowerCase() === 'active';
+        const nextStatus = wantsActive
             ? 'Active'
-            : (normalizedStatus === 'Active' ? existing.status : normalizedStatus);
+            : (['Archived', 'Upcoming', 'Inactive'].includes(normalizedStatus) ? normalizedStatus : existing.status);
+        const nextIsActive = nextStatus === 'Active';
+
+        await client.query('BEGIN');
+        if (nextIsActive && !existing.is_active) {
+            await client.query(
+                `UPDATE academic_years
+                 SET is_active = FALSE,
+                     status = CASE WHEN LOWER(status) = 'active' THEN 'Archived' ELSE status END,
+                     updated_at = NOW()
+                 WHERE academic_year_id != $1 AND is_active = TRUE`,
+                [ayId]
+            );
+        }
 
         const upd = await client.query(
             `UPDATE academic_years
@@ -5729,12 +5790,14 @@ router.put('/academic-years/:id', async (req, res) => {
                  start_date = $4,
                  end_date = $5,
                  status = $6,
-                 updated_by = $7,
+                 is_active = $7,
+                 updated_by = $8,
                  updated_at = NOW()
-             WHERE academic_year_id = $8
+             WHERE academic_year_id = $9
              RETURNING academic_year_id AS id, academic_year_id, start_year, end_year, semester, start_date, end_date, status, is_active, archived_at, created_at, updated_at`,
-            [sYear, eYear, sem, sDate, eDate, nextStatus, req.user.user_id, ayId]
+            [sYear, eYear, sem, sDate, eDate, nextStatus, nextIsActive, req.user.user_id, ayId]
         );
+        await client.query('COMMIT');
 
         await logAudit(req, {
             action: `Updated School Year ${sYear}–${eYear} (${sem})`,

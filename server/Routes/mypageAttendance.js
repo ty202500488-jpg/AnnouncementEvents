@@ -234,16 +234,25 @@ router.get('/events/:eventId', requireStaffOrAdmin, authorizeStaffForEvent, asyn
             [eventId]
         );
 
+        await ensureConfirmedRegistrationRecords(pool, eventId);
+
         const recordsRes = await pool.query(
             `SELECT ar.attendance_id AS id,
                     ar.status,
                     ar.checkin_time,
+                    ar.checkin_time AS marked_at,
+                    ar.check_in_method,
                     u.first_name || ' ' || u.last_name AS student_name,
-                    COALESCE(sp.student_number, u.user_id::text) AS student_id
+                    u.email,
+                    COALESCE(sp.student_number, u.user_id::text) AS student_id,
+                    COALESCE(d.department_name, 'N/A') AS college,
+                    COALESCE(pr.program_name, 'N/A') AS program
              FROM event_attendance_records ar
              JOIN event_registrations er ON ar.registration_id = er.registration_id
              JOIN users u ON er.registrant_user_id = u.user_id
              LEFT JOIN student_profiles sp ON u.user_id = sp.user_id
+             LEFT JOIN departments d ON sp.department_id = d.department_id
+             LEFT JOIN programs pr ON sp.program_id = pr.program_id
              WHERE er.event_post_id = $1
              ORDER BY u.last_name ASC, u.first_name ASC`,
             [eventId]
@@ -775,6 +784,7 @@ router.put('/records/:recordId/correct', requireStaffOrAdmin, async (req, res) =
 
         const existingRes = await pool.query(
             `SELECT ar.attendance_id AS id,
+                    ar.registration_id,
                     ar.status,
                     ar.checkin_time,
                     er.event_post_id,
@@ -819,11 +829,25 @@ router.put('/records/:recordId/correct', requireStaffOrAdmin, async (req, res) =
             `UPDATE event_attendance_records
              SET status = $1,
                  check_in_method = 'manual_staff',
-                 checkin_time = CASE WHEN $1 = 'PRESENT' AND checkin_time IS NULL THEN NOW() ELSE checkin_time END
+                 checkin_time = CASE
+                     WHEN $1 = 'PRESENT' THEN COALESCE(checkin_time, NOW())
+                     ELSE NULL
+                 END
              WHERE attendance_id = $2
              RETURNING attendance_id AS id, status, checkin_time`,
             [normalizedStatus, recordId]
         );
+
+        if (oldRecord.registration_id) {
+            const nextRegStatus = normalizedStatus === 'PRESENT' ? 'Attended' : 'Registered';
+            await pool.query(
+                `UPDATE event_registrations
+                 SET status = $1
+                 WHERE registration_id = $2
+                   AND LOWER(status) IN ('registered', 'attended')`,
+                [nextRegStatus, oldRecord.registration_id]
+            );
+        }
 
         await pool.query(
             `INSERT INTO event_attendance_audits (attendance_id, actor_user_id, previous_status, new_status, source, reason)

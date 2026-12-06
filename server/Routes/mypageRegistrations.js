@@ -31,14 +31,15 @@ router.get('/registrations/summary', async (req, res) => {
         if (managedPageIds.length === 0) {
             return res.status(200).json({
                 total_registrations: 0,
-                total_events_with_registrations: 0
+                total_events_with_registrations: 0,
+                total_pending: 0
             });
         }
 
         const activeAyId = await getActiveAcademicYearId(pool);
         const result = await pool.query(
-            `SELECT COUNT(er.registration_id) FILTER (WHERE LOWER(er.status) = 'registered')::int AS total_registrations,
-                    COUNT(DISTINCT er.event_post_id) FILTER (WHERE LOWER(er.status) = 'registered')::int AS total_events_with_registrations,
+            `SELECT COUNT(er.registration_id) FILTER (WHERE LOWER(er.status) IN ('registered', 'attended'))::int AS total_registrations,
+                    COUNT(DISTINCT er.event_post_id) FILTER (WHERE LOWER(er.status) IN ('registered', 'attended'))::int AS total_events_with_registrations,
                     COUNT(er.registration_id) FILTER (WHERE LOWER(er.status) = 'pending')::int AS total_pending
              FROM posts p
              JOIN event_details ed ON p.post_id = ed.post_id
@@ -78,7 +79,7 @@ router.get('/registrations/events', async (req, res) => {
                     COALESCE(ed.requires_registration, TRUE) AS requires_registration,
                     COALESCE(ed.registration_mode, 'first_come') AS registration_mode,
                     COALESCE(ed.registration_requirements, '[]'::jsonb) AS registration_requirements,
-                    COUNT(er.registration_id) FILTER (WHERE LOWER(er.status) = 'registered')::int AS registration_count,
+                    COUNT(er.registration_id) FILTER (WHERE LOWER(er.status) IN ('registered', 'attended'))::int AS registration_count,
                     COUNT(er.registration_id) FILTER (WHERE LOWER(er.status) = 'pending')::int AS pending_count
              FROM posts p
              JOIN event_details ed ON p.post_id = ed.post_id
@@ -122,7 +123,7 @@ router.get('/registrations/events/:eventId/students', async (req, res) => {
 
         const { search = '', status = 'all', page = 1, limit = 10 } = req.query;
         const pageNum = Math.max(1, parseInt(page, 10) || 1);
-        const limitNum = Math.max(1, Math.min(100, parseInt(limit, 10) || 10));
+        const limitNum = Math.max(1, Math.min(1000, parseInt(limit, 10) || 10));
         const offset = (pageNum - 1) * limitNum;
 
         const queryParams = [eventId];
@@ -164,7 +165,7 @@ router.get('/registrations/events/:eventId/students', async (req, res) => {
                     COALESCE(ed.requires_registration, TRUE) AS requires_registration,
                     COALESCE(ed.registration_mode, 'first_come') AS registration_mode,
                     COALESCE(ed.registration_requirements, '[]'::jsonb) AS registration_requirements,
-                    (SELECT COUNT(*)::int FROM event_registrations er_c WHERE er_c.event_post_id = p.post_id AND LOWER(er_c.status) = 'registered') AS accepted_count,
+                    (SELECT COUNT(*)::int FROM event_registrations er_c WHERE er_c.event_post_id = p.post_id AND LOWER(er_c.status) IN ('registered', 'attended')) AS accepted_count,
                     (SELECT COUNT(*)::int FROM event_registrations er_p WHERE er_p.event_post_id = p.post_id AND LOWER(er_p.status) = 'pending') AS pending_count,
                     (SELECT COUNT(*)::int FROM event_registrations er_r WHERE er_r.event_post_id = p.post_id AND LOWER(er_r.status) = 'rejected') AS rejected_count
              FROM posts p
@@ -340,29 +341,52 @@ router.put('/registrations/events/:eventId/students/:registrationId/status', asy
             return res.status(404).json({ message: 'Registration not found.' });
         }
         const regRow = existingRes.rows[0];
+        const currentStatusLower = String(regRow.status || '').toLowerCase();
+
+        if (currentStatusLower === 'attended') {
+            return res.status(400).json({
+                message: 'Cannot modify a registration that has already been marked as Attended.'
+            });
+        }
 
         if (action === 'approve') {
-            if (eventRow.capacity) {
-                const countRes = await pool.query(
-                    `SELECT COUNT(*)::int AS cnt FROM event_registrations WHERE event_post_id = $1 AND LOWER(status) = 'registered'`,
-                    [eventId]
-                );
-                const alreadyAccepted = String(regRow.status || '').toLowerCase() === 'registered';
-                if (!alreadyAccepted && countRes.rows[0].cnt >= Number(eventRow.capacity)) {
-                    return res.status(400).json({ message: 'Cannot approve: this event has reached its maximum capacity.' });
-                }
-            }
+            const client = await pool.connect();
+            let updatedRow;
+            try {
+                await client.query('BEGIN');
+                // Lock the event row to serialize concurrent capacity checks
+                await client.query(`SELECT post_id FROM posts WHERE post_id = $1 FOR UPDATE`, [eventId]);
 
-            const upd = await pool.query(
-                `UPDATE event_registrations
-                 SET status = 'Registered',
-                     rejection_reason = NULL,
-                     reviewed_at = NOW(),
-                     reviewed_by = $1
-                 WHERE registration_id = $2
-                 RETURNING *`,
-                [user.user_id, registrationId]
-            );
+                if (eventRow.capacity) {
+                    const countRes = await client.query(
+                        `SELECT COUNT(*)::int AS cnt FROM event_registrations WHERE event_post_id = $1 AND LOWER(status) IN ('registered', 'attended')`,
+                        [eventId]
+                    );
+                    const alreadyAccepted = ['registered', 'attended'].includes(currentStatusLower);
+                    if (!alreadyAccepted && countRes.rows[0].cnt >= Number(eventRow.capacity)) {
+                        await client.query('ROLLBACK');
+                        return res.status(400).json({ message: 'Cannot approve: this event has reached its maximum capacity.' });
+                    }
+                }
+
+                const upd = await client.query(
+                    `UPDATE event_registrations
+                     SET status = 'Registered',
+                         rejection_reason = NULL,
+                         reviewed_at = NOW(),
+                         reviewed_by = $1
+                     WHERE registration_id = $2
+                     RETURNING *`,
+                    [user.user_id, registrationId]
+                );
+                updatedRow = upd.rows[0];
+                await client.query('COMMIT');
+            } catch (txErr) {
+                await client.query('ROLLBACK').catch(() => {});
+                throw txErr;
+            } finally {
+                client.release();
+            }
 
             await notifyEventRegistrationChange(pool, {
                 postId: eventId,
@@ -376,7 +400,7 @@ router.put('/registrations/events/:eventId/students/:registrationId/status', asy
 
             return res.status(200).json({
                 message: 'Registration approved.',
-                registration: upd.rows[0]
+                registration: updatedRow
             });
         }
 
