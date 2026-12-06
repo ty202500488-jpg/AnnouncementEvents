@@ -771,4 +771,17 @@
   .mpa-detail-grid {
     grid-template-columns: 1fr;
   }
+
+  .mpa-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  .admin-overview-wrapper .ov-kpi-card.mpa-kpi-card {
+    padding: 0.6rem 0.7rem !important;
+  }
+
+  .admin-overview-wrapper .ov-kpi-card.mpa-kpi-card .ov-kpi-value {
+    font-size: 1.12rem !important;
+  }
 }

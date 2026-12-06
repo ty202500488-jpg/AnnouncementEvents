@@ -141,30 +141,29 @@ export function PortalMobileBottomNav({
   pendingPostsCount = 0,
   pendingPagesCount = 0,
   onNavigate,
+  onCreatePost = null,
 }) {
+  const navigate = useNavigate();
   const navConfigs = {
     student: [
       { id: 'home', label: 'Home', to: '/student/dashboard', icon: 'fa-solid fa-house' },
       { id: 'announcements', label: 'Updates', to: '/student/announcements', customIcon: MEGAPHONE_SVG },
       { id: 'events', label: 'Events', to: '/student/events', icon: 'fa-solid fa-calendar-days' },
-      { id: 'notifications', label: 'Alerts', to: '/student/notifications', icon: 'fa-solid fa-bell', badge: unreadNotifCount },
       { id: 'profile', label: 'Profile', to: '/student/profile', icon: 'fa-solid fa-user' },
     ],
     staff: [
       { id: 'home', label: 'Home', to: '/staff/dashboard', icon: 'fa-solid fa-house' },
       { id: 'announcements', label: 'Updates', to: '/staff/announcements', customIcon: MEGAPHONE_SVG },
       { id: 'events', label: 'Events', to: '/staff/events', icon: 'fa-solid fa-calendar-days' },
-      { id: 'notifications', label: 'Alerts', to: '/staff/notifications', icon: 'fa-solid fa-bell', badge: unreadNotifCount },
       { id: 'mypage', label: 'My Page', to: '/staff/mypage', icon: 'fa-solid fa-flag' },
       { id: 'profile', label: 'Profile', to: '/staff/profile', icon: 'fa-solid fa-user' },
     ],
     mypage: [
       { id: 'overview', aliases: ['home'], label: 'Home', to: '/staff/mypage/dashboard', icon: 'fa-solid fa-house' },
       { id: 'announcements', label: 'Updates', to: '/staff/mypage/announcements', customIcon: MEGAPHONE_SVG },
+      { id: 'create', label: 'Create', isCreateAction: true },
       { id: 'events', label: 'Events', to: '/staff/mypage/events', icon: 'fa-solid fa-calendar-days' },
-      { id: 'notifications', label: 'Alerts', to: '/staff/mypage/notifications', icon: 'fa-solid fa-bell', badge: unreadNotifCount },
       { id: 'attendance', aliases: ['registrations', 'reports'], label: 'Manage', to: '/staff/mypage/attendance', icon: 'fa-solid fa-clipboard-user' },
-      { id: 'profile', label: 'Profile', to: '/staff/mypage/profile', icon: 'fa-solid fa-user' },
     ],
     admin: [
       { id: 'dashboard', aliases: ['overview'], label: 'Overview', to: '/admin/dashboard', icon: 'fa-solid fa-gauge-high' },
@@ -180,6 +179,51 @@ export function PortalMobileBottomNav({
   const navElement = (
     <nav className="mobile-bottom-nav portal-mobile-nav" aria-label="Mobile Navigation">
       {items.map((item) => {
+        if (item.isCreateAction) {
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                onNavigate?.(item.id);
+                if (typeof onCreatePost === 'function') {
+                  onCreatePost();
+                } else {
+                  navigate('/staff/mypage/dashboard', { state: { openCreatePost: true } });
+                }
+              }}
+              className="mobile-nav-item mobile-nav-create-btn"
+              aria-label="Create Post"
+              style={{
+                background: 'transparent',
+                border: 'none',
+                padding: 0,
+                cursor: 'pointer',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <span
+                style={{
+                  width: '34px',
+                  height: '34px',
+                  borderRadius: '50%',
+                  background: 'linear-gradient(135deg, #9f1239 0%, #7B0D1E 100%)',
+                  color: '#ffffff',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  boxShadow: '0 3px 8px rgba(123, 13, 30, 0.28)',
+                }}
+              >
+                <i className="fa-solid fa-plus" style={{ fontSize: '0.92rem' }} aria-hidden="true"></i>
+              </span>
+            </button>
+          );
+        }
+
         const isActive =
           activePage === item.id ||
           (Array.isArray(item.aliases) && item.aliases.includes(activePage));

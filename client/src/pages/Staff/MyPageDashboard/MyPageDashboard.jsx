@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import MyPageDashboardLayout from '../../../assets/components/MyPageDashboardLayout';
 import HiddenPostCard from '../../../assets/components/HiddenPostCard';
 import {
@@ -36,7 +37,16 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
   const [activeTab, setActiveTab] = useState('overview');
   const [feed, setFeed] = useState([]);
   const [categories, setCategories] = useState([]);
+  const routeLocation = useLocation();
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (routeLocation.state?.openCreatePost && !loading) {
+      openComposerModal();
+      navigate(routeLocation.pathname, { replace: true, state: {} });
+    }
+  }, [routeLocation.state, routeLocation.pathname, loading, navigate]);
   const [registeringEventId, setRegisteringEventId] = useState(null);
   const [registeringModalEvent, setRegisteringModalEvent] = useState(null);
   const [viewingRegistrationsEvent, setViewingRegistrationsEvent] = useState(null);
@@ -643,11 +653,11 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
             onClick={resetForm}
           >
             <div 
-              className="no-scrollbar"
+              className="no-scrollbar campus-staff-post-composer"
               style={{
                 backgroundColor: '#ffffff',
                 width: '100%',
-                maxWidth: '540px',
+                maxWidth: postType === 'event' ? '640px' : '540px',
                 borderRadius: '1rem',
                 maxHeight: '90vh',
                 overflowY: 'auto',

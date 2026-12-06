@@ -346,8 +346,8 @@ export default function AdminProfile() {
         </section>
 
         {/* SINGLE-COLUMN CENTERED BODY (Matched to PageView & MyPageProfile) */}
-        <main className="fb-main-container" style={{ maxWidth: '1040px', margin: '1.25rem auto 2.5rem auto', padding: '0 1.25rem' }}>
-          <div className="fb-body-grid" style={{ gridTemplateColumns: 'minmax(0, 760px)', justifyContent: 'center' }}>
+        <main className="fb-main-container fb-embedded-main">
+          <div className="fb-body-grid fb-single-col-grid">
             <div className="fb-feed-col">
               {activeTab === 'about' ? (
                 <article className="fb-card">

@@ -633,6 +633,7 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
         context="mypage"
         activePage={activeTab}
         unreadNotifCount={unreadNotifCount}
+        onCreatePost={onCreatePost}
         onNavigate={() => setIsMobileMenuOpen(false)}
       />
     </div>

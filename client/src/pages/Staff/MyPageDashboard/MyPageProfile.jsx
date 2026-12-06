@@ -557,12 +557,9 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
       <PortalToast toast={toast} onClose={() => setToast(null)} />
 
       {/* 1. FULL-BLEED PAGEVIEW HERO COVER & PROFILE SECTION */}
-      <section className="fb-cover-container">
-        <div className="fb-cover-inner" style={{ maxWidth: '1040px', padding: '0 1.25rem' }}>
-          <div
-            className="fb-cover-banner"
-            style={{ height: '260px', borderRadius: '0 0 0.75rem 0.75rem' }}
-          >
+      <section className="fb-cover-container fb-embedded-cover">
+        <div className="fb-cover-inner">
+          <div className="fb-cover-banner">
             {pageData?.coverUrl ? (
               <img src={pageData.coverUrl} alt={`${pageName} Cover`} />
             ) : (
@@ -672,14 +669,8 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
       </section>
 
       {/* 2. PAGEVIEW BODY */}
-      <main
-        className="fb-main-container"
-        style={{ maxWidth: '1040px', margin: '1.25rem auto 2.5rem auto', padding: '0 1.25rem' }}
-      >
-        <div
-          className="fb-body-grid"
-          style={{ gridTemplateColumns: 'minmax(0, 760px)', justifyContent: 'center' }}
-        >
+      <main className="fb-main-container fb-embedded-main">
+        <div className="fb-body-grid fb-single-col-grid">
           <div className="fb-feed-col" ref={menuRef}>
             {activeTab === 'about' ? (
               <article className="fb-card">

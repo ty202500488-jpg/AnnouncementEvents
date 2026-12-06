@@ -2170,3 +2170,296 @@
     animation: none;
   }
 }
+
+/* ==========================================================================
+   GLOBAL MOBILE SCALING & COMPACTION (Student, Staff, MyPage Portals)
+   ========================================================================== */
+@media (max-width: 1023px) {
+  .fb-header-create-btn,
+  .fb-header-create-btn + .fb-header-divider {
+    display: none !important;
+  }
+}
+
+@media (max-width: 767px) {
+  .student-dashboard-wrapper.fb-shell-layout .header {
+    min-height: 58px !important;
+    padding: 0 0.65rem !important;
+  }
+
+  .student-dashboard-wrapper.fb-shell-layout .fb-brand-logo {
+    width: 32px !important;
+    height: 32px !important;
+  }
+
+  .student-dashboard-wrapper.fb-shell-layout .fb-brand-wordmark {
+    font-size: 0.95rem !important;
+  }
+
+  .student-dashboard-wrapper.fb-shell-layout .search-container input {
+    height: 36px !important;
+    font-size: 0.8rem !important;
+  }
+
+  .student-dashboard-wrapper.fb-shell-layout .fb-icon-btn,
+  .student-dashboard-wrapper.fb-shell-layout .notif-btn {
+    width: 34px !important;
+    height: 34px !important;
+    font-size: 0.9rem !important;
+  }
+
+  .student-dashboard-wrapper.fb-shell-layout .fb-avatar-badge {
+    width: 32px !important;
+    height: 32px !important;
+    font-size: 0.72rem !important;
+  }
+
+  .student-dashboard-wrapper.fb-shell-layout .fb-center-track {
+    padding: 0.55rem 0.55rem 4.5rem !important;
+    gap: 0.5rem !important;
+  }
+
+  .student-dashboard-wrapper.fb-shell-layout.fb-no-right-sidebar .fb-center-track {
+    padding: 0 0 4.5rem 0 !important;
+    gap: 0 !important;
+  }
+
+  .pf-post-card {
+    border-radius: 11px;
+    padding: 0.58rem 0 0.62rem;
+  }
+
+  .pf-post-header {
+    padding: 0 0.68rem 0.38rem;
+    gap: 0.45rem;
+    align-items: center;
+  }
+
+  .pf-post-author {
+    gap: 0.45rem;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .pf-post-author > div:first-child {
+    width: 30px !important;
+    height: 30px !important;
+    font-size: 0.64rem !important;
+  }
+
+  .pf-post-author-row {
+    flex-wrap: nowrap;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+
+  .pf-post-author-name {
+    font-size: 0.79rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  .pf-follow-link {
+    font-size: 0.7rem;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .pf-post-submeta {
+    font-size: 0.66rem;
+    gap: 0.22rem;
+    margin-top: 0.05rem;
+  }
+
+  .pf-type-pill {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border-radius: 50%;
+    justify-content: center;
+    gap: 0;
+    font-size: 0.66rem;
+    flex-shrink: 0;
+  }
+
+  .pf-type-pill > span {
+    display: none;
+  }
+
+  .pf-post-body {
+    padding: 0.05rem 0.68rem 0;
+  }
+
+  .pf-post-title {
+    font-size: 0.86rem;
+    line-height: 1.28;
+  }
+
+  .pf-post-text {
+    font-size: 0.76rem;
+    line-height: 1.4;
+    margin-top: 0.22rem !important;
+  }
+
+  .pf-event-strip {
+    margin: 0.45rem 0.68rem 0;
+    padding: 0.36rem 0.55rem;
+    border-radius: 8px;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+  }
+
+  .pf-event-strip-items {
+    flex-wrap: nowrap;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    gap: 0.45rem;
+  }
+
+  .pf-event-meta-chip {
+    font-size: 0.66rem;
+    gap: 0.22rem;
+    white-space: nowrap;
+    min-width: 0;
+  }
+
+  .pf-event-meta-chip span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .pf-event-details-hint {
+    font-size: 0;
+    gap: 0;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+
+  .pf-event-details-hint i {
+    font-size: 0.72rem;
+  }
+
+  .pf-post-media {
+    margin: 0.45rem 0.68rem 0;
+    border-radius: 8px;
+    max-height: 170px;
+  }
+
+  .pf-post-media img {
+    max-height: 170px;
+  }
+
+  .mobile-bottom-nav.portal-mobile-nav {
+    height: 56px !important;
+    padding: 0.25rem 0.2rem !important;
+  }
+
+  .mobile-bottom-nav.portal-mobile-nav a,
+  .mobile-bottom-nav.portal-mobile-nav button {
+    font-size: 0.63rem !important;
+    gap: 0.15rem !important;
+  }
+
+  .mobile-bottom-nav.portal-mobile-nav i,
+  .mobile-bottom-nav.portal-mobile-nav svg {
+    font-size: 0.98rem !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .pf-post-card {
+    border-radius: 10px;
+    padding: 0.5rem 0 0.55rem;
+  }
+
+  .pf-post-header {
+    padding: 0 0.6rem 0.32rem;
+  }
+
+  .pf-post-author > div:first-child {
+    width: 28px !important;
+    height: 28px !important;
+    font-size: 0.6rem !important;
+  }
+
+  .pf-post-body {
+    padding: 0 0.6rem;
+  }
+
+  .pf-event-strip {
+    margin: 0.38rem 0.6rem 0;
+    padding: 0.32rem 0.5rem;
+  }
+
+  .pf-post-media {
+    margin: 0.38rem 0.6rem 0;
+    max-height: 150px;
+  }
+
+  .pf-post-media img {
+    max-height: 150px;
+  }
+
+  .campus-staff-post-composer {
+    width: 100% !important;
+    max-width: calc(100vw - 1rem) !important;
+    border-radius: 0.85rem !important;
+    max-height: 92dvh !important;
+  }
+
+  .campus-staff-post-composer > div:first-child {
+    padding: 0.7rem 0.9rem !important;
+  }
+
+  .campus-staff-post-composer > div:first-child h3 {
+    font-size: 0.94rem !important;
+  }
+
+  .campus-staff-post-composer form {
+    gap: 0.65rem !important;
+  }
+
+  .campus-staff-post-composer form > div:first-child {
+    padding: 0.75rem 0.85rem !important;
+    gap: 0.7rem !important;
+  }
+
+  .campus-staff-post-composer form > div:last-child {
+    padding: 0.65rem 0.85rem !important;
+  }
+
+  .campus-staff-post-composer input[type="text"],
+  .campus-staff-post-composer input[type="date"],
+  .campus-staff-post-composer input[type="number"],
+  .campus-staff-post-composer input[type="datetime-local"],
+  .campus-staff-post-composer textarea,
+  .campus-staff-post-composer select {
+    padding: 0.45rem 0.65rem !important;
+    font-size: 0.8rem !important;
+    border-radius: 0.48rem !important;
+  }
+
+  .campus-staff-post-composer textarea {
+    min-height: 70px !important;
+  }
+
+  .campus-staff-post-composer label {
+    font-size: 0.68rem !important;
+  }
+
+  .campus-staff-post-composer .campus-staff-post-composer-control {
+    padding: 0.32rem 0.58rem !important;
+    font-size: 0.74rem !important;
+  }
+
+  .campus-staff-post-composer button[type="submit"],
+  .campus-staff-post-composer form > div:last-child button {
+    padding: 0.45rem 0.85rem !important;
+    font-size: 0.78rem !important;
+  }
+}

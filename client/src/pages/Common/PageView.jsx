@@ -659,14 +659,11 @@ export default function PageView({ role = 'guest' }) {
       )}
 
       {/* 2. FULL-BLEED FACEBOOK HERO COVER & PROFILE SECTION */}
-      <section className="fb-cover-container">
-        <div className="fb-cover-inner" style={usePortalShell ? { maxWidth: '1040px', padding: '0 1.25rem' } : undefined}>
+      <section className={`fb-cover-container ${usePortalShell ? 'fb-embedded-cover' : ''}`}>
+        <div className="fb-cover-inner">
           
           {/* Cover Photo Banner */}
-          <div
-            className="fb-cover-banner"
-            style={usePortalShell ? { height: '260px', borderRadius: '0 0 0.75rem 0.75rem' } : undefined}
-          >
+          <div className="fb-cover-banner">
             {page.cover_url ? (
               <img src={page.cover_url} alt={`${page.page_name} Cover`} />
             ) : (
@@ -808,14 +805,8 @@ export default function PageView({ role = 'guest' }) {
       </section>
 
       {/* 3. FACEBOOK BODY */}
-      <main
-        className="fb-main-container"
-        style={usePortalShell ? { maxWidth: '1040px', margin: '1.25rem auto 2.5rem auto', padding: '0 1.25rem' } : undefined}
-      >
-        <div
-          className="fb-body-grid"
-          style={usePortalShell ? { gridTemplateColumns: 'minmax(0, 760px)', justifyContent: 'center' } : undefined}
-        >
+      <main className={`fb-main-container ${usePortalShell ? 'fb-embedded-main' : ''}`}>
+        <div className={`fb-body-grid ${usePortalShell ? 'fb-single-col-grid' : ''}`}>
 
           {/* LEFT / MAIN COLUMN: FEED OF POSTS */}
           <div className="fb-feed-col">

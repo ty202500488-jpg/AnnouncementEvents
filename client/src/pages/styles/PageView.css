@@ -708,32 +708,64 @@
   }
 }
 
+/* Embedded portal PageView / MyPageProfile / AdminProfile layout */
+.fb-cover-container.fb-embedded-cover .fb-cover-inner {
+  max-width: 1040px;
+  padding: 0 1.25rem;
+}
+
+.fb-cover-container.fb-embedded-cover .fb-cover-banner {
+  height: 250px;
+  border-radius: 0 0 0.75rem 0.75rem;
+}
+
+.fb-main-container.fb-embedded-main {
+  max-width: 1040px;
+  margin: 1.15rem auto 2.5rem auto;
+  padding: 0 1.25rem;
+}
+
+.fb-body-grid.fb-single-col-grid {
+  grid-template-columns: minmax(0, 760px);
+  justify-content: center;
+}
+
 @media (max-width: 640px) {
-  .fb-cover-banner {
-    height: 150px;
+  .fb-cover-container.fb-embedded-cover .fb-cover-inner {
+    padding: 0;
+  }
+
+  .fb-cover-banner,
+  .fb-cover-container.fb-embedded-cover .fb-cover-banner {
+    height: 132px;
+    border-radius: 0;
+  }
+
+  .fb-cover-watermark {
+    font-size: 1.75rem;
   }
 
   .fb-header-content {
-    padding: 0 1rem;
-    gap: 0.75rem;
+    padding: 0 0.85rem 0.35rem;
+    gap: 0.65rem;
   }
 
   .fb-profile-block {
     flex-direction: column;
     align-items: flex-start;
-    gap: 0.6rem;
-    margin-top: -46px;
+    gap: 0.45rem;
+    margin-top: -40px;
     width: 100%;
   }
 
   .fb-avatar-box {
-    width: 92px;
-    height: 92px;
+    width: 76px;
+    height: 76px;
     border-width: 3px;
   }
 
   .fb-avatar-fallback {
-    font-size: 1.5rem;
+    font-size: 1.25rem;
   }
 
   .fb-name-meta {
@@ -742,20 +774,35 @@
   }
 
   .fb-page-title {
-    font-size: 1.25rem;
+    font-size: 1.12rem;
+    line-height: 1.25;
+  }
+
+  .fb-page-subtitle {
+    font-size: 0.76rem;
+    gap: 0.35rem;
+  }
+
+  .fb-badge-pill {
+    font-size: 0.68rem;
+    padding: 0.15rem 0.5rem;
   }
 
   .fb-actions-group {
     width: 100%;
-    padding-bottom: 0.5rem;
+    padding-bottom: 0.4rem;
+    gap: 0.45rem;
   }
 
   .fb-actions-group .btn-fb {
     flex: 1 1 auto;
+    padding: 0.45rem 0.75rem;
+    font-size: 0.78rem;
   }
 
   .fb-tabs-nav {
-    padding: 0 0.75rem;
+    padding: 0 0.65rem;
+    gap: 0.15rem;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
@@ -765,13 +812,45 @@
     display: none;
   }
 
-  .fb-main-container {
-    padding: 1rem 0.75rem;
+  .fb-tab-item {
+    padding: 0.65rem 0.75rem;
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+
+  .fb-main-container,
+  .fb-main-container.fb-embedded-main {
+    margin: 0.75rem auto 4.75rem auto;
+    padding: 0 0.65rem;
+  }
+
+  .fb-body-grid.fb-single-col-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .fb-feed-col {
+    gap: 0.75rem;
   }
 
   .fb-toast {
     bottom: 4.5rem;
     right: 0.75rem;
     left: 0.75rem;
+  }
+}
+
+@media (max-width: 420px) {
+  .fb-cover-banner,
+  .fb-cover-container.fb-embedded-cover .fb-cover-banner {
+    height: 110px;
+  }
+
+  .fb-avatar-box {
+    width: 66px;
+    height: 66px;
+  }
+
+  .fb-page-title {
+    font-size: 1.02rem;
   }
 }
