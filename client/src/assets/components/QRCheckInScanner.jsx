@@ -126,7 +126,7 @@ export default function QRCheckInScanner({
     setLocationDetail((prev) => ({ ...prev, errorMessage: '' }));
 
     try {
-      const response = await fetch('/mypage/attendance/geofence-config', {
+      const response = await fetch('/api/mypage/attendance/geofence-config', {
         method: 'GET',
         headers: {
           Authorization: `Bearer ${authToken}`,
@@ -318,7 +318,7 @@ export default function QRCheckInScanner({
         }
       }
 
-      const response = await fetch('/mypage/attendance/check-in', {
+      const response = await fetch('/api/mypage/attendance/check-in', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

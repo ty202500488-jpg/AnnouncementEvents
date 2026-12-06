@@ -150,7 +150,7 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
       };
 
       // Fetch Feed Data
-      const response = await fetch('/dashboard-data', {
+      const response = await fetch('/users/dashboard-data', {
         method: 'POST',
         headers
       });
@@ -163,14 +163,14 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
       }
 
       // Fetch Categories
-      const catRes = await fetch('/categories', { headers });
+      const catRes = await fetch('/api/categories', { headers });
       if (catRes.ok) {
         const catData = await catRes.json();
         if (catData.categories) setCategories(catData.categories);
       }
 
       // Fetch Page Status
-      const statusRes = await fetch('/my-page-status', { headers });
+      const statusRes = await fetch('/api/my-page-status', { headers });
       if (statusRes.ok) {
         const statusData = await statusRes.json();
         if (statusData.exists) {
@@ -219,7 +219,7 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
     setTogglingPageId(pageId);
     const method = currentFollowState ? 'DELETE' : 'POST';
     try {
-      const response = await fetch(`/pages/${pageId}/follow`, {
+      const response = await fetch(`/api/pages/${pageId}/follow`, {
         method,
         headers: {
           'Content-Type': 'application/json',
@@ -289,8 +289,8 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
     const isEvent = deletingPost._type === 'Event' || deletingPost.post_type === 'event';
     const deleteId = deletingPost.event_id || deletingPost.announcement_id || deletingPost.id || deletingPost.post_id;
     const deleteEndpoint = isEvent
-      ? `/events/${deleteId}`
-      : `/announcements/${deleteId}`;
+      ? `/api/events/${deleteId}`
+      : `/api/announcements/${deleteId}`;
     try {
       const res = await fetch(deleteEndpoint, {
         method: 'DELETE',
@@ -467,8 +467,8 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
       if (editingPost) {
         const isEvent = editingPost._type === 'Event';
         const endpoint = isEvent 
-          ? `/events/${editingPost.event_id || editingPost.id}` 
-          : `/announcements/${editingPost.announcement_id || editingPost.id}`;
+          ? `/api/events/${editingPost.event_id || editingPost.id}` 
+          : `/api/announcements/${editingPost.announcement_id || editingPost.id}`;
 
         const bodyData = isEvent ? {
           event_title: quickTitle,
@@ -515,7 +515,7 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
         }
       } else {
         if (postType === 'announcement') {
-          const response = await fetch('/announcements', {
+          const response = await fetch('/api/announcements', {
             method: 'POST',
             headers,
             body: JSON.stringify({
@@ -541,7 +541,7 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
             showToast('Announcement Published', 'Your announcement is now live.', 'success');
           }
         } else {
-          const response = await fetch('/events', {
+          const response = await fetch('/api/events', {
             method: 'POST',
             headers,
             body: JSON.stringify({

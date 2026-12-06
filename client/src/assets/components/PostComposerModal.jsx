@@ -41,7 +41,7 @@ export default function PostComposerModal({
   useEffect(() => {
     if (!isOpen) return;
     const token = localStorage.getItem('token');
-    fetch('/categories', {
+    fetch('/api/categories', {
       headers: {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -135,8 +135,8 @@ export default function PostComposerModal({
     try {
       const endpoint =
         postType === 'event'
-          ? '/events'
-          : '/announcements';
+          ? '/api/events'
+          : '/api/announcements';
 
       const payload =
         postType === 'event'

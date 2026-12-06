@@ -86,7 +86,7 @@ export default function StaffDashboard() {
 
   const fetchDashboardContent = async () => {
     try {
-      const response = await fetch('/dashboard-data', {
+      const response = await fetch('/users/dashboard-data', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -122,7 +122,7 @@ export default function StaffDashboard() {
     const method = currentFollowState ? 'DELETE' : 'POST';
 
     try {
-      const response = await fetch(`/pages/${pageId}/follow`, {
+      const response = await fetch(`/api/pages/${pageId}/follow`, {
         method,
         headers: {
           'Content-Type': 'application/json',
@@ -191,8 +191,8 @@ export default function StaffDashboard() {
     const isEvent = editingPost._type === 'Event';
     const targetId = editingPost.id || editingPost.post_id;
     const editEndpoint = isEvent
-      ? `/events/${targetId}`
-      : `/announcements/${targetId}`;
+      ? `/api/events/${targetId}`
+      : `/api/announcements/${targetId}`;
     try {
       const bodyData = isEvent
         ? { event_title: postTitle, event_description: postContent }
@@ -228,8 +228,8 @@ export default function StaffDashboard() {
     const isEvent = deletingPost._type === 'Event';
     const deleteId = deletingPost.id || deletingPost.post_id;
     const deleteEndpoint = isEvent
-      ? `/events/${deleteId}`
-      : `/announcements/${deleteId}`;
+      ? `/api/events/${deleteId}`
+      : `/api/announcements/${deleteId}`;
     try {
       const res = await fetch(deleteEndpoint, {
         method: 'DELETE',
