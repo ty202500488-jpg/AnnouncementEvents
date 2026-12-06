@@ -24,6 +24,7 @@ const {
     notifyEventUpdated
 } = require('../utils/notificationService');
 const { searchPortalContent } = require('../utils/searchHelper');
+const { getActiveAcademicYearId: getStrictActiveAcademicYearId } = require('../utils/schoolYearHelper');
 const {
     ensureEventRegistrationSchema,
     normalizeRegistrationMode,
@@ -163,12 +164,7 @@ async function getDefaultCategoryId() {
 
 async function getActiveAcademicYearId(db = pool) {
     try {
-        const ayRes = await db.query(
-            `SELECT academic_year_id FROM academic_years WHERE is_active = TRUE ORDER BY academic_year_id DESC LIMIT 1`
-        );
-        if (ayRes.rows.length > 0) return ayRes.rows[0].academic_year_id;
-        const fallback = await db.query(`SELECT academic_year_id FROM academic_years ORDER BY academic_year_id DESC LIMIT 1`);
-        return fallback.rows[0]?.academic_year_id || null;
+        return await getStrictActiveAcademicYearId(db);
     } catch (_) {
         return null;
     }
@@ -485,6 +481,7 @@ router.get('/spotlight', async (req, res) => {
     try {
         await ensureUniversityWideColumn(pool);
         const userId = await resolveUserId(req);
+        const activeAyId = await getActiveAcademicYearId(pool);
 
         const spotlightRes = await pool.query(
             `SELECT p.post_id AS id,
@@ -535,6 +532,7 @@ router.get('/spotlight', async (req, res) => {
              WHERE p.is_archived = FALSE
                AND p.is_university_wide = TRUE
                AND LOWER(p.moderation_status) = 'approved'
+               AND ($2::int IS NULL OR p.academic_year_id = $2)
                AND (p.expires_at IS NULL OR p.expires_at > NOW())
                AND (
                    TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) NOT IN ('followers', 'followers only', 'only followers', 'private')
@@ -554,7 +552,7 @@ router.get('/spotlight', async (req, res) => {
                )
              ORDER BY p.is_university_wide DESC, COALESCE(p.published_at, p.created_at) DESC, p.post_id DESC
              LIMIT 20`,
-            [userId || null]
+            [userId || null, activeAyId]
         );
 
         const items = spotlightRes.rows.map((row) => {
@@ -575,6 +573,7 @@ const handleDashboardFetch = async (req, res) => {
     try {
         await ensureUniversityWideColumn(pool);
         const userId = await resolveUserId(req);
+        const activeAyId = await getActiveAcademicYearId(pool);
         const annRes = await pool.query(
             `SELECT p.post_id AS id,
                     p.post_id AS announcement_id,
@@ -605,6 +604,7 @@ const handleDashboardFetch = async (req, res) => {
              WHERE p.post_type = 'announcement'
                AND p.is_archived = FALSE
                AND LOWER(p.moderation_status) = 'approved'
+               AND ($2::int IS NULL OR p.academic_year_id = $2)
                AND (
                    LOWER(COALESCE(p.audience, 'All Campus')) NOT IN ('followers', 'followers only', 'only followers', 'private')
                    OR (
@@ -620,7 +620,7 @@ const handleDashboardFetch = async (req, res) => {
                    )
                )
              ORDER BY p.is_pinned DESC, p.created_at DESC`,
-            [userId || null]
+            [userId || null, activeAyId]
         );
 
         const evRes = await pool.query(
@@ -672,6 +672,7 @@ const handleDashboardFetch = async (req, res) => {
              WHERE p.post_type = 'event'
                AND p.is_archived = FALSE
                AND LOWER(p.moderation_status) = 'approved'
+               AND ($2::int IS NULL OR p.academic_year_id = $2)
                AND (
                    LOWER(COALESCE(p.audience, 'All Campus')) NOT IN ('followers', 'followers only', 'only followers', 'private')
                    OR (
@@ -688,7 +689,7 @@ const handleDashboardFetch = async (req, res) => {
                )
              GROUP BY p.post_id, ed.post_id, pg.page_id, pc.category_id
              ORDER BY p.created_at DESC`,
-            [userId || null]
+            [userId || null, activeAyId]
         );
 
         return res.status(200).json({
@@ -741,8 +742,9 @@ router.get('/mypage/posts', async (req, res) => {
             return res.status(200).json({ announcements: [], events: [], posts: [] });
         }
 
-        const params = [targetPageId];
-        const pageFilter = `AND p.page_id = $1`;
+        const activeAyId = await getActiveAcademicYearId(pool);
+        const params = [targetPageId, activeAyId];
+        const pageFilter = `AND p.page_id = $1 AND ($2::int IS NULL OR p.academic_year_id = $2)`;
 
         const annRes = await pool.query(
             `SELECT p.post_id AS id,
@@ -1735,6 +1737,7 @@ async function handleGetPagePosts(req, res) {
         }
 
         const userId = await resolveUserId(req);
+        const activeAyId = await getActiveAcademicYearId(pool);
 
         const postsRes = await pool.query(
             `SELECT p.post_id AS id,
@@ -1794,6 +1797,7 @@ async function handleGetPagePosts(req, res) {
              WHERE p.page_id = $1
                AND p.is_archived = FALSE
                AND LOWER(p.moderation_status) = 'approved'
+               AND ($3::int IS NULL OR p.academic_year_id = $3)
                AND (
                    TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) IN ('all campus', 'public', 'everyone', 'campus', '')
                    OR (
@@ -1804,7 +1808,7 @@ async function handleGetPagePosts(req, res) {
                )
              GROUP BY p.post_id, pg.page_id, pc.category_id, ed.post_id
              ORDER BY p.is_pinned DESC, p.created_at DESC`,
-            [pageId, userId]
+            [pageId, userId, activeAyId]
         );
 
         return res.status(200).json({ posts: postsRes.rows });

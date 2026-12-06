@@ -48,6 +48,18 @@ async function runMigration() {
 
     await targetClient.query(sql);
 
+    const migrationsDir = path.join(__dirname, 'migrations');
+    if (fs.existsSync(migrationsDir)) {
+        const migrationFiles = fs.readdirSync(migrationsDir)
+            .filter((file) => file.endsWith('.sql'))
+            .sort();
+        for (const file of migrationFiles) {
+            const migrationSql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
+            await targetClient.query(migrationSql);
+            console.log(`✅ Executed migration: ${file}`);
+        }
+    }
+
     const tablesRes = await targetClient.query(
         `SELECT table_name
          FROM information_schema.tables

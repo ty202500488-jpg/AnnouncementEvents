@@ -3,6 +3,7 @@ const router = express.Router();
 const pool = require('../db');
 const { authenticateToken, requireStaffOrAdmin, logAudit } = require('../middleware/auth');
 const { notifyAttendanceWindowChange } = require('../utils/notificationService');
+const { getActiveAcademicYearId } = require('../utils/schoolYearHelper');
 const {
     ensureAttendanceSchema,
     getCampusGeofenceConfig,
@@ -183,6 +184,7 @@ router.get('/geofence-config', authenticateToken, (req, res) => {
 // Get Authorized Events for Staff
 router.get('/events', requireStaffOrAdmin, async (req, res) => {
     try {
+        const activeAyId = await getActiveAcademicYearId(pool);
         const { rows } = await pool.query(
             `SELECT DISTINCT p.post_id AS id,
                     p.title,
@@ -195,9 +197,11 @@ router.get('/events', requireStaffOrAdmin, async (req, res) => {
              LEFT JOIN page_members pm ON pg.page_id = pm.page_id AND pm.user_id = $1 AND LOWER(pm.status) = 'active'
              WHERE p.post_type = 'event'
                AND p.is_archived = FALSE
+               AND LOWER(p.moderation_status) = 'approved'
+               AND ($2::int IS NULL OR p.academic_year_id = $2)
                AND (pg.created_by = $1 OR pm.user_id = $1)
              ORDER BY ed.event_date DESC`,
-            [req.user.id]
+            [req.user.id, activeAyId]
         );
         return res.json({ events: rows });
     } catch (err) {

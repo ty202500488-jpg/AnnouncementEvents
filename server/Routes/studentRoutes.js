@@ -11,6 +11,7 @@ const {
     ensureUpcomingEventReminders
 } = require('../utils/notificationService');
 const { ensureEventRegistrationSchema } = require('../utils/eventRegistrationHelper');
+const { getActiveAcademicYearId } = require('../utils/schoolYearHelper');
 
 ensureNotificationSchema(pool).catch((err) => {
     console.warn('Warning: failed to ensure notification schema:', err.message);
@@ -60,6 +61,7 @@ async function assertNoIdorOnStudentScope(req, res, authUser) {
 const handleStudentDashboard = async (req, res) => {
     try {
         const userId = await resolveUserId(req);
+        const activeAyId = await getActiveAcademicYearId(pool);
 
         const announcements = await pool.query(
             `SELECT p.post_id AS id,
@@ -93,6 +95,7 @@ const handleStudentDashboard = async (req, res) => {
              WHERE p.post_type = 'announcement'
                AND p.is_archived = FALSE
                AND LOWER(p.moderation_status) = 'approved'
+               AND ($2::int IS NULL OR p.academic_year_id = $2)
                AND (
                    TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) NOT IN ('followers', 'followers only', 'only followers', 'private')
                    OR (
@@ -104,7 +107,7 @@ const handleStudentDashboard = async (req, res) => {
              ORDER BY p.is_pinned DESC,
                       (CASE WHEN $1::int IS NOT NULL AND pf.follow_id IS NOT NULL THEN 1 ELSE 0 END) DESC,
                       p.created_at DESC`,
-            [userId]
+            [userId, activeAyId]
         );
 
         const events = await pool.query(
@@ -162,6 +165,7 @@ const handleStudentDashboard = async (req, res) => {
              WHERE p.post_type = 'event'
                AND p.is_archived = FALSE
                AND LOWER(p.moderation_status) = 'approved'
+               AND ($2::int IS NULL OR p.academic_year_id = $2)
                AND (
                    TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) NOT IN ('followers', 'followers only', 'only followers', 'private')
                    OR (
@@ -174,7 +178,7 @@ const handleStudentDashboard = async (req, res) => {
              ORDER BY p.is_pinned DESC,
                       (CASE WHEN $1::int IS NOT NULL AND pf.follow_id IS NOT NULL THEN 1 ELSE 0 END) DESC,
                       p.created_at DESC`,
-            [userId]
+            [userId, activeAyId]
         );
 
         return res.status(200).json({
@@ -194,6 +198,7 @@ router.post('/dashboard-data', handleStudentDashboard);
 router.get('/events-data', async (req, res) => {
     try {
         const userId = await resolveUserId(req);
+        const activeAyId = await getActiveAcademicYearId(pool);
         const events = await pool.query(
             `SELECT p.post_id AS id,
                     p.post_id AS event_id,
@@ -255,6 +260,7 @@ router.get('/events-data', async (req, res) => {
              WHERE p.post_type = 'event'
                AND p.is_archived = FALSE
                AND LOWER(p.moderation_status) = 'approved'
+               AND ($2::int IS NULL OR p.academic_year_id = $2)
                AND (
                    LOWER(COALESCE(p.audience, 'All Campus')) NOT IN ('followers', 'followers only', 'only followers', 'private')
                    OR (
@@ -271,7 +277,7 @@ router.get('/events-data', async (req, res) => {
                )
              GROUP BY p.post_id, ed.post_id, pg.page_id
              ORDER BY ed.event_date ASC`,
-            [userId]
+            [userId, activeAyId]
         );
         return res.status(200).json({ events: events.rows });
     } catch (error) {

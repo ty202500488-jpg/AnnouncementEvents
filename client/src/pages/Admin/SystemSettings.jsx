@@ -101,6 +101,16 @@ const SystemSettings = () => {
   const [switchModalOpen, setSwitchModalOpen] = useState(false);
   const [targetSwitchYear, setTargetSwitchYear] = useState(null); // either existing row or 'from_form'
   const [switchingLoading, setSwitchingLoading] = useState(false);
+  const [activationPreview, setActivationPreview] = useState(null);
+  const [activationPreviewLoading, setActivationPreviewLoading] = useState(false);
+
+  // School Year History Details Modal (Read-only Inspector)
+  const [yearDetailsModal, setYearDetailsModal] = useState({
+    isOpen: false,
+    loading: false,
+    data: null,
+    error: '',
+  });
 
   // Categories & Colleges/Departments State (Part 16)
   const [categories, setCategories] = useState([]);
@@ -389,22 +399,70 @@ const SystemSettings = () => {
     }
   };
 
-  // Prompt to Activate an existing School Year from the table
-  const handlePromptActivateYear = (yearItem) => {
+  // Prompt to Activate an existing School Year from the table (fetches real-time impact preview)
+  const handlePromptActivateYear = async (yearItem) => {
     if (yearItem.is_active) {
       showNotification('error', 'This school year is already active.');
       return;
     }
+    const targetId = yearItem.id || yearItem.academic_year_id;
     setTargetSwitchYear({
       isFromForm: false,
-      id: yearItem.id || yearItem.academic_year_id,
+      id: targetId,
       start_year: yearItem.start_year,
       end_year: yearItem.end_year,
       semester: yearItem.semester,
       start_date: yearItem.start_date,
       end_date: yearItem.end_date,
     });
+    setActivationPreview(null);
     setSwitchModalOpen(true);
+    setActivationPreviewLoading(true);
+    try {
+      const res = await fetch(`/api/admin/academic-years/${targetId}/activation-preview`, {
+        headers: getHeaders(),
+      });
+      if (res.ok) {
+        const previewData = await res.json();
+        setActivationPreview(previewData);
+      }
+    } catch {
+      // Fallback to general transition policy notice if preview fails
+    } finally {
+      setActivationPreviewLoading(false);
+    }
+  };
+
+  // View Read-Only School Year Details & Historical Counts
+  const handleViewYearDetails = async (item) => {
+    const ayId = item.id || item.academic_year_id;
+    setYearDetailsModal({
+      isOpen: true,
+      loading: true,
+      data: item,
+      error: '',
+    });
+    try {
+      const res = await fetch(`/api/admin/academic-years/${ayId}/details`, {
+        headers: getHeaders(),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(payload.message || 'Failed to load school year details.');
+      }
+      setYearDetailsModal({
+        isOpen: true,
+        loading: false,
+        data: payload.schoolYear || item,
+        error: '',
+      });
+    } catch (err) {
+      setYearDetailsModal((prev) => ({
+        ...prev,
+        loading: false,
+        error: err.message || 'Unable to load detailed metrics.',
+      }));
+    }
   };
 
   // Confirm & Execute Transactional School Year Switch + Auto-Archiving
@@ -694,14 +752,14 @@ const SystemSettings = () => {
   };
 
   const tabs = [
-    { id: 'general', label: 'General', icon: 'fa-solid fa-gear' },
-    { id: 'academic_year', label: 'School Year Management', icon: 'fa-solid fa-graduation-cap' },
-    { id: 'taxonomy', label: 'Categories & Colleges', icon: 'fa-solid fa-building-columns' },
-    { id: 'announcements', label: 'Announcements & Moderation', icon: 'fa-solid fa-bullhorn' },
-    { id: 'events', label: 'Events & Attendance', icon: 'fa-solid fa-calendar-check' },
-    { id: 'notifications', label: 'Notifications', icon: 'fa-solid fa-bell' },
-    { id: 'registration', label: 'Verification & Access', icon: 'fa-solid fa-user-shield' },
-    { id: 'security', label: 'Security Policies', icon: 'fa-solid fa-lock' },
+    { id: 'general', label: 'General', desc: 'Portal & timezone', icon: 'fa-solid fa-gear' },
+    { id: 'academic_year', label: 'School Year', desc: 'Active term & archive', icon: 'fa-solid fa-graduation-cap' },
+    { id: 'taxonomy', label: 'Categories', desc: 'Tags & colleges', icon: 'fa-solid fa-building-columns' },
+    { id: 'announcements', label: 'Announcements', desc: 'Posts & moderation', icon: 'fa-solid fa-bullhorn' },
+    { id: 'events', label: 'Events', desc: 'Slots & attendance', icon: 'fa-solid fa-calendar-check' },
+    { id: 'notifications', label: 'Notifications', desc: 'Alerts & delivery', icon: 'fa-solid fa-bell' },
+    { id: 'registration', label: 'Verification', desc: 'Student COR & ID', icon: 'fa-solid fa-user-shield' },
+    { id: 'security', label: 'Security', desc: 'Sessions & limits', icon: 'fa-solid fa-lock' },
   ];
 
   if (loading) {
@@ -796,10 +854,16 @@ const SystemSettings = () => {
                     type="button"
                     className={`nav-tab-btn ${activeTab === tab.id ? 'active' : ''}`}
                     onClick={() => setActiveTab(tab.id)}
-                    title={tab.label}
-                    aria-label={tab.label}
+                    title={`${tab.label} — ${tab.desc}`}
+                    aria-label={`${tab.label}: ${tab.desc}`}
                   >
-                    <i className={tab.icon} aria-hidden="true"></i>
+                    <span className="nav-tab-icon-wrap" aria-hidden="true">
+                      <i className={tab.icon}></i>
+                    </span>
+                    <span className="nav-tab-copy">
+                      <span className="nav-tab-title">{tab.label}</span>
+                      <span className="nav-tab-desc">{tab.desc}</span>
+                    </span>
                   </button>
                 </li>
               ))}
@@ -814,6 +878,7 @@ const SystemSettings = () => {
                 aria-label="Reset All to Defaults"
               >
                 <i className="fa-solid fa-arrow-rotate-left" aria-hidden="true"></i>
+                <span>Reset</span>
               </button>
             </div>
           </nav>
@@ -958,9 +1023,8 @@ const SystemSettings = () => {
                       >
                         <option value="all">All Statuses</option>
                         <option value="Active">Active</option>
-                        <option value="Archived">Archived</option>
                         <option value="Upcoming">Upcoming</option>
-                        <option value="Inactive">Inactive</option>
+                        <option value="Completed">Completed</option>
                       </select>
                     </div>
                   </div>
@@ -970,7 +1034,7 @@ const SystemSettings = () => {
                   ) : (
                     <>
                       <div className="table-responsive">
-                        <table className="history-table">
+                        <table className="history-table sy-compact-table">
                           <thead>
                             <tr>
                               <th>School Year</th>
@@ -983,25 +1047,30 @@ const SystemSettings = () => {
                           </thead>
                           <tbody>
                             {pagedHistory.map((item) => {
-                              const statusLabel = item.is_active ? 'Active' : (item.status || 'Archived');
+                              const rawStatus = item.is_active ? 'Active' : (item.status || 'Completed');
+                              const statusLabel = ['archived', 'inactive', 'completed'].includes(String(rawStatus).toLowerCase())
+                                ? 'Completed'
+                                : rawStatus;
                               const sDate = item.start_date ? String(item.start_date).slice(0, 10) : `${item.start_year}-08-01`;
                               const eDate = item.end_date ? String(item.end_date).slice(0, 10) : `${item.end_year}-05-31`;
 
                               return (
                                 <tr key={item.id || `${item.start_year}-${item.semester}`}>
-                                  <td className="font-semibold">
+                                  <td className="font-semibold" style={{ whiteSpace: 'nowrap' }}>
                                     SY {item.start_year}–{item.end_year}
                                   </td>
-                                  <td>{item.semester}</td>
-                                  <td style={{ fontSize: '0.78rem', color: '#475569' }}>
+                                  <td style={{ whiteSpace: 'nowrap' }}>{item.semester}</td>
+                                  <td style={{ fontSize: '0.75rem', color: '#475569', whiteSpace: 'nowrap' }}>
                                     {sDate} → {eDate}
                                   </td>
-                                  <td style={{ fontSize: '0.78rem', color: '#334155' }}>
-                                    <strong>{item.announcements_count || 0}</strong> Ann •{' '}
-                                    <strong>{item.events_count || 0}</strong> Evt •{' '}
-                                    <span style={{ color: '#64748b' }}>({item.archived_posts_count || 0} Archived)</span>
+                                  <td style={{ fontSize: '0.75rem', color: '#334155', whiteSpace: 'nowrap' }}>
+                                    <strong>{item.announcements_count || 0}</strong> Ann &bull;{' '}
+                                    <strong>{item.events_count || 0}</strong> Evt &bull;{' '}
+                                    <strong>{item.registrations_count || 0}</strong> Reg &bull;{' '}
+                                    <strong>{item.attendance_count || 0}</strong> Att{' '}
+                                    <span style={{ color: '#64748b' }}>({item.archived_posts_count || 0} Arch)</span>
                                   </td>
-                                  <td>
+                                  <td style={{ whiteSpace: 'nowrap' }}>
                                     <span
                                       className={`status-pill ${
                                         item.is_active
@@ -1014,33 +1083,45 @@ const SystemSettings = () => {
                                       {statusLabel}
                                     </span>
                                   </td>
-                                  <td style={{ textAlign: 'right' }}>
-                                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                                  <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                                    <div className="admin-action-pill-group">
+                                      <button
+                                        type="button"
+                                        className="admin-action-icon is-view"
+                                        onClick={() => handleViewYearDetails(item)}
+                                        title="View School Year Details"
+                                        aria-label="View School Year Details"
+                                      >
+                                        <i className="fa-solid fa-eye"></i>
+                                      </button>
                                       {!item.is_active && (
                                         <button
                                           type="button"
-                                          className="sy-action-btn activate"
+                                          className="admin-action-icon is-approve"
                                           onClick={() => handlePromptActivateYear(item)}
-                                          title="Activate this school year and automatically archive the current active year"
+                                          title="Activate School Year"
+                                          aria-label="Activate School Year"
                                         >
-                                          <i className="fa-solid fa-power-off"></i> Activate
+                                          <i className="fa-solid fa-power-off"></i>
                                         </button>
                                       )}
                                       <button
                                         type="button"
-                                        className="sy-action-btn edit"
+                                        className="admin-action-icon is-edit"
                                         onClick={() => handleStartEditYear(item)}
-                                        title="Edit School Year dates or details"
+                                        title="Edit School Year"
+                                        aria-label="Edit School Year"
                                       >
-                                        <i className="fa-solid fa-pen"></i> Edit
+                                        <i className="fa-solid fa-pen"></i>
                                       </button>
                                       <button
                                         type="button"
-                                        className="sy-action-btn view"
+                                        className="admin-action-icon is-archive"
                                         onClick={() => navigate(`/admin/archives?academicYearId=${item.id || item.academic_year_id}`)}
-                                        title="Browse announcements, events, registrations, and attendance for this school year"
+                                        title="Open in Archives"
+                                        aria-label="Open in Archives"
                                       >
-                                        <i className="fa-solid fa-box-archive"></i> Records
+                                        <i className="fa-solid fa-box-archive"></i>
                                       </button>
                                     </div>
                                   </td>
@@ -1546,20 +1627,20 @@ const SystemSettings = () => {
         {/* PART 4.4: SCHOOL YEAR SWITCHING CONFIRMATION MODAL */}
         <ConfirmationModal
           isOpen={switchModalOpen}
-          title="Change Active School Year?"
+          title="Activate New School Year?"
           itemName={
             targetSwitchYear
               ? `Activate: SY ${targetSwitchYear.start_year}–${targetSwitchYear.end_year} (${targetSwitchYear.semester})`
               : ''
           }
-          itemSubtitle={`Archive: SY ${activeSchoolYear.start_year}–${activeSchoolYear.end_year} (${activeSchoolYear.semester})`}
+          itemSubtitle={`Mark Completed & Archive: SY ${activeSchoolYear.start_year}–${activeSchoolYear.end_year} (${activeSchoolYear.semester})`}
           variant="warning"
-          confirmText="Confirm and Switch"
+          confirmText="Confirm & Activate"
           cancelText="Cancel"
           loading={switchingLoading}
           message={
             targetSwitchYear
-              ? `You are about to activate School Year ${targetSwitchYear.start_year}–${targetSwitchYear.end_year} (${targetSwitchYear.semester}). The current school year, ${activeSchoolYear.start_year}–${activeSchoolYear.end_year} (${activeSchoolYear.semester}), will be archived. Its announcements, events, registrations, and attendance records will remain accessible to administrators.`
+              ? `You are about to activate School Year ${targetSwitchYear.start_year}–${targetSwitchYear.end_year} (${targetSwitchYear.semester}). The current active school year, ${activeSchoolYear.start_year}–${activeSchoolYear.end_year} (${activeSchoolYear.semester}), will be marked as Completed and its content will become historical.`
               : ''
           }
           onConfirm={handleConfirmSchoolYearSwitch}
@@ -1567,18 +1648,184 @@ const SystemSettings = () => {
             if (!switchingLoading) {
               setSwitchModalOpen(false);
               setTargetSwitchYear(null);
+              setActivationPreview(null);
             }
           }}
         >
-          <div style={{ padding: '0.75rem 0.9rem', borderRadius: '10px', background: '#fffbeb', border: '1px solid #fde68a', fontSize: '0.79rem', color: '#92400e', lineHeight: 1.5 }}>
-            <strong><i className="fa-solid fa-shield-halved"></i> Non-Destructive Transition Policy:</strong>
-            <ul style={{ margin: '0.4rem 0 0 1.1rem', padding: 0 }}>
-              <li>All announcements and completed events from <strong>{activeSchoolYear.start_year}–{activeSchoolYear.end_year}</strong> will be marked as Archived.</li>
-              <li>Any ongoing or upcoming events crossing school-year boundaries (or with open attendance sessions) will remain operational without interruption.</li>
-              <li>New announcements and events will automatically default to <strong>{targetSwitchYear?.start_year}–{targetSwitchYear?.end_year}</strong>.</li>
-            </ul>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            {activationPreviewLoading ? (
+              <div style={{ padding: '0.75rem', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: '0.8rem', color: '#475569' }}>
+                <i className="fa-solid fa-spinner fa-spin"></i> Calculating records affected by this transition...
+              </div>
+            ) : activationPreview?.impact ? (
+              <div style={{ padding: '0.8rem 0.95rem', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: '0.8rem', color: '#1e293b' }}>
+                <div style={{ fontWeight: 700, marginBottom: '0.45rem', color: '#881337' }}>
+                  <i className="fa-solid fa-chart-simple"></i> Transition Impact Preview (SY {activeSchoolYear.start_year}–{activeSchoolYear.end_year})
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.45rem' }}>
+                  <div><strong>{activationPreview.impact.announcementsToArchive}</strong> Announcements to archive</div>
+                  <div><strong>{activationPreview.impact.eventsToArchive}</strong> Completed events to archive</div>
+                  <div><strong>{activationPreview.impact.preservedRegistrations}</strong> Registrations preserved</div>
+                  <div><strong>{activationPreview.impact.preservedAttendanceRecords}</strong> Attendance records preserved</div>
+                </div>
+                {activationPreview.impact.preservedCrossYearEvents > 0 && (
+                  <div style={{ marginTop: '0.45rem', color: '#047857', fontSize: '0.76rem' }}>
+                    <i className="fa-solid fa-circle-info"></i> <strong>{activationPreview.impact.preservedCrossYearEvents}</strong> ongoing/upcoming cross-year event(s) will remain operational.
+                  </div>
+                )}
+              </div>
+            ) : null}
+
+            <div style={{ padding: '0.75rem 0.9rem', borderRadius: '10px', background: '#fffbeb', border: '1px solid #fde68a', fontSize: '0.79rem', color: '#92400e', lineHeight: 1.5 }}>
+              <strong><i className="fa-solid fa-shield-halved"></i> Non-Destructive Transition Policy:</strong>
+              <ul style={{ margin: '0.4rem 0 0 1.1rem', padding: 0 }}>
+                <li>This transition runs inside an atomic PostgreSQL transaction and rolls back automatically if any step fails.</li>
+                <li>Historical announcements, events, registrations, attendance sessions, and attachments are <strong>never deleted</strong> and remain accessible in Archives.</li>
+                <li>All newly published announcements and events will automatically be assigned to <strong>SY {targetSwitchYear?.start_year}–{targetSwitchYear?.end_year}</strong>.</li>
+              </ul>
+            </div>
           </div>
         </ConfirmationModal>
+
+        {/* SCHOOL YEAR DETAILS & HISTORY INSPECTOR MODAL (READ-ONLY) */}
+        {yearDetailsModal.isOpen && yearDetailsModal.data && (() => {
+          const sy = yearDetailsModal.data;
+          const syId = sy.id || sy.academic_year_id;
+          const rawSt = sy.is_active ? 'Active' : (sy.status || 'Completed');
+          const statusText = ['archived', 'inactive', 'completed'].includes(String(rawSt).toLowerCase()) ? 'Completed' : rawSt;
+          const startDateStr = sy.start_date ? String(sy.start_date).slice(0, 10) : `${sy.start_year}-08-01`;
+          const endDateStr = sy.end_date ? String(sy.end_date).slice(0, 10) : `${sy.end_year}-05-31`;
+
+          return (
+            <div
+              className="admin-global-modal-overlay"
+              onClick={() => setYearDetailsModal({ isOpen: false, loading: false, data: null, error: '' })}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="sy-details-modal-title"
+            >
+              <div className="admin-global-modal-card" style={{ maxWidth: '620px' }} onClick={(e) => e.stopPropagation()}>
+                <div className="admin-global-modal-header variant-primary">
+                  <div className="admin-global-modal-icon variant-primary">
+                    <i className="fa-solid fa-graduation-cap"></i>
+                  </div>
+                  <div className="admin-global-modal-title-wrap">
+                    <h3 id="sy-details-modal-title" className="admin-global-modal-title">
+                      School Year Details &amp; History
+                    </h3>
+                    <div className="admin-global-modal-record-badge">
+                      <span className="record-name">SY {sy.start_year}–{sy.end_year}</span>
+                      <span className="record-sub"> &bull; {sy.semester} &bull; {statusText}</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="admin-global-modal-close"
+                    onClick={() => setYearDetailsModal({ isOpen: false, loading: false, data: null, error: '' })}
+                    aria-label="Close modal"
+                  >
+                    <i className="fa-solid fa-xmark"></i>
+                  </button>
+                </div>
+
+                <div className="admin-global-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  {yearDetailsModal.error && (
+                    <div style={{ padding: '0.65rem 0.85rem', borderRadius: '8px', background: '#fff1f2', color: '#9f1239', fontSize: '0.82rem' }}>
+                      {yearDetailsModal.error}
+                    </div>
+                  )}
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.75rem', padding: '0.85rem', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '0.82rem' }}>
+                    <div>
+                      <div style={{ color: '#64748b', fontSize: '0.72rem', fontWeight: 600, textTransform: 'uppercase' }}>Duration</div>
+                      <div style={{ fontWeight: 700, color: '#0f172a', marginTop: '0.15rem' }}>{startDateStr} &rarr; {endDateStr}</div>
+                    </div>
+                    <div>
+                      <div style={{ color: '#64748b', fontSize: '0.72rem', fontWeight: 600, textTransform: 'uppercase' }}>Status</div>
+                      <div style={{ fontWeight: 700, color: sy.is_active ? '#047857' : '#881337', marginTop: '0.15rem' }}>{statusText}</div>
+                    </div>
+                    <div>
+                      <div style={{ color: '#64748b', fontSize: '0.72rem', fontWeight: 600, textTransform: 'uppercase' }}>Updated By</div>
+                      <div style={{ fontWeight: 600, color: '#334155', marginTop: '0.15rem' }}>{sy.updated_by_name || 'System Admin'}</div>
+                    </div>
+                  </div>
+
+                  {yearDetailsModal.loading ? (
+                    <div style={{ textAlign: 'center', padding: '1rem', color: '#64748b', fontSize: '0.84rem' }}>
+                      <i className="fa-solid fa-spinner fa-spin"></i> Loading historical metrics...
+                    </div>
+                  ) : (
+                    <>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '0.65rem' }}>
+                        {[
+                          { label: 'Announcements', value: sy.announcements_count || 0, icon: 'fa-bullhorn', cat: 'ANNOUNCEMENT' },
+                          { label: 'Events', value: sy.events_count || 0, icon: 'fa-calendar-days', cat: 'EVENT' },
+                          { label: 'Registrations', value: sy.registrations_count || 0, icon: 'fa-user-check', cat: 'REGISTRATION' },
+                          { label: 'Attendance', value: sy.attendance_count || 0, icon: 'fa-qrcode', cat: 'ATTENDANCE' },
+                          { label: 'Archived', value: sy.archived_posts_count || 0, icon: 'fa-box-archive', cat: 'ALL' },
+                        ].map((m) => (
+                          <button
+                            key={m.label}
+                            type="button"
+                            onClick={() => {
+                              setYearDetailsModal({ isOpen: false, loading: false, data: null, error: '' });
+                              navigate(`/admin/archives?academicYearId=${syId}&category=${m.cat}`);
+                            }}
+                            style={{
+                              padding: '0.75rem 0.65rem',
+                              borderRadius: '10px',
+                              border: '1px solid #e2e8f0',
+                              background: '#ffffff',
+                              textAlign: 'left',
+                              cursor: 'pointer',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: '0.2rem',
+                            }}
+                            title={`Open ${m.label} for SY ${sy.start_year}–${sy.end_year} in Archives`}
+                          >
+                            <span style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 600 }}>
+                              <i className={`fa-solid ${m.icon}`} style={{ color: '#881337', marginRight: '0.3rem' }}></i>
+                              {m.label}
+                            </span>
+                            <span style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a' }}>
+                              {Number(m.value).toLocaleString()}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+
+                      <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                        <i className="fa-solid fa-lock" style={{ marginRight: '0.35rem' }}></i>
+                        Historical school year records are read-only by default. Click any metric card above to inspect records in Archives.
+                      </div>
+                    </>
+                  )}
+
+                  <div className="admin-global-modal-footer">
+                    <button
+                      type="button"
+                      className="admin-global-btn cancel"
+                      onClick={() => setYearDetailsModal({ isOpen: false, loading: false, data: null, error: '' })}
+                    >
+                      Close
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-global-btn confirm variant-primary"
+                      onClick={() => {
+                        setYearDetailsModal({ isOpen: false, loading: false, data: null, error: '' });
+                        navigate(`/admin/archives?academicYearId=${syId}`);
+                      }}
+                    >
+                      <i className="fa-solid fa-box-archive"></i> Open in Archives
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* RESET DEFAULTS CONFIRMATION MODAL */}
         <ConfirmationModal
@@ -1712,8 +1959,7 @@ const SystemSettings = () => {
                       disabled={syForm.set_active}
                     >
                       <option value="Upcoming">Upcoming</option>
-                      <option value="Inactive">Inactive</option>
-                      <option value="Archived">Archived</option>
+                      <option value="Completed">Completed</option>
                     </select>
                   </div>
                 </div>
@@ -1876,8 +2122,7 @@ const SystemSettings = () => {
                     >
                       <option value="Active">Active</option>
                       <option value="Upcoming">Upcoming</option>
-                      <option value="Inactive">Inactive</option>
-                      <option value="Archived">Archived</option>
+                      <option value="Completed">Completed</option>
                     </select>
                   </div>
                 </div>

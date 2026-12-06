@@ -1028,14 +1028,6 @@ export default function Auth() {
           <div className="auth-form-stage">
             <div className={`login-card-wrapper ${activeTab === 'register' ? 'wide-mode' : ''}`}>
               <div className={`login-card ${loginPhase === 'exiting' ? revealStyles.loginCardExit : ''}`}>
-                {/* Compact mobile brand header (shown when left visual panel is hidden on small screens) */}
-                <Link to="/" className="auth-mobile-brand" aria-label="Back to CRIMSON Home">
-                  <img src={wmsuLogo} alt="CRIMSON Logo" className="auth-brand-logo-img" />
-                  <span className="auth-brand-name">
-                    CRIM<span className="auth-brand-accent">SON</span>
-                  </span>
-                </Link>
-
                 <div className={`login-header ${activeTab === 'register' && regStep === 'awaiting_confirmation' ? 'is-otp-step' : ''}`}>
                   <h2 className="shimmer-glow-text">
                     {activeTab === 'login' ? 'Welcome Back' : 'Create Account'}

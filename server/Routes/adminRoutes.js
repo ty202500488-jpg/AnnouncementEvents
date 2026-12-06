@@ -7,6 +7,14 @@ const { isEmailConfigured, sendStudentVerificationDecisionEmail } = require('../
 const { parseRequireStudentVerification } = require('../utils/verificationPolicy');
 const { ensureUniversityWideColumn, parseSpotlightOptions, evaluateSpotlightExpirationChange } = require('../utils/universityWideHelper');
 const {
+    ensureSchoolYearSchema,
+    getActiveAcademicYearId: getStrictActiveAcademicYearId,
+    normalizeSchoolYearStatus,
+    formatSchoolYearLabel,
+    validateSchoolYearInput,
+    checkSchoolYearConflicts
+} = require('../utils/schoolYearHelper');
+const {
     ensureNotificationSchema,
     getGlobalNotificationSettings,
     formatNotificationRow,
@@ -19,6 +27,10 @@ const {
 
 ensureNotificationSchema(pool).catch((err) => {
     console.warn('Warning: failed to ensure notification schema:', err.message);
+});
+
+ensureSchoolYearSchema(pool).catch((err) => {
+    console.warn('Warning: failed to ensure school year schema:', err.message);
 });
 
 const DEFAULT_SETTINGS = {
@@ -3196,12 +3208,14 @@ router.get('/archives/summary', async (req, res) => {
         const { academicYearId = 'all' } = req.query;
         const params = [];
         let yearClause = '';
+        let regAttWhere = `(p.is_archived = TRUE OR ay.is_active = FALSE)`;
         if (Number.isInteger(Number(academicYearId)) && Number(academicYearId) > 0) {
             params.push(Number(academicYearId));
             yearClause = `AND academic_year_id = $1`;
+            regAttWhere = `p.academic_year_id = $1`;
         }
 
-        const [postsRes, pagesRes, modRes, aysRes] = await Promise.all([
+        const [postsRes, regRes, attRes, pagesRes, modRes, aysRes, filterPagesRes, filterCatsRes] = await Promise.all([
             pool.query(
                 `SELECT
                     COUNT(*) FILTER (WHERE is_archived = TRUE ${yearClause})::int AS "totalPostsArchived",
@@ -3211,14 +3225,44 @@ router.get('/archives/summary', async (req, res) => {
                  FROM posts`,
                 params
             ),
+            pool.query(
+                `SELECT COUNT(*)::int AS cnt
+                 FROM event_registrations er
+                 JOIN posts p ON er.event_post_id = p.post_id
+                 LEFT JOIN academic_years ay ON p.academic_year_id = ay.academic_year_id
+                 WHERE ${regAttWhere}`,
+                params
+            ),
+            pool.query(
+                `SELECT COUNT(*)::int AS cnt
+                 FROM event_attendance_records ar
+                 JOIN event_registrations er ON ar.registration_id = er.registration_id
+                 JOIN posts p ON er.event_post_id = p.post_id
+                 LEFT JOIN academic_years ay ON p.academic_year_id = ay.academic_year_id
+                 WHERE ${regAttWhere}`,
+                params
+            ),
             pool.query(`SELECT COUNT(*)::int AS cnt FROM pages WHERE LOWER(status) IN ('archived', 'suspended', 'rejected')`),
             pool.query(`SELECT COUNT(*)::int AS cnt FROM post_moderation_logs WHERE LOWER(decision) IN ('reject', 'takedown')`),
             pool.query(
                 `SELECT academic_year_id AS id,
-                        start_year, end_year, semester, is_active, status, start_date, end_date, archived_at,
-                        start_year || '–' || end_year || ' (' || semester || ') — ' || COALESCE(status, CASE WHEN is_active THEN 'Active' ELSE 'Archived' END) AS label
+                        start_year, end_year, semester, is_active,
+                        CASE WHEN is_active THEN 'Active' ELSE COALESCE(NULLIF(status, 'Archived'), 'Completed') END AS status,
+                        start_date, end_date, archived_at,
+                        start_year || '–' || end_year || ' (' || semester || ') — ' ||
+                          CASE WHEN is_active THEN 'Active' ELSE COALESCE(NULLIF(status, 'Archived'), 'Completed') END AS label
                  FROM academic_years
                  ORDER BY is_active DESC, start_year DESC, academic_year_id DESC`
+            ),
+            pool.query(
+                `SELECT page_id AS id, page_name AS name
+                 FROM pages
+                 ORDER BY page_name ASC`
+            ),
+            pool.query(
+                `SELECT category_id AS id, category_name AS name
+                 FROM post_categories
+                 ORDER BY category_name ASC`
             )
         ]);
 
@@ -3229,9 +3273,13 @@ router.get('/archives/summary', async (req, res) => {
             totalArchived: (p.totalPostsArchived || 0) + otherCount,
             announcements: p.announcements || 0,
             events: p.events || 0,
+            registrations: regRes.rows[0]?.cnt || 0,
+            attendance: attRes.rows[0]?.cnt || 0,
             other: otherCount,
             thisMonth: p.thisMonth || 0,
-            academicYears: aysRes.rows
+            academicYears: aysRes.rows,
+            pages: filterPagesRes.rows,
+            categories: filterCatsRes.rows
         });
     } catch (error) {
         console.error('Archive summary error:', error);
@@ -3253,6 +3301,8 @@ router.get('/archives', async (req, res) => {
             reason = 'ALL',
             sort = 'newest',
             academicYearId = 'all',
+            pageId = 'all',
+            postCategoryId = 'all',
             includeAllYearRecords = 'false',
             page = 1,
             limit = 10
@@ -3262,6 +3312,8 @@ router.get('/archives', async (req, res) => {
         const effEndDate = (endDate || dateTo || '').trim();
         const effReason = String(reason || 'ALL').toUpperCase();
         const effSort = String(sort || 'newest').toLowerCase();
+        const effPageId = Number.isInteger(Number(pageId)) && Number(pageId) > 0 ? Number(pageId) : null;
+        const effPostCatId = Number.isInteger(Number(postCategoryId)) && Number(postCategoryId) > 0 ? Number(postCategoryId) : null;
 
         const pageNum = Math.max(1, parseInt(page, 10) || 1);
         const limitNum = Math.max(1, parseInt(limit, 10) || 10);
@@ -3292,6 +3344,14 @@ router.get('/archives', async (req, res) => {
             if (effEndDate) {
                 params.push(effEndDate);
                 clauses.push(`DATE(er.registered_at) <= DATE($${params.length})`);
+            }
+            if (effPageId) {
+                params.push(effPageId);
+                clauses.push(`p.page_id = $${params.length}`);
+            }
+            if (effPostCatId) {
+                params.push(effPostCatId);
+                clauses.push(`p.category_id = $${params.length}`);
             }
 
             const whereSql = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
@@ -3381,6 +3441,14 @@ router.get('/archives', async (req, res) => {
             if (effEndDate) {
                 params.push(effEndDate);
                 clauses.push(`DATE(ar.updated_at) <= DATE($${params.length})`);
+            }
+            if (effPageId) {
+                params.push(effPageId);
+                clauses.push(`p.page_id = $${params.length}`);
+            }
+            if (effPostCatId) {
+                params.push(effPostCatId);
+                clauses.push(`p.category_id = $${params.length}`);
             }
 
             const whereSql = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
@@ -3607,6 +3675,16 @@ router.get('/archives', async (req, res) => {
         if (effEndDate) {
             params.push(effEndDate);
             clauses.push(`DATE(COALESCE(p.archived_at, p.created_at)) <= DATE($${params.length})`);
+        }
+
+        if (effPageId) {
+            params.push(effPageId);
+            clauses.push(`p.page_id = $${params.length}`);
+        }
+
+        if (effPostCatId) {
+            params.push(effPostCatId);
+            clauses.push(`p.category_id = $${params.length}`);
         }
 
         if (effReason && effReason !== 'ALL') {
@@ -3872,42 +3950,129 @@ router.get('/archives', async (req, res) => {
 });
 
 const handleRestoreArchive = async (req, res) => {
+    const client = await pool.connect();
     try {
         const recordId = Number(req.params.id);
-        const recordType = String(req.body?.type || req.query?.type || 'POST').toUpperCase();
-
-        if (recordType === 'PAGE') {
-            await pool.query(`UPDATE pages SET status = 'Approved', updated_at = NOW() WHERE page_id = $1`, [recordId]);
-            await logAudit(req, {
-                action: 'Restored Archived Page',
-                module: 'archives',
-                targetType: 'page',
-                targetId: recordId
-            });
-            return res.json({ message: 'Page restored to Approved status.' });
+        if (!Number.isInteger(recordId) || recordId <= 0) {
+            return res.status(400).json({ message: 'Invalid archive record ID.' });
         }
 
-        await pool.query(
+        const recordType = String(req.body?.type || req.body?.recordType || req.query?.type || 'POST').toUpperCase();
+        const reason = String(req.body?.reason || '').trim();
+
+        if (['REGISTRATION', 'REGISTRATIONS', 'ATTENDANCE', 'MODERATION'].includes(recordType)) {
+            return res.status(400).json({
+                message: 'Historical registration, attendance, and moderation records are read-only and cannot be restored.'
+            });
+        }
+
+        if (recordType === 'PAGE') {
+            const pageRes = await client.query(
+                `SELECT page_id, page_name, status FROM pages WHERE page_id = $1`,
+                [recordId]
+            );
+            if (pageRes.rowCount === 0) {
+                return res.status(404).json({ message: 'Archived page not found.' });
+            }
+            const pageRow = pageRes.rows[0];
+            await client.query(`UPDATE pages SET status = 'Approved', updated_at = NOW() WHERE page_id = $1`, [recordId]);
+            await logAudit(req, {
+                action: `Restored Archived Page (${pageRow.page_name})`,
+                module: 'archives',
+                targetType: 'page',
+                targetId: recordId,
+                details: {
+                    page_name: pageRow.page_name,
+                    previous_status: pageRow.status,
+                    restored_status: 'Approved',
+                    reason: reason || 'Administrative page restoration'
+                }
+            });
+            return res.json({ message: `Page "${pageRow.page_name}" restored to Approved status.` });
+        }
+
+        await client.query('BEGIN');
+
+        // 1. Validate record exists, is archived, and inspect its original school year
+        const postRes = await client.query(
+            `SELECT p.post_id, p.title, p.post_type, p.is_archived, p.status, p.moderation_status,
+                    p.previous_status, p.academic_year_id,
+                    ay.start_year, ay.end_year, ay.semester, ay.is_active AS ay_is_active, ay.status AS ay_status
+             FROM posts p
+             LEFT JOIN academic_years ay ON p.academic_year_id = ay.academic_year_id
+             WHERE p.post_id = $1
+             FOR UPDATE OF p`,
+            [recordId]
+        );
+
+        if (postRes.rowCount === 0) {
+            await client.query('ROLLBACK');
+            return res.status(404).json({ message: 'Archived record not found.' });
+        }
+
+        const post = postRes.rows[0];
+        if (!post.is_archived) {
+            await client.query('ROLLBACK');
+            return res.status(400).json({ message: 'This record is already active or has already been restored.' });
+        }
+
+        const originalYearLabel = post.academic_year_id
+            ? `${post.start_year}–${post.end_year} (${post.semester})`
+            : 'Unassigned Legacy Period';
+
+        // 2. Restore WITHOUT changing academic_year_id and WITHOUT auto-publishing.
+        //    Return to Pending moderation/workflow so admin approval is required before public visibility.
+        await client.query(
             `UPDATE posts
              SET is_archived = FALSE,
-                 status = COALESCE(NULLIF(previous_status, 'Archived'), CASE WHEN post_type = 'event' THEN 'Upcoming' ELSE 'Published' END),
+                 archive_status = 'restored',
+                 status = 'Pending',
+                 moderation_status = 'Pending',
                  archived_at = NULL,
                  updated_at = NOW()
              WHERE post_id = $1`,
             [recordId]
         );
 
+        await client.query('COMMIT');
+
         await logAudit(req, {
-            action: 'Restored Archived Record',
+            action: `Restored Archived ${post.post_type === 'event' ? 'Event' : 'Announcement'}: ${post.title}`,
             module: 'archives',
             targetType: 'post',
-            targetId: recordId
+            targetId: recordId,
+            details: {
+                post_id: recordId,
+                title: post.title,
+                post_type: post.post_type,
+                original_academic_year_id: post.academic_year_id,
+                original_school_year: originalYearLabel,
+                previous_status: post.previous_status || post.status,
+                restored_status: 'Pending',
+                restored_moderation_status: 'Pending',
+                auto_published: false,
+                reason: reason || 'Restored to administrative approval workflow without changing school year'
+            }
         });
 
-        return res.json({ message: 'Record restored successfully.' });
+        return res.json({
+            message: `"${post.title}" has been restored to Pending Approval while preserving its original school year (${originalYearLabel}). It has not been auto-published.`,
+            restored: {
+                id: recordId,
+                title: post.title,
+                type: post.post_type,
+                academic_year_id: post.academic_year_id,
+                academic_year_label: originalYearLabel,
+                status: 'Pending',
+                moderation_status: 'Pending'
+            }
+        });
     } catch (error) {
+        await client.query('ROLLBACK').catch(() => {});
         console.error('Restore archive error:', error);
         return res.status(500).json({ message: 'Failed to restore record.' });
+    } finally {
+        client.release();
     }
 };
 router.post('/archives/:id/restore', handleRestoreArchive);
@@ -3916,9 +4081,21 @@ router.patch('/archives/:id/restore', handleRestoreArchive);
 
 router.get('/archives/export', async (req, res) => {
     try {
-        const { category = 'ALL', search = '', startDate = '', endDate = '', dateFrom = '', dateTo = '', academicYearId = 'all' } = req.query;
+        const {
+            category = 'ALL',
+            search = '',
+            startDate = '',
+            endDate = '',
+            dateFrom = '',
+            dateTo = '',
+            academicYearId = 'all',
+            pageId = 'all',
+            postCategoryId = 'all'
+        } = req.query;
         const effStartDate = (startDate || dateFrom || '').trim();
         const effEndDate = (endDate || dateTo || '').trim();
+        const effPageId = Number.isInteger(Number(pageId)) && Number(pageId) > 0 ? Number(pageId) : null;
+        const effPostCatId = Number.isInteger(Number(postCategoryId)) && Number(postCategoryId) > 0 ? Number(postCategoryId) : null;
         const params = [];
         const clauses = [];
 
@@ -3948,6 +4125,16 @@ router.get('/archives/export', async (req, res) => {
         if (effEndDate) {
             params.push(effEndDate);
             clauses.push(`DATE(COALESCE(p.archived_at, p.created_at)) <= DATE($${params.length})`);
+        }
+
+        if (effPageId) {
+            params.push(effPageId);
+            clauses.push(`p.page_id = $${params.length}`);
+        }
+
+        if (effPostCatId) {
+            params.push(effPostCatId);
+            clauses.push(`p.category_id = $${params.length}`);
         }
 
         const whereSql = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
@@ -4983,23 +5170,32 @@ async function executeSchoolYearActivationTransaction(client, targetId, adminUse
     let archivedEventsCount = 0;
     let preservedCrossYearEventsCount = 0;
     const archivedYearLabels = [];
+    const completedYearIds = [];
+    let preservedRegistrationsCount = 0;
+    let preservedAttendanceCount = 0;
 
     for (const prevYear of previousActiveYears) {
         const prevLabel = `${prevYear.start_year}–${prevYear.end_year} (${prevYear.semester})`;
         archivedYearLabels.push(prevLabel);
-        const autoArchiveReason = reasonText || `School Year Transition: ${prevLabel} archived upon activating ${targetYear.start_year}–${targetYear.end_year} (${targetYear.semester})`;
+        completedYearIds.push(prevYear.academic_year_id);
+        const autoArchiveReason = reasonText || `School Year Transition: ${prevLabel} completed & archived upon activating ${targetYear.start_year}–${targetYear.end_year} (${targetYear.semester})`;
 
-        // Associate any legacy unassigned posts created before this transition with the previous active school year
-        await client.query(
-            `UPDATE posts SET academic_year_id = $1 WHERE academic_year_id IS NULL`,
+        // Count historical registrations & attendance preserved under this school year (never deleted or detached)
+        const preservedStatsRes = await client.query(
+            `SELECT
+                (SELECT COUNT(*)::int FROM event_registrations er JOIN posts p ON er.event_post_id = p.post_id WHERE p.academic_year_id = $1) AS reg_cnt,
+                (SELECT COUNT(*)::int FROM event_attendance_records ar JOIN event_registrations er ON ar.registration_id = er.registration_id JOIN posts p ON er.event_post_id = p.post_id WHERE p.academic_year_id = $1) AS att_cnt`,
             [prevYear.academic_year_id]
         );
+        preservedRegistrationsCount += (preservedStatsRes.rows[0]?.reg_cnt || 0);
+        preservedAttendanceCount += (preservedStatsRes.rows[0]?.att_cnt || 0);
 
-        // Archive previous school year's non-archived announcements
+        // Archive previous school year's non-archived announcements (preserving original academic_year_id)
         const archAnnRes = await client.query(
             `UPDATE posts
              SET previous_status = CASE WHEN status != 'Archived' THEN status ELSE previous_status END,
                  is_archived = TRUE,
+                 archive_status = 'archived',
                  status = 'Archived',
                  archived_at = NOW(),
                  archived_by = $1,
@@ -5037,6 +5233,7 @@ async function executeSchoolYearActivationTransaction(client, targetId, adminUse
             `UPDATE posts p
              SET previous_status = CASE WHEN p.status != 'Archived' THEN p.status ELSE p.previous_status END,
                  is_archived = TRUE,
+                 archive_status = 'archived',
                  status = 'Archived',
                  archived_at = NOW(),
                  archived_by = $1,
@@ -5057,11 +5254,11 @@ async function executeSchoolYearActivationTransaction(client, targetId, adminUse
         );
         archivedEventsCount += archEvtRes.rowCount;
 
-        // Mark previous active school year as Archived
+        // Mark previous active school year as Completed
         await client.query(
             `UPDATE academic_years
              SET is_active = FALSE,
-                 status = 'Archived',
+                 status = 'Completed',
                  archived_at = NOW(),
                  updated_by = $1,
                  updated_at = NOW()
@@ -5086,9 +5283,12 @@ async function executeSchoolYearActivationTransaction(client, targetId, adminUse
     return {
         activatedYear: activeUpdRes.rows[0],
         previousArchivedYears: archivedYearLabels,
+        completedYearIds,
         archivedAnnouncementsCount,
         archivedEventsCount,
-        preservedCrossYearEventsCount
+        preservedCrossYearEventsCount,
+        preservedRegistrationsCount,
+        preservedAttendanceCount
     };
 }
 
@@ -5103,8 +5303,9 @@ router.get('/academic-years', async (req, res) => {
         const clauses = [];
 
         if (status && status !== 'all') {
-            params.push(status);
-            clauses.push(`LOWER(ay.status) = LOWER($${params.length})`);
+            const normFilter = normalizeSchoolYearStatus(status, String(status).toLowerCase() === 'active');
+            params.push(normFilter);
+            clauses.push(`CASE WHEN ay.is_active THEN 'Active' ELSE COALESCE(NULLIF(ay.status, 'Archived'), 'Completed') END = $${params.length}`);
         }
         if (search && search.trim()) {
             params.push(`%${search.trim()}%`);
@@ -5119,25 +5320,29 @@ router.get('/academic-years', async (req, res) => {
                         ay.academic_year_id,
                         ay.start_year,
                         ay.end_year,
+                        (ay.start_year || '–' || ay.end_year) AS name,
                         ay.semester,
                         ay.start_date,
                         ay.end_date,
-                        COALESCE(ay.status, CASE WHEN ay.is_active THEN 'Active' ELSE 'Archived' END) AS status,
+                        CASE WHEN ay.is_active THEN 'Active' ELSE COALESCE(NULLIF(ay.status, 'Archived'), 'Completed') END AS status,
                         ay.is_active,
                         ay.archived_at,
                         ay.created_at,
                         ay.updated_at,
                         COALESCE(u.first_name || ' ' || u.last_name, 'System Admin') AS updated_by_name,
-                        COUNT(p.post_id) FILTER (WHERE p.post_type = 'announcement')::int AS announcements_count,
-                        COUNT(p.post_id) FILTER (WHERE p.post_type = 'event')::int AS events_count,
-                        COUNT(p.post_id) FILTER (WHERE p.is_archived = TRUE)::int AS archived_posts_count
+                        COUNT(DISTINCT p.post_id) FILTER (WHERE p.post_type = 'announcement')::int AS announcements_count,
+                        COUNT(DISTINCT p.post_id) FILTER (WHERE p.post_type = 'event')::int AS events_count,
+                        COUNT(DISTINCT p.post_id) FILTER (WHERE p.is_archived = TRUE)::int AS archived_posts_count,
+                        (SELECT COUNT(*)::int FROM event_registrations er JOIN posts ep ON er.event_post_id = ep.post_id WHERE ep.academic_year_id = ay.academic_year_id) AS registrations_count,
+                        (SELECT COUNT(*)::int FROM event_attendance_records ar JOIN event_registrations er ON ar.registration_id = er.registration_id JOIN posts ep ON er.event_post_id = ep.post_id WHERE ep.academic_year_id = ay.academic_year_id) AS attendance_count
                  FROM academic_years ay
                  LEFT JOIN users u ON ay.updated_by = u.user_id
                  LEFT JOIN posts p ON ay.academic_year_id = p.academic_year_id
                  ${whereSql}
                  GROUP BY ay.academic_year_id, u.user_id
-                 ORDER BY ay.is_active DESC, ay.start_year DESC, ay.academic_year_id DESC`
-            , params),
+                 ORDER BY ay.is_active DESC, ay.start_year DESC, ay.academic_year_id DESC`,
+                params
+            ),
             pool.query(`SELECT COUNT(*)::int AS total FROM academic_years ay ${whereSql}`, params)
         ]);
 
@@ -5146,8 +5351,10 @@ router.get('/academic-years', async (req, res) => {
 
         // Always fetch the active school year even if filtered out in table
         const activeRes = await pool.query(
-            `SELECT academic_year_id AS id, academic_year_id, start_year, end_year, semester, start_date, end_date,
-                    COALESCE(status, CASE WHEN is_active THEN 'Active' ELSE 'Archived' END) AS status,
+            `SELECT academic_year_id AS id, academic_year_id, start_year, end_year,
+                    (start_year || '–' || end_year) AS name,
+                    semester, start_date, end_date,
+                    'Active' AS status,
                     is_active, archived_at, created_at, updated_at
              FROM academic_years
              WHERE is_active = TRUE
@@ -5157,6 +5364,7 @@ router.get('/academic-years', async (req, res) => {
         const active = activeRes.rows[0] || allRes.rows[0] || {
             start_year: 2026,
             end_year: 2027,
+            name: '2026–2027',
             semester: '1st Semester',
             status: 'Active',
             is_active: true
@@ -5182,6 +5390,132 @@ router.get('/academic-years', async (req, res) => {
     }
 });
 
+// GET /api/admin/academic-years/:id/details — Read-only School Year History inspector
+router.get('/academic-years/:id/details', async (req, res) => {
+    try {
+        const ayId = Number(req.params.id);
+        if (!Number.isInteger(ayId) || ayId <= 0) {
+            return res.status(400).json({ message: 'Invalid school year ID.' });
+        }
+
+        const resDetails = await pool.query(
+            `SELECT ay.academic_year_id AS id,
+                    ay.academic_year_id,
+                    ay.start_year,
+                    ay.end_year,
+                    (ay.start_year || '–' || ay.end_year) AS name,
+                    ay.semester,
+                    ay.start_date,
+                    ay.end_date,
+                    CASE WHEN ay.is_active THEN 'Active' ELSE COALESCE(NULLIF(ay.status, 'Archived'), 'Completed') END AS status,
+                    ay.is_active,
+                    ay.archived_at,
+                    ay.created_at,
+                    ay.updated_at,
+                    COALESCE(u.first_name || ' ' || u.last_name, 'System Admin') AS updated_by_name,
+                    (SELECT COUNT(*)::int FROM posts p WHERE p.academic_year_id = ay.academic_year_id AND p.post_type = 'announcement') AS announcements_count,
+                    (SELECT COUNT(*)::int FROM posts p WHERE p.academic_year_id = ay.academic_year_id AND p.post_type = 'event') AS events_count,
+                    (SELECT COUNT(*)::int FROM posts p WHERE p.academic_year_id = ay.academic_year_id AND p.is_archived = TRUE) AS archived_posts_count,
+                    (SELECT COUNT(*)::int FROM posts p WHERE p.academic_year_id = ay.academic_year_id AND p.is_archived = TRUE AND p.post_type = 'announcement') AS archived_announcements_count,
+                    (SELECT COUNT(*)::int FROM posts p WHERE p.academic_year_id = ay.academic_year_id AND p.is_archived = TRUE AND p.post_type = 'event') AS archived_events_count,
+                    (SELECT COUNT(*)::int FROM event_registrations er JOIN posts p ON er.event_post_id = p.post_id WHERE p.academic_year_id = ay.academic_year_id) AS registrations_count,
+                    (SELECT COUNT(*)::int FROM event_attendance_records ar JOIN event_registrations er ON ar.registration_id = er.registration_id JOIN posts p ON er.event_post_id = p.post_id WHERE p.academic_year_id = ay.academic_year_id) AS attendance_count
+             FROM academic_years ay
+             LEFT JOIN users u ON ay.updated_by = u.user_id
+             WHERE ay.academic_year_id = $1`,
+            [ayId]
+        );
+
+        if (resDetails.rowCount === 0) {
+            return res.status(404).json({ message: 'School year not found.' });
+        }
+
+        return res.json({ schoolYear: resDetails.rows[0] });
+    } catch (error) {
+        console.error('Fetch school year details error:', error);
+        return res.status(500).json({ message: 'Failed to load school year details.' });
+    }
+});
+
+// GET /api/admin/academic-years/:id/activation-preview — Pre-activation impact check
+router.get('/academic-years/:id/activation-preview', async (req, res) => {
+    try {
+        const targetId = Number(req.params.id);
+        if (!Number.isInteger(targetId) || targetId <= 0) {
+            return res.status(400).json({ message: 'Invalid school year ID.' });
+        }
+
+        const [targetRes, activeRes] = await Promise.all([
+            pool.query(
+                `SELECT academic_year_id AS id, academic_year_id, start_year, end_year, semester, start_date, end_date,
+                        CASE WHEN is_active THEN 'Active' ELSE COALESCE(NULLIF(status, 'Archived'), 'Completed') END AS status,
+                        is_active
+                 FROM academic_years WHERE academic_year_id = $1`,
+                [targetId]
+            ),
+            pool.query(
+                `SELECT academic_year_id AS id, academic_year_id, start_year, end_year, semester, start_date, end_date,
+                        'Active' AS status, is_active
+                 FROM academic_years WHERE is_active = TRUE ORDER BY academic_year_id DESC LIMIT 1`
+            )
+        ]);
+
+        if (targetRes.rowCount === 0) {
+            return res.status(404).json({ message: 'Target school year not found.' });
+        }
+
+        const targetYear = targetRes.rows[0];
+        if (targetYear.is_active) {
+            return res.status(400).json({ message: 'This school year is already active.' });
+        }
+
+        const currentActive = activeRes.rows[0] || null;
+        let impact = {
+            announcementsToArchive: 0,
+            eventsToArchive: 0,
+            preservedCrossYearEvents: 0,
+            preservedRegistrations: 0,
+            preservedAttendanceRecords: 0
+        };
+
+        if (currentActive) {
+            const impactRes = await pool.query(
+                `SELECT
+                    (SELECT COUNT(*)::int FROM posts WHERE academic_year_id = $1 AND post_type = 'announcement' AND is_archived = FALSE) AS announcements_to_archive,
+                    (SELECT COUNT(*)::int FROM posts p JOIN event_details ed ON p.post_id = ed.post_id
+                     WHERE p.academic_year_id = $1 AND p.post_type = 'event' AND p.is_archived = FALSE
+                       AND LOWER(p.status) != 'ongoing' AND COALESCE(ed.end_date, ed.event_date) < NOW()
+                       AND NOT EXISTS (SELECT 1 FROM event_attendance_sessions eas WHERE eas.event_post_id = p.post_id AND UPPER(eas.status) = 'OPEN')) AS events_to_archive,
+                    (SELECT COUNT(*)::int FROM posts p LEFT JOIN event_details ed ON p.post_id = ed.post_id
+                     WHERE p.academic_year_id = $1 AND p.post_type = 'event' AND p.is_archived = FALSE
+                       AND (LOWER(p.status) = 'ongoing' OR COALESCE(ed.end_date, ed.event_date) >= NOW()
+                            OR EXISTS (SELECT 1 FROM event_attendance_sessions eas WHERE eas.event_post_id = p.post_id AND UPPER(eas.status) = 'OPEN'))) AS cross_year_events,
+                    (SELECT COUNT(*)::int FROM event_registrations er JOIN posts p ON er.event_post_id = p.post_id WHERE p.academic_year_id = $1) AS preserved_registrations,
+                    (SELECT COUNT(*)::int FROM event_attendance_records ar JOIN event_registrations er ON ar.registration_id = er.registration_id JOIN posts p ON er.event_post_id = p.post_id WHERE p.academic_year_id = $1) AS preserved_attendance`,
+                [currentActive.academic_year_id]
+            );
+            const row = impactRes.rows[0] || {};
+            impact = {
+                announcementsToArchive: row.announcements_to_archive || 0,
+                eventsToArchive: row.events_to_archive || 0,
+                preservedCrossYearEvents: row.cross_year_events || 0,
+                preservedRegistrations: row.preserved_registrations || 0,
+                preservedAttendanceRecords: row.preserved_attendance || 0
+            };
+        }
+
+        return res.json({
+            eligible: true,
+            currentActiveYear: currentActive,
+            targetYear,
+            impact
+        });
+    } catch (error) {
+        console.error('Activation preview error:', error);
+        return res.status(500).json({ message: 'Failed to compute school year activation preview.' });
+    }
+});
+
 const saveAcademicYear = async (req, res) => {
     const client = await pool.connect();
     try {
@@ -5197,49 +5531,46 @@ const saveAcademicYear = async (req, res) => {
             reason
         } = req.body;
 
-        const sYear = Number(start_year);
-        const eYear = Number(end_year);
-
-        if (!sYear || !eYear || sYear < 2000 || sYear > 2100) {
-            return res.status(400).json({ message: 'Please provide a valid start year and end year.' });
-        }
-        if (eYear !== sYear + 1) {
-            return res.status(400).json({ message: 'End year must be exactly Start Year + 1 (e.g., 2026–2027).' });
+        const validation = validateSchoolYearInput({ start_year, end_year, semester, start_date, end_date, status });
+        if (!validation.valid) {
+            return res.status(400).json({ message: validation.errors[0], errors: validation.errors });
         }
 
-        const effectiveStartDate = start_date || `${sYear}-08-01`;
-        const effectiveEndDate = end_date || `${eYear}-05-31`;
-
-        if (new Date(effectiveStartDate) >= new Date(effectiveEndDate)) {
-            return res.status(400).json({ message: 'Start date must be earlier than end date.' });
-        }
+        const {
+            start_year: sYear,
+            end_year: eYear,
+            semester: cleanSem,
+            start_date: effectiveStartDate,
+            end_date: effectiveEndDate,
+            status: normalizedStatus
+        } = validation.normalized;
 
         const shouldActivate = Boolean(is_active || set_active || String(status).toLowerCase() === 'active');
-        const initialStatus = shouldActivate
-            ? 'Upcoming'
-            : (['Archived', 'Upcoming', 'Inactive'].includes(status) ? status : 'Upcoming');
+        const initialStatus = shouldActivate ? 'Upcoming' : (normalizedStatus === 'Active' ? 'Upcoming' : normalizedStatus);
 
         await client.query('BEGIN');
 
-        // Check duplicate (start_year, end_year, semester)
-        const dupRes = await client.query(
-            `SELECT academic_year_id, is_active FROM academic_years
-             WHERE start_year = $1 AND end_year = $2 AND LOWER(semester) = LOWER($3)
-             LIMIT 1`,
-            [sYear, eYear, semester.trim()]
-        );
+        const conflict = await checkSchoolYearConflicts(client, {
+            start_year: sYear,
+            end_year: eYear,
+            semester: cleanSem,
+            start_date: effectiveStartDate,
+            end_date: effectiveEndDate
+        });
 
         let targetAcademicYearId = null;
         let createdNew = false;
 
-        if (dupRes.rowCount > 0) {
+        if (conflict) {
+            if (conflict.conflictType === 'overlap') {
+                await client.query('ROLLBACK');
+                return res.status(409).json({ message: conflict.message });
+            }
             if (!shouldActivate) {
                 await client.query('ROLLBACK');
-                return res.status(409).json({
-                    message: `School Year ${sYear}–${eYear} (${semester}) already exists.`
-                });
+                return res.status(409).json({ message: conflict.message });
             }
-            targetAcademicYearId = dupRes.rows[0].academic_year_id;
+            targetAcademicYearId = conflict.existing.academic_year_id;
             await client.query(
                 `UPDATE academic_years
                  SET start_date = COALESCE($1, start_date),
@@ -5253,8 +5584,8 @@ const saveAcademicYear = async (req, res) => {
             const ins = await client.query(
                 `INSERT INTO academic_years (start_year, end_year, semester, start_date, end_date, status, is_active, updated_by)
                  VALUES ($1, $2, $3, $4, $5, $6, FALSE, $7)
-                 RETURNING academic_year_id AS id, academic_year_id, start_year, end_year, semester, start_date, end_date, status, is_active, created_at`,
-                [sYear, eYear, semester.trim(), effectiveStartDate, effectiveEndDate, initialStatus, req.user.user_id]
+                 RETURNING academic_year_id AS id, academic_year_id, start_year, end_year, semester, start_date, end_date, status, is_active, created_at, updated_at`,
+                [sYear, eYear, cleanSem, effectiveStartDate, effectiveEndDate, initialStatus, req.user.user_id]
             );
             targetAcademicYearId = ins.rows[0].academic_year_id;
             createdNew = true;
@@ -5273,7 +5604,7 @@ const saveAcademicYear = async (req, res) => {
             resultRow = transitionSummary.activatedYear;
         } else {
             const fetched = await client.query(
-                `SELECT academic_year_id AS id, academic_year_id, start_year, end_year, semester, start_date, end_date, status, is_active, created_at
+                `SELECT academic_year_id AS id, academic_year_id, start_year, end_year, semester, start_date, end_date, status, is_active, created_at, updated_at
                  FROM academic_years WHERE academic_year_id = $1`,
                 [targetAcademicYearId]
             );
@@ -5282,20 +5613,46 @@ const saveAcademicYear = async (req, res) => {
 
         await client.query('COMMIT');
 
-        await logAudit(req, {
-            action: shouldActivate
-                ? `Activated School Year ${sYear}–${eYear} (${semester}) & Archived Previous Year`
-                : `Created School Year ${sYear}–${eYear} (${semester})`,
-            module: 'settings',
-            targetType: 'academic_year',
-            targetId: targetAcademicYearId,
-            details: transitionSummary || { start_year: sYear, end_year: eYear, semester, status: resultRow.status }
-        });
+        if (createdNew) {
+            await logAudit(req, {
+                action: `Created School Year ${sYear}–${eYear} (${cleanSem})`,
+                module: 'settings',
+                targetType: 'academic_year',
+                targetId: targetAcademicYearId,
+                details: { start_year: sYear, end_year: eYear, semester: cleanSem, start_date: effectiveStartDate, end_date: effectiveEndDate, status: resultRow.status }
+            });
+        }
+        if (shouldActivate && transitionSummary) {
+            if (transitionSummary.previousArchivedYears?.length > 0) {
+                await logAudit(req, {
+                    action: `Completed & Auto-Archived Previous School Year (${transitionSummary.previousArchivedYears.join(', ')})`,
+                    module: 'archives',
+                    targetType: 'academic_year',
+                    targetId: transitionSummary.completedYearIds?.[0] || targetAcademicYearId,
+                    details: {
+                        completed_years: transitionSummary.previousArchivedYears,
+                        archived_announcements: transitionSummary.archivedAnnouncementsCount,
+                        archived_events: transitionSummary.archivedEventsCount,
+                        preserved_cross_year_events: transitionSummary.preservedCrossYearEventsCount,
+                        preserved_registrations: transitionSummary.preservedRegistrationsCount,
+                        preserved_attendance: transitionSummary.preservedAttendanceCount,
+                        reason: reason || 'School year transition'
+                    }
+                });
+            }
+            await logAudit(req, {
+                action: `Activated School Year ${sYear}–${eYear} (${cleanSem})`,
+                module: 'settings',
+                targetType: 'academic_year',
+                targetId: targetAcademicYearId,
+                details: transitionSummary
+            });
+        }
 
         return res.status(createdNew ? 201 : 200).json({
             message: shouldActivate
-                ? `School Year ${sYear}–${eYear} (${semester}) is now Active. Previous school year data has been archived.`
-                : `School Year ${sYear}–${eYear} (${semester}) created successfully.`,
+                ? `School Year ${sYear}–${eYear} (${cleanSem}) is now Active. Previous school year data has been marked Completed & archived.`
+                : `School Year ${sYear}–${eYear} (${cleanSem}) created successfully.`,
             current: resultRow,
             activePeriod: resultRow,
             transitionSummary
@@ -5315,6 +5672,10 @@ router.put('/academic-years/:id', async (req, res) => {
     const client = await pool.connect();
     try {
         const ayId = Number(req.params.id);
+        if (!Number.isInteger(ayId) || ayId <= 0) {
+            return res.status(400).json({ message: 'Invalid school year ID.' });
+        }
+
         const { start_year, end_year, semester, start_date, end_date, status } = req.body;
 
         const existingRes = await client.query(`SELECT * FROM academic_years WHERE academic_year_id = $1`, [ayId]);
@@ -5323,32 +5684,42 @@ router.put('/academic-years/:id', async (req, res) => {
         }
         const existing = existingRes.rows[0];
 
-        const sYear = start_year ? Number(start_year) : existing.start_year;
-        const eYear = end_year ? Number(end_year) : existing.end_year;
-        const sem = semester ? semester.trim() : existing.semester;
-        const sDate = start_date || existing.start_date || `${sYear}-08-01`;
-        const eDate = end_date || existing.end_date || `${eYear}-05-31`;
-
-        if (eYear !== sYear + 1) {
-            return res.status(400).json({ message: 'End year must be Start Year + 1.' });
+        const validation = validateSchoolYearInput({
+            start_year: start_year ?? existing.start_year,
+            end_year: end_year ?? existing.end_year,
+            semester: semester ?? existing.semester,
+            start_date: start_date || (existing.start_date ? String(existing.start_date).slice(0, 10) : undefined),
+            end_date: end_date || (existing.end_date ? String(existing.end_date).slice(0, 10) : undefined),
+            status: status ?? existing.status
+        });
+        if (!validation.valid) {
+            return res.status(400).json({ message: validation.errors[0], errors: validation.errors });
         }
-        if (new Date(sDate) >= new Date(eDate)) {
-            return res.status(400).json({ message: 'Start date must be earlier than end date.' });
-        }
 
-        // Check duplicate against other rows
-        const dupCheck = await client.query(
-            `SELECT academic_year_id FROM academic_years
-             WHERE start_year = $1 AND end_year = $2 AND LOWER(semester) = LOWER($3) AND academic_year_id != $4`,
-            [sYear, eYear, sem, ayId]
-        );
-        if (dupCheck.rowCount > 0) {
-            return res.status(409).json({ message: `School Year ${sYear}–${eYear} (${sem}) already exists.` });
+        const {
+            start_year: sYear,
+            end_year: eYear,
+            semester: sem,
+            start_date: sDate,
+            end_date: eDate,
+            status: normalizedStatus
+        } = validation.normalized;
+
+        const conflict = await checkSchoolYearConflicts(client, {
+            start_year: sYear,
+            end_year: eYear,
+            semester: sem,
+            start_date: sDate,
+            end_date: eDate,
+            excludeId: ayId
+        });
+        if (conflict) {
+            return res.status(409).json({ message: conflict.message });
         }
 
         const nextStatus = existing.is_active
             ? 'Active'
-            : (['Archived', 'Upcoming', 'Inactive'].includes(status) ? status : existing.status);
+            : (normalizedStatus === 'Active' ? existing.status : normalizedStatus);
 
         const upd = await client.query(
             `UPDATE academic_years
@@ -5366,11 +5737,11 @@ router.put('/academic-years/:id', async (req, res) => {
         );
 
         await logAudit(req, {
-            action: `Edited School Year ${sYear}–${eYear} (${sem})`,
+            action: `Updated School Year ${sYear}–${eYear} (${sem})`,
             module: 'settings',
             targetType: 'academic_year',
             targetId: ayId,
-            details: { start_year: sYear, end_year: eYear, semester: sem, start_date: sDate, end_date: eDate }
+            details: { start_year: sYear, end_year: eYear, semester: sem, start_date: sDate, end_date: eDate, status: nextStatus }
         });
 
         return res.json({ message: 'School year updated successfully.', item: upd.rows[0] });
@@ -5386,6 +5757,10 @@ const handleActivateAcademicYear = async (req, res) => {
     const client = await pool.connect();
     try {
         const targetId = Number(req.params.id);
+        if (!Number.isInteger(targetId) || targetId <= 0) {
+            return res.status(400).json({ message: 'Invalid school year ID.' });
+        }
+
         const { reason } = req.body || {};
 
         await client.query('BEGIN');
@@ -5398,9 +5773,14 @@ const handleActivateAcademicYear = async (req, res) => {
             await client.query('ROLLBACK');
             return res.status(404).json({ message: 'School year not found.' });
         }
-        if (checkRes.rows[0].is_active) {
+        const target = checkRes.rows[0];
+        if (target.is_active) {
             await client.query('ROLLBACK');
             return res.status(400).json({ message: 'This school year is already active.' });
+        }
+        if (target.start_date && target.end_date && new Date(target.start_date) >= new Date(target.end_date)) {
+            await client.query('ROLLBACK');
+            return res.status(400).json({ message: 'Cannot activate a school year with an invalid date range.' });
         }
 
         const transitionSummary = await executeSchoolYearActivationTransaction(
@@ -5413,8 +5793,26 @@ const handleActivateAcademicYear = async (req, res) => {
         await client.query('COMMIT');
 
         const active = transitionSummary.activatedYear;
+        if (transitionSummary.previousArchivedYears?.length > 0) {
+            await logAudit(req, {
+                action: `Completed & Auto-Archived Previous School Year (${transitionSummary.previousArchivedYears.join(', ')})`,
+                module: 'archives',
+                targetType: 'academic_year',
+                targetId: transitionSummary.completedYearIds?.[0] || targetId,
+                details: {
+                    completed_years: transitionSummary.previousArchivedYears,
+                    archived_announcements: transitionSummary.archivedAnnouncementsCount,
+                    archived_events: transitionSummary.archivedEventsCount,
+                    preserved_cross_year_events: transitionSummary.preservedCrossYearEventsCount,
+                    preserved_registrations: transitionSummary.preservedRegistrationsCount,
+                    preserved_attendance: transitionSummary.preservedAttendanceCount,
+                    reason: reason || `Activated ${formatSchoolYearLabel(active)}`
+                }
+            });
+        }
+
         await logAudit(req, {
-            action: `Switched Active School Year to ${active.start_year}–${active.end_year} (${active.semester})`,
+            action: `Activated School Year ${active.start_year}–${active.end_year} (${active.semester})`,
             module: 'settings',
             targetType: 'academic_year',
             targetId: targetId,
@@ -5422,7 +5820,7 @@ const handleActivateAcademicYear = async (req, res) => {
         });
 
         return res.json({
-            message: `Activated School Year ${active.start_year}–${active.end_year} (${active.semester}). Previous school year data (${transitionSummary.archivedAnnouncementsCount} announcements, ${transitionSummary.archivedEventsCount} completed events) has been archived.`,
+            message: `Activated School Year ${active.start_year}–${active.end_year} (${active.semester}). Previous school year marked Completed (${transitionSummary.archivedAnnouncementsCount} announcements, ${transitionSummary.archivedEventsCount} events archived; ${transitionSummary.preservedRegistrationsCount} registrations & ${transitionSummary.preservedAttendanceCount} attendance records preserved).`,
             current: active,
             activePeriod: active,
             transitionSummary

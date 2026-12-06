@@ -23,6 +23,8 @@ const Archives = () => {
 
   // Summary counts & School Years state
   const [academicYears, setAcademicYears] = useState([]);
+  const [pageOptions, setPageOptions] = useState([]);
+  const [categoryOptions, setCategoryOptions] = useState([]);
   const [selectedAcademicYear, setSelectedAcademicYear] = useState(
     searchParams.get('academicYearId') || 'ALL'
   );
@@ -30,6 +32,8 @@ const Archives = () => {
     totalArchived: 0,
     announcements: 0,
     events: 0,
+    registrations: 0,
+    attendance: 0,
     other: 0,
     thisMonth: 0,
   });
@@ -44,10 +48,14 @@ const Archives = () => {
   });
 
   // Filter States
-  const [activeCategory, setActiveCategory] = useState('ALL');
+  const [activeCategory, setActiveCategory] = useState(
+    (searchParams.get('category') || 'ALL').toUpperCase()
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [recordTypeFilter, setRecordTypeFilter] = useState('ALL');
+  const [pageFilter, setPageFilter] = useState('ALL');
+  const [postCategoryFilter, setPostCategoryFilter] = useState('ALL');
   const [reasonFilter, setReasonFilter] = useState('ALL');
   const [datePreset, setDatePreset] = useState('ALL');
   const [dateFrom, setDateFrom] = useState('');
@@ -94,10 +102,18 @@ const Archives = () => {
       if (data.academicYears) {
         setAcademicYears(data.academicYears);
       }
+      if (Array.isArray(data.pages)) {
+        setPageOptions(data.pages);
+      }
+      if (Array.isArray(data.categories)) {
+        setCategoryOptions(data.categories);
+      }
       setSummary({
         totalArchived: data.totalArchived || 0,
         announcements: data.announcements || 0,
         events: data.events || 0,
+        registrations: data.registrations || 0,
+        attendance: data.attendance || 0,
         other: data.other || 0,
         thisMonth: data.thisMonth || 0,
       });
@@ -122,6 +138,8 @@ const Archives = () => {
           type: recordTypeFilter,
           reason: reasonFilter,
           academicYearId: selectedAcademicYear,
+          pageId: pageFilter,
+          postCategoryId: postCategoryFilter,
           dateFrom,
           dateTo,
           sort: sortBy,
@@ -159,7 +177,7 @@ const Archives = () => {
         setLoading(false);
       }
     },
-    [debouncedSearch, activeCategory, recordTypeFilter, reasonFilter, selectedAcademicYear, dateFrom, dateTo, sortBy, pagination.limit]
+    [debouncedSearch, activeCategory, recordTypeFilter, pageFilter, postCategoryFilter, reasonFilter, selectedAcademicYear, dateFrom, dateTo, sortBy, pagination.limit]
   );
 
   // Trigger Data Loads
@@ -169,7 +187,7 @@ const Archives = () => {
 
   useEffect(() => {
     fetchArchivedRecords(1);
-  }, [debouncedSearch, activeCategory, recordTypeFilter, reasonFilter, selectedAcademicYear, dateFrom, dateTo, sortBy]);
+  }, [debouncedSearch, activeCategory, recordTypeFilter, pageFilter, postCategoryFilter, reasonFilter, selectedAcademicYear, dateFrom, dateTo, sortBy]);
 
   const handleRefresh = () => {
     fetchArchiveSummary();
@@ -216,6 +234,8 @@ const Archives = () => {
     setDebouncedSearch('');
     setActiveCategory('ALL');
     setRecordTypeFilter('ALL');
+    setPageFilter('ALL');
+    setPostCategoryFilter('ALL');
     setReasonFilter('ALL');
     setSelectedAcademicYear('ALL');
     setSearchParams({});
@@ -234,6 +254,8 @@ const Archives = () => {
         type: recordTypeFilter,
         reason: reasonFilter,
         academicYearId: selectedAcademicYear,
+        pageId: pageFilter,
+        postCategoryId: postCategoryFilter,
         startDate: dateFrom,
         endDate: dateTo,
         dateFrom,
@@ -280,7 +302,7 @@ const Archives = () => {
 
       setActionFeedback({
         type: 'success',
-        message: `"${recordToRestore.title}" restored successfully. Content returned to workflow without force publishing.`,
+        message: data.message || `"${recordToRestore.title}" restored to Pending Approval without changing its original school year or auto-publishing.`,
       });
       setIsRestoreModalOpen(false);
       setRecordToRestore(null);
@@ -363,16 +385,16 @@ const Archives = () => {
         {/* Clickable Summary KPI Strip */}
         <section className="admin-kpi-strip" aria-label="Archive summary statistics">
           {[
-            { id: 'ALL', label: 'Total Archived', value: summary.totalArchived, icon: 'fa-box-archive', tone: 'blue', valTone: '' },
-            { id: 'ANNOUNCEMENT', label: 'Announcements', value: summary.announcements, icon: 'fa-bullhorn', tone: 'amber', valTone: 'tone-amber' },
+            { id: 'ANNOUNCEMENT', label: 'Archived Announcements', value: summary.announcements, icon: 'fa-bullhorn', tone: 'amber', valTone: 'tone-amber' },
             { id: 'EVENT', label: 'Archived Events', value: summary.events, icon: 'fa-calendar-check', tone: 'emerald', valTone: 'tone-emerald' },
-            { id: 'PAGE', label: 'Other Records', value: summary.other, icon: 'fa-folder-tree', tone: 'slate', valTone: 'tone-slate' }
+            { id: 'REGISTRATION', label: 'Historical Registrations', value: summary.registrations, icon: 'fa-user-check', tone: 'blue', valTone: '' },
+            { id: 'ATTENDANCE', label: 'Historical Attendance', value: summary.attendance, icon: 'fa-qrcode', tone: 'slate', valTone: 'tone-slate' }
           ].map(card => (
             <button
               key={card.id}
               type="button"
               className={`admin-kpi-tile ${activeCategory === card.id ? 'is-active' : ''}`}
-              onClick={() => setActiveCategory(card.id)}
+              onClick={() => setActiveCategory(activeCategory === card.id ? 'ALL' : card.id)}
             >
               <div className="admin-kpi-meta">
                 <span className="admin-kpi-label">{card.label}</span>
@@ -446,6 +468,36 @@ const Archives = () => {
               {academicYears.map((yr) => (
                 <option key={yr.id} value={String(yr.id)}>
                   {yr.label || `${yr.start_year}–${yr.end_year} (${yr.semester}) — ${yr.status || (yr.is_active ? 'Active' : 'Archived')}`}
+                </option>
+              ))}
+            </select>
+
+            <select
+              id="page-filter"
+              value={pageFilter}
+              onChange={(e) => setPageFilter(e.target.value)}
+              className="admin-inline-select"
+              aria-label="Filter by Author or Page"
+            >
+              <option value="ALL">All Authors / Pages</option>
+              {pageOptions.map((pg) => (
+                <option key={pg.id} value={String(pg.id)}>
+                  {pg.name}
+                </option>
+              ))}
+            </select>
+
+            <select
+              id="post-category-filter"
+              value={postCategoryFilter}
+              onChange={(e) => setPostCategoryFilter(e.target.value)}
+              className="admin-inline-select"
+              aria-label="Filter by Post Category"
+            >
+              <option value="ALL">All Post Categories</option>
+              {categoryOptions.map((cat) => (
+                <option key={cat.id} value={String(cat.id)}>
+                  {cat.name}
                 </option>
               ))}
             </select>
@@ -560,12 +612,13 @@ const Archives = () => {
                 <table className="archives-table">
                   <thead>
                     <tr>
-                      <th scope="col">ID</th>
-                      <th scope="col">Title / Name</th>
+                      <th scope="col">Title</th>
                       <th scope="col">Type</th>
-                      <th scope="col">Original Owner</th>
+                      <th scope="col">Author / Page</th>
+                      <th scope="col">School Year</th>
+                      <th scope="col">Published Date</th>
                       <th scope="col">Archived Date</th>
-                      <th scope="col">Archive Reason</th>
+                      <th scope="col">Status</th>
                       <th scope="col" className="text-right">
                         Actions
                       </th>
@@ -574,20 +627,20 @@ const Archives = () => {
                   <tbody>
                     {records.length === 0 ? (
                       <tr>
-                        <td colSpan={7} style={{ padding: 0, borderBottom: 'none' }}>
+                        <td colSpan={8} style={{ padding: 0, borderBottom: 'none' }}>
                           <div className="archives-empty-state">
                             <i className="fa-solid fa-box-open"></i>
                             <h3>
-                              {searchQuery || activeCategory !== 'ALL' || selectedAcademicYear !== 'ALL' || reasonFilter !== 'ALL' || dateFrom || dateTo
+                              {searchQuery || activeCategory !== 'ALL' || selectedAcademicYear !== 'ALL' || pageFilter !== 'ALL' || postCategoryFilter !== 'ALL' || reasonFilter !== 'ALL' || dateFrom || dateTo
                                 ? 'No records match your filters'
                                 : 'No archived records yet'}
                             </h3>
                             <p>
-                              {searchQuery || activeCategory !== 'ALL' || selectedAcademicYear !== 'ALL' || reasonFilter !== 'ALL' || dateFrom || dateTo
+                              {searchQuery || activeCategory !== 'ALL' || selectedAcademicYear !== 'ALL' || pageFilter !== 'ALL' || postCategoryFilter !== 'ALL' || reasonFilter !== 'ALL' || dateFrom || dateTo
                                 ? 'Try adjusting your search criteria or clear active filters.'
                                 : 'Records will appear here when announcements, events, or pages are archived.'}
                             </p>
-                            {(searchQuery || activeCategory !== 'ALL' || selectedAcademicYear !== 'ALL' || reasonFilter !== 'ALL' || dateFrom || dateTo) && (
+                            {(searchQuery || activeCategory !== 'ALL' || selectedAcademicYear !== 'ALL' || pageFilter !== 'ALL' || postCategoryFilter !== 'ALL' || reasonFilter !== 'ALL' || dateFrom || dateTo) && (
                               <button onClick={handleClearFilters} className="archives-btn archives-btn-primary">
                                 Clear Filters
                               </button>
@@ -599,17 +652,13 @@ const Archives = () => {
                       const recordTypeUpper = String(record.type || '').toUpperCase();
                       const isRestorable = ['ANNOUNCEMENT', 'EVENT', 'PAGE'].includes(recordTypeUpper);
                       const ownerLabel =
-                        record.author && record.office && record.author !== record.office
-                          ? `${record.author} (${record.office})`
-                          : record.author || record.office || 'System';
+                        record.source_department ||
+                        record.office ||
+                        record.author ||
+                        'University Page';
 
                       return (
                         <tr key={record.uid || `${record.type}-${record.id}`}>
-                          <td>
-                            <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#64748b', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>
-                              #{record.id}
-                            </span>
-                          </td>
                           <td className="archives-td-title">
                             <button
                               type="button"
@@ -629,9 +678,17 @@ const Archives = () => {
                             </span>
                           </td>
                           <td className="archives-td-muted">{ownerLabel}</td>
-                          <td className="archives-td-muted">{formatDate(record.archivedAt)}</td>
+                          <td className="archives-td-muted" style={{ whiteSpace: 'nowrap' }}>
+                            {record.academic_year_label || 'N/A'}
+                          </td>
+                          <td className="archives-td-muted" style={{ whiteSpace: 'nowrap' }}>
+                            {formatDate(record.publishedAt)}
+                          </td>
+                          <td className="archives-td-muted" style={{ whiteSpace: 'nowrap' }}>
+                            {formatDate(record.archivedAt)}
+                          </td>
                           <td>
-                            <span className="archives-reason-tag">{record.archiveReason || 'Standard Expiration'}</span>
+                            <span className="archives-reason-tag">Archived</span>
                           </td>
                           <td className="text-right">
                             <div className="admin-action-pill-group">
@@ -651,7 +708,7 @@ const Archives = () => {
                                 type="button"
                                 className="admin-action-icon is-approve"
                                 disabled={!isRestorable}
-                                title={isRestorable ? 'Restore Record' : 'This record type cannot be restored'}
+                                title={isRestorable ? 'Restore Record' : 'Historical records of this type are read-only'}
                                 aria-label={isRestorable ? 'Restore Record' : 'Restore unavailable for this record'}
                                 onClick={() => {
                                   if (!isRestorable) return;
@@ -720,8 +777,12 @@ const Archives = () => {
               <div className="archives-modal-body">
                 <div className="archives-detail-grid">
                   <div>
-                    <label>Author / Responsible Office</label>
-                    <p>{selectedRecord.author || selectedRecord.office || 'N/A'}</p>
+                    <label>Author / Responsible Page</label>
+                    <p>{selectedRecord.source_department || selectedRecord.office || selectedRecord.author || 'N/A'}</p>
+                  </div>
+                  <div>
+                    <label>Original School Year</label>
+                    <p>{selectedRecord.academic_year_label || 'N/A'}</p>
                   </div>
                   <div>
                     <label>Original Publication Date</label>
@@ -737,12 +798,20 @@ const Archives = () => {
                   </div>
                   <div>
                     <label>Archive Reason</label>
-                    <p>{selectedRecord.archiveReason || 'Standard Expiration'}</p>
+                    <p>{selectedRecord.archiveReason || 'School Year Transition'}</p>
                   </div>
                   <div>
                     <label>Status Before Archival</label>
                     <p>{selectedRecord.previousStatus || 'Published'}</p>
                   </div>
+                  {String(selectedRecord.type || '').toUpperCase() === 'EVENT' && (
+                    <div>
+                      <label>Preserved Event Records</label>
+                      <p>
+                        {selectedRecord.registered_count || 0} Registrations &bull; {selectedRecord.attended_count || 0} Attended
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 <div className="archives-detail-section">
@@ -777,17 +846,19 @@ const Archives = () => {
                 >
                   Close
                 </button>
-                <button
-                  type="button"
-                  className="archives-btn archives-btn-primary"
-                  onClick={() => {
-                    setIsDetailsModalOpen(false);
-                    setRecordToRestore(selectedRecord);
-                    setIsRestoreModalOpen(true);
-                  }}
-                >
-                  <i className="fa-solid fa-rotate-left"></i> Restore Record
-                </button>
+                {['ANNOUNCEMENT', 'EVENT', 'PAGE'].includes(String(selectedRecord.type || '').toUpperCase()) && (
+                  <button
+                    type="button"
+                    className="archives-btn archives-btn-primary"
+                    onClick={() => {
+                      setIsDetailsModalOpen(false);
+                      setRecordToRestore(selectedRecord);
+                      setIsRestoreModalOpen(true);
+                    }}
+                  >
+                    <i className="fa-solid fa-rotate-left"></i> Restore Record
+                  </button>
+                )}
               </footer>
             </div>
           </div>
@@ -796,10 +867,12 @@ const Archives = () => {
         {/* Restore Safe Confirmation Dialog */}
         <ConfirmationModal
           isOpen={isRestoreModalOpen && Boolean(recordToRestore)}
-          title="Confirm Record Restoration"
+          title="Confirm Controlled Restoration"
+          itemName={recordToRestore?.title || ''}
+          itemSubtitle={recordToRestore?.academic_year_label ? `Original School Year: ${recordToRestore.academic_year_label}` : undefined}
           message={
             recordToRestore
-              ? `Are you sure you want to restore "${recordToRestore.title}"? Restoring this item safely returns it to its administration module without force-publishing expired content onto student feeds.`
+              ? `Are you sure you want to restore "${recordToRestore.title}"? Its original school-year association (${recordToRestore.academic_year_label || 'preserved'}) will remain unchanged, and it will be returned to Pending Approval without being auto-published to active student feeds.`
               : ''
           }
           variant="primary"

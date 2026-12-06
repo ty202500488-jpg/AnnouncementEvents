@@ -4,6 +4,7 @@ const pool = require('../db');
 const { assertStaffOrAdmin, logAudit } = require('../middleware/auth');
 const { ensureEventRegistrationSchema } = require('../utils/eventRegistrationHelper');
 const { notifyEventRegistrationChange } = require('../utils/notificationService');
+const { getActiveAcademicYearId } = require('../utils/schoolYearHelper');
 
 ensureEventRegistrationSchema(pool).catch((err) => {
     console.warn('Warning: failed to ensure event registration schema:', err.message);
@@ -34,6 +35,7 @@ router.get('/registrations/summary', async (req, res) => {
             });
         }
 
+        const activeAyId = await getActiveAcademicYearId(pool);
         const result = await pool.query(
             `SELECT COUNT(er.registration_id) FILTER (WHERE LOWER(er.status) = 'registered')::int AS total_registrations,
                     COUNT(DISTINCT er.event_post_id) FILTER (WHERE LOWER(er.status) = 'registered')::int AS total_events_with_registrations,
@@ -41,8 +43,11 @@ router.get('/registrations/summary', async (req, res) => {
              FROM posts p
              JOIN event_details ed ON p.post_id = ed.post_id
              LEFT JOIN event_registrations er ON ed.post_id = er.event_post_id
-             WHERE p.page_id = ANY($1::int[]) AND p.is_archived = FALSE`,
-            [managedPageIds]
+             WHERE p.page_id = ANY($1::int[])
+               AND p.is_archived = FALSE
+               AND LOWER(p.moderation_status) = 'approved'
+               AND ($2::int IS NULL OR p.academic_year_id = $2)`,
+            [managedPageIds, activeAyId]
         );
 
         return res.status(200).json(result.rows[0]);
@@ -63,6 +68,7 @@ router.get('/registrations/events', async (req, res) => {
             return res.status(200).json({ events: [] });
         }
 
+        const activeAyId = await getActiveAcademicYearId(pool);
         const result = await pool.query(
             `SELECT p.post_id AS id,
                     p.title,
@@ -77,10 +83,13 @@ router.get('/registrations/events', async (req, res) => {
              FROM posts p
              JOIN event_details ed ON p.post_id = ed.post_id
              LEFT JOIN event_registrations er ON ed.post_id = er.event_post_id
-             WHERE p.page_id = ANY($1::int[]) AND p.is_archived = FALSE
+             WHERE p.page_id = ANY($1::int[])
+               AND p.is_archived = FALSE
+               AND LOWER(p.moderation_status) = 'approved'
+               AND ($2::int IS NULL OR p.academic_year_id = $2)
              GROUP BY p.post_id, p.title, ed.event_date, ed.location, ed.capacity, ed.requires_registration, ed.registration_mode, ed.registration_requirements
              ORDER BY ed.event_date DESC`,
-            [managedPageIds]
+            [managedPageIds, activeAyId]
         );
 
         return res.status(200).json({ events: result.rows });
