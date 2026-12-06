@@ -119,7 +119,7 @@ export default function PostComposerModal({
     if (isUniversityWide) {
       const expMs = spotlightExpiresAt ? new Date(spotlightExpiresAt).getTime() : NaN;
       if (!spotlightExpiresAt || Number.isNaN(expMs) || expMs <= Date.now()) {
-        setToast({ title: 'Invalid Schedule', message: 'Please choose a valid future "Active Until" date and time for University-Wide Spotlight.', type: 'warning' });
+        setToast({ title: 'Invalid Schedule', message: 'Please choose a valid future "Active Until" date and time for Spotlight.', type: 'warning' });
         return;
       }
     }
@@ -262,7 +262,7 @@ export default function PostComposerModal({
               : modalPickerView === 'audience'
                 ? [
                     { value: 'All Campus', label: 'Public', desc: 'Anyone on or off the portal can see this post.', icon: 'fa-solid fa-earth-americas' },
-                    { value: 'University-Wide', label: 'University-Wide Spotlight', desc: 'Rotates in the Student & Staff Spotlight after Admin approval.', icon: 'fa-solid fa-bullhorn' },
+                    { value: 'University-Wide', label: 'Spotlight', desc: 'Rotates in the Student & Staff Spotlight after Admin approval.', icon: 'fa-solid fa-bullhorn' },
                     { value: 'Followers Only', label: 'Followers', desc: 'Only users who follow your page can see this post.', icon: 'fa-solid fa-user-group' },
                     { value: 'Private', label: 'Private', desc: 'Only page admins and members can see this post.', icon: 'fa-solid fa-lock' },
                   ]
@@ -368,7 +368,7 @@ export default function PostComposerModal({
                   style={{ backgroundColor: isUniversityWide ? '#fff1f2' : '#f1f5f9', border: `1px solid ${isUniversityWide ? '#fecdd3' : '#e2e8f0'}`, fontWeight: 600, color: isUniversityWide ? '#881337' : '#334155', cursor: 'pointer' }}
                 >
                   <i className={isUniversityWide ? 'fa-solid fa-bullhorn' : audience === 'Followers Only' ? 'fa-solid fa-user-group' : audience === 'Private' ? 'fa-solid fa-lock' : 'fa-solid fa-earth-americas'}></i>
-                  <span>{isUniversityWide ? 'University-Wide Spotlight' : audience === 'Followers Only' ? 'Followers' : audience === 'Private' ? 'Private' : 'Public'}</span>
+                  <span>{isUniversityWide ? 'Spotlight' : audience === 'Followers Only' ? 'Followers' : audience === 'Private' ? 'Private' : 'Public'}</span>
                   <i className="fa-solid fa-caret-down" style={{ fontSize: '0.7rem', color: '#64748b' }}></i>
                 </button>
               </div>
@@ -474,7 +474,7 @@ export default function PostComposerModal({
             {submitting
               ? 'Publishing...'
               : isUniversityWide
-                ? 'Submit University-Wide Spotlight Request'
+                ? 'Submit Spotlight Request'
                 : !['Followers Only', 'Private'].includes(audience)
                   ? 'Submit for Admin Approval'
                   : 'Publish Post'}

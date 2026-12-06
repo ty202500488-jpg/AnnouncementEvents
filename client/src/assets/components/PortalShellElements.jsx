@@ -232,7 +232,10 @@ export function DepartmentPagesSidebarList({
   return (
     <div className="card dept-pages-card">
       <div className="dept-section-header">
-        <h3>Department Pages</h3>
+        <h3 style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+          <i className="fa-solid fa-building-columns" style={{ color: '#881337', fontSize: '0.95rem' }} aria-hidden="true"></i>
+          <span>Department Pages</span>
+        </h3>
         {hasOverflow && (
           <button
             type="button"

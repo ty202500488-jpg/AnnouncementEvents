@@ -446,7 +446,7 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
     if (isUniversityWide) {
       const expMs = spotlightExpiresAt ? new Date(spotlightExpiresAt).getTime() : NaN;
       if (!spotlightExpiresAt || Number.isNaN(expMs) || expMs <= Date.now()) {
-        showToast('Invalid Schedule', 'Please choose a valid future "Active Until" date and time for University-Wide Spotlight.', 'warning');
+        showToast('Invalid Schedule', 'Please choose a valid future "Active Until" date and time for Spotlight.', 'warning');
         return;
       }
     }
@@ -761,7 +761,7 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
                     : modalPickerView === 'audience'
                       ? [
                           { value: 'All Campus', label: 'Public', desc: 'Anyone on or off the portal can see this post.', icon: 'fa-solid fa-earth-americas' },
-                          { value: 'University-Wide', label: 'University-Wide Spotlight', desc: 'Rotates in the Student & Staff Spotlight after Admin approval.', icon: 'fa-solid fa-bullhorn' },
+                          { value: 'University-Wide', label: 'Spotlight', desc: 'Rotates in the Student & Staff Spotlight after Admin approval.', icon: 'fa-solid fa-bullhorn' },
                           { value: 'Followers Only', label: 'Followers', desc: 'Only users who follow your page can see this post.', icon: 'fa-solid fa-user-group' },
                           { value: 'Private', label: 'Private', desc: 'Only page admins and members can see this post.', icon: 'fa-solid fa-lock' },
                         ]
@@ -1062,7 +1062,7 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
                   {editingPost
                     ? (isUniversityWide ? 'Save & Submit for Spotlight Approval' : 'Save Changes')
                     : isUniversityWide
-                      ? 'Submit University-Wide Spotlight Request'
+                      ? 'Submit Spotlight Request'
                       : !['Followers Only', 'Private'].includes(audience)
                         ? 'Submit for Admin Approval'
                         : 'Post'}

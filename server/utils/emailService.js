@@ -38,7 +38,7 @@ function resolveSmtpConfig() {
       : port === 465;
 
   const explicitFrom = String(process.env.EMAIL_FROM || '').trim();
-  const from = explicitFrom || (user ? `"CRIMSON - WMSU Campus Portal" <${user}>` : '');
+  const from = explicitFrom || (user ? `"CRIMSON — WMSU" <${user}>` : '');
 
   const configured = Boolean(host && user && pass);
   const transportMode = explicitHost ? 'smtp' : configured ? 'gmail_smtp' : 'unconfigured';
@@ -84,23 +84,37 @@ function getTransporter() {
     return null;
   }
 
-  const configKey = `${cfg.host}|${cfg.port}|${cfg.secure}|${cfg.user}|${cfg.pass.length}`;
+  const configKey = `${cfg.transportMode}|${cfg.host}|${cfg.port}|${cfg.secure}|${cfg.user}|${cfg.pass.length}`;
   if (cachedTransporter && cachedConfigKey === configKey) {
     return cachedTransporter;
   }
 
-  cachedTransporter = nodemailer.createTransport({
-    host: cfg.host,
-    port: cfg.port,
-    secure: cfg.secure,
-    auth: {
-      user: cfg.user,
-      pass: cfg.pass,
-    },
-    connectionTimeout: 10000,
-    greetingTimeout: 10000,
-    socketTimeout: 15000,
-  });
+  const transportOptions =
+    cfg.transportMode === 'gmail_smtp'
+      ? {
+          service: 'gmail',
+          auth: {
+            user: cfg.user,
+            pass: cfg.pass,
+          },
+          connectionTimeout: 10000,
+          greetingTimeout: 10000,
+          socketTimeout: 15000,
+        }
+      : {
+          host: cfg.host,
+          port: cfg.port,
+          secure: cfg.secure,
+          auth: {
+            user: cfg.user,
+            pass: cfg.pass,
+          },
+          connectionTimeout: 10000,
+          greetingTimeout: 10000,
+          socketTimeout: 15000,
+        };
+
+  cachedTransporter = nodemailer.createTransport(transportOptions);
   cachedConfigKey = configKey;
   return cachedTransporter;
 }
@@ -137,7 +151,106 @@ function escapeHtml(value) {
 
 function getFromAddress() {
   const cfg = resolveSmtpConfig();
-  return cfg.from || '"CRIMSON - WMSU Campus Portal" <no-reply@wmsu.edu.ph>';
+  return cfg.from || '"CRIMSON — WMSU" <no-reply@wmsu.edu.ph>';
+}
+
+/**
+ * Builds the Gmail-safe, CRIMSON-branded OTP email HTML modeled after the
+ * reference card layout (crimson top bar, 6 individual dark-crimson digit tiles,
+ * easy-select copy pill, clear expiry notice, and automated security footer).
+ */
+function buildCrimsonOtpEmailHtml({
+  heading,
+  recipientName,
+  introHtml,
+  codeLabel,
+  otpCode,
+  footerNoteHtml,
+}) {
+  const safeName = escapeHtml(recipientName || 'Campus User');
+  const cleanCode = String(otpCode || '').trim();
+  const digits = cleanCode.split('');
+  const year = new Date().getFullYear();
+
+  const digitCellsHtml = digits
+    .map(
+      (digit) => `
+        <td style="padding: 0 4px;">
+          <div style="width: 44px; height: 52px; line-height: 52px; text-align: center; background-color: #4a0714; border: 2px solid #9f1239; border-radius: 10px; color: #ffffff; font-size: 22px; font-weight: 800; font-family: 'Segoe UI', Arial, sans-serif;">
+            ${escapeHtml(digit)}
+          </div>
+        </td>
+      `
+    )
+    .join('');
+
+  return `
+    <div style="background-color: #f3f5f9; padding: 28px 14px; font-family: 'Segoe UI', Arial, Helvetica, sans-serif; color: #334155;">
+      <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width: 580px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden;">
+        <tr>
+          <td style="height: 5px; background-color: #7B0D1E; font-size: 0; line-height: 0;">&nbsp;</td>
+        </tr>
+        <tr>
+          <td style="padding: 32px 32px 26px;">
+            <h1 style="margin: 0 0 14px; color: #3a0711; font-size: 23px; font-weight: 800; letter-spacing: -0.02em;">
+              ${escapeHtml(heading)}
+            </h1>
+            <p style="margin: 0 0 14px; color: #334155; font-size: 15px; line-height: 1.6;">
+              Hello <strong style="color: #0f172a;">${safeName}</strong>,
+            </p>
+            <p style="margin: 0 0 24px; color: #475569; font-size: 14.5px; line-height: 1.65;">
+              ${introHtml}
+            </p>
+
+            <!-- Dashed Blush OTP Container -->
+            <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background-color: #fff5f6; border: 1.5px dashed #d48a96; border-radius: 14px;">
+              <tr>
+                <td style="padding: 24px 18px 22px; text-align: center;">
+                  <div style="font-size: 11.5px; font-weight: 800; letter-spacing: 1.4px; text-transform: uppercase; color: #881337; margin-bottom: 16px;">
+                    ${escapeHtml(codeLabel)}
+                  </div>
+
+                  <!-- 6 Individual Dark-Crimson Digit Tiles -->
+                  <table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin: 0 auto 18px;">
+                    <tr>
+                      ${digitCellsHtml}
+                    </tr>
+                  </table>
+
+                  <!-- Easy-Select Copy Pill -->
+                  <table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin: 0 auto 12px; background-color: #ffffff; border: 1px solid #f1c6cd; border-radius: 10px;">
+                    <tr>
+                      <td style="padding: 10px 14px 10px 18px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 16px; font-weight: 700; letter-spacing: 4px; color: #0f172a; user-select: all; -webkit-user-select: all;">
+                        ${escapeHtml(cleanCode)}
+                      </td>
+                      <td style="padding: 6px 8px 6px 4px;">
+                        <span style="display: inline-block; background-color: #7B0D1E; color: #ffffff; font-size: 12px; font-weight: 700; padding: 7px 14px; border-radius: 7px; letter-spacing: 0.02em;">
+                          Copy Code
+                        </span>
+                      </td>
+                    </tr>
+                  </table>
+
+                  <div style="font-size: 12px; color: #64748b; line-height: 1.5;">
+                    Click the code above to select all digits, then press <strong style="color: #334155;">Ctrl+C</strong>.
+                  </div>
+                </td>
+              </tr>
+            </table>
+
+            <p style="margin: 22px 0 0; color: #64748b; font-size: 13px; line-height: 1.65;">
+              ${footerNoteHtml}
+            </p>
+          </td>
+        </tr>
+        <tr>
+          <td style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 16px 32px; text-align: center; font-size: 12px; color: #64748b;">
+            &copy; ${year} <strong style="color: #7B0D1E;">CRIMSON</strong> &mdash; Western Mindanao State University. Automated Security Notification &mdash; Please do not reply to this email.
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
 }
 
 /**
@@ -150,61 +263,49 @@ async function sendVerificationEmail(toEmail, firstName, otpOrUrl) {
   const isOtp = /^\d{6}$/.test(String(otpOrUrl || '').trim());
 
   const subject = isOtp
-    ? 'Your CRIMSON Verification Code — Western Mindanao State University'
-    : 'Confirm Your WMSU Email — CRIMSON Campus Portal';
+    ? 'CRIMSON — Verify Your Email Address'
+    : 'CRIMSON — Confirm Your WMSU Email Address';
 
   const html = isOtp
-    ? `
-    <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
-      <div style="background: linear-gradient(135deg, #7B0D1E 0%, #520715 100%); padding: 28px 32px; text-align: center;">
-        <h1 style="margin: 0; color: #ffffff; font-size: 22px; font-weight: 700; letter-spacing: 0.04em;">CRIMSON</h1>
-        <p style="margin: 6px 0 0; color: #ffe4e6; font-size: 13px;">Western Mindanao State University &bull; Campus Announcements &amp; Events</p>
-      </div>
-      <div style="padding: 32px;">
-        <h2 style="margin: 0 0 12px; color: #0f172a; font-size: 20px;">Verify Your WMSU School Email</h2>
-        <p style="margin: 0 0 18px; color: #334155; font-size: 15px; line-height: 1.6;">
-          Hi <strong>${safeName}</strong>,
-        </p>
-        <p style="margin: 0 0 24px; color: #475569; font-size: 14px; line-height: 1.6;">
-          Thank you for registering with CRIMSON. Enter the 6-digit One-Time Password (OTP) below to verify your official WMSU school Gmail address:
-        </p>
-        <div style="text-align: center; margin: 28px 0;">
-          <div style="display: inline-block; background: #fff1f2; border: 2px dashed #7B0D1E; border-radius: 10px; padding: 16px 36px; font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #7B0D1E; font-family: monospace;">
-            ${escapeHtml(otpOrUrl)}
-          </div>
-        </div>
-        <p style="margin: 0 0 8px; color: #64748b; font-size: 13px; text-align: center;">
-          This verification code expires in <strong>10 minutes</strong> and can only be used once.
-        </p>
-        <p style="margin: 18px 0 0; color: #94a3b8; font-size: 12px; line-height: 1.5; border-top: 1px solid #f1f5f9; padding-top: 16px;">
-          Never share this code with anyone. If you did not create a CRIMSON account, you can safely ignore this email.
-        </p>
-      </div>
-    </div>
-    `
+    ? buildCrimsonOtpEmailHtml({
+        heading: 'Verify Your Email Address',
+        recipientName: firstName || 'Student',
+        introHtml:
+          'We received an account registration request for <strong style="color: #7B0D1E;">CRIMSON</strong> (Western Mindanao State University). To verify your official WMSU school email address, please enter the six-digit One-Time Password (OTP) below:',
+        codeLabel: 'YOUR 6-DIGIT VERIFICATION CODE',
+        otpCode: otpOrUrl,
+        footerNoteHtml:
+          'This code expires in <strong style="color: #334155;">10 minutes</strong> and can only be used once. After verifying your email address, your account will proceed according to WMSU student verification requirements. If you did not request this account, please disregard this email.',
+      })
     : `
-    <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
-      <div style="background: linear-gradient(135deg, #7B0D1E 0%, #520715 100%); padding: 28px 32px; text-align: center;">
-        <h1 style="margin: 0; color: #ffffff; font-size: 22px; font-weight: 700; letter-spacing: 0.04em;">CRIMSON</h1>
-        <p style="margin: 6px 0 0; color: #ffe4e6; font-size: 13px;">Western Mindanao State University &bull; Campus Announcements &amp; Events</p>
-      </div>
-      <div style="padding: 32px;">
-        <h2 style="margin: 0 0 12px; color: #0f172a; font-size: 20px;">Confirm Your Email Address</h2>
-        <p style="margin: 0 0 16px; color: #334155; font-size: 15px; line-height: 1.6;">
-          Hi <strong>${safeName}</strong>,
-        </p>
-        <p style="margin: 0 0 24px; color: #475569; font-size: 14px; line-height: 1.6;">
-          Please confirm your official WMSU school email address by clicking the button below:
-        </p>
-        <div style="text-align: center; margin: 28px 0;">
-          <a href="${escapeHtml(otpOrUrl)}" style="display: inline-block; background: #7B0D1E; color: #ffffff; text-decoration: none; font-weight: 600; font-size: 15px; padding: 13px 32px; border-radius: 8px;">
-            Confirm Email Address
-          </a>
-        </div>
-        <p style="margin: 18px 0 0; color: #94a3b8; font-size: 12px; line-height: 1.5; border-top: 1px solid #f1f5f9; padding-top: 16px;">
-          This link expires in 24 hours. If you did not create this account, please ignore this email.
-        </p>
-      </div>
+    <div style="background-color: #f3f5f9; padding: 28px 14px; font-family: 'Segoe UI', Arial, Helvetica, sans-serif; color: #334155;">
+      <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width: 580px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden;">
+        <tr>
+          <td style="height: 5px; background-color: #7B0D1E; font-size: 0; line-height: 0;">&nbsp;</td>
+        </tr>
+        <tr>
+          <td style="padding: 32px;">
+            <h1 style="margin: 0 0 14px; color: #3a0711; font-size: 23px; font-weight: 800;">Confirm Your Email Address</h1>
+            <p style="margin: 0 0 14px; color: #334155; font-size: 15px; line-height: 1.6;">Hello <strong>${safeName}</strong>,</p>
+            <p style="margin: 0 0 24px; color: #475569; font-size: 14.5px; line-height: 1.65;">
+              Please confirm your official WMSU school email address for <strong style="color: #7B0D1E;">CRIMSON</strong> by clicking the button below:
+            </p>
+            <div style="text-align: center; margin: 24px 0;">
+              <a href="${escapeHtml(otpOrUrl)}" style="display: inline-block; background-color: #7B0D1E; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 14.5px; padding: 13px 32px; border-radius: 10px;">
+                Confirm Email Address
+              </a>
+            </div>
+            <p style="margin: 18px 0 0; color: #64748b; font-size: 12.5px; line-height: 1.6;">
+              This link expires in 24 hours. If you did not create this account, please disregard this email.
+            </p>
+          </td>
+        </tr>
+        <tr>
+          <td style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 16px 32px; text-align: center; font-size: 12px; color: #64748b;">
+            &copy; ${new Date().getFullYear()} <strong style="color: #7B0D1E;">CRIMSON</strong> &mdash; Western Mindanao State University. Automated Security Notification &mdash; Please do not reply to this email.
+          </td>
+        </tr>
+      </table>
     </div>
     `;
 
@@ -234,6 +335,10 @@ async function sendVerificationEmail(toEmail, firstName, otpOrUrl) {
     return { sent: true };
   } catch (err) {
     console.error('Email delivery error (verification):', err?.code || err?.message || 'Unknown SMTP error');
+    if (isDevFallbackEnabled()) {
+      console.warn('📧 [DEV FALLBACK] SMTP delivery failed in dev mode; verification email simulated (OTP redacted).');
+      return { sent: true, fallback: true };
+    }
     throw new EmailDeliveryError(
       'Unable to send verification email via WMSU mail server. Please try again later.',
       'SMTP_SEND_FAILED'
@@ -247,37 +352,18 @@ async function sendVerificationEmail(toEmail, firstName, otpOrUrl) {
  */
 async function sendPasswordResetEmail(toEmail, firstName, otpCode) {
   const transporter = getTransporter();
-  const safeName = escapeHtml(firstName || 'User');
 
-  const subject = 'Password Reset Code — CRIMSON (WMSU Campus Portal)';
-  const html = `
-    <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
-      <div style="background: linear-gradient(135deg, #7B0D1E 0%, #520715 100%); padding: 28px 32px; text-align: center;">
-        <h1 style="margin: 0; color: #ffffff; font-size: 22px; font-weight: 700; letter-spacing: 0.04em;">CRIMSON</h1>
-        <p style="margin: 6px 0 0; color: #ffe4e6; font-size: 13px;">Western Mindanao State University &bull; Account Security</p>
-      </div>
-      <div style="padding: 32px;">
-        <h2 style="margin: 0 0 12px; color: #0f172a; font-size: 20px;">Password Reset Request</h2>
-        <p style="margin: 0 0 18px; color: #334155; font-size: 15px; line-height: 1.6;">
-          Hi <strong>${safeName}</strong>,
-        </p>
-        <p style="margin: 0 0 24px; color: #475569; font-size: 14px; line-height: 1.6;">
-          We received a request to reset the password for your CRIMSON account. Use the 6-digit verification code below to proceed:
-        </p>
-        <div style="text-align: center; margin: 28px 0;">
-          <div style="display: inline-block; background: #fff1f2; border: 2px dashed #7B0D1E; border-radius: 10px; padding: 16px 36px; font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #7B0D1E; font-family: monospace;">
-            ${escapeHtml(otpCode)}
-          </div>
-        </div>
-        <p style="margin: 0 0 8px; color: #64748b; font-size: 13px; text-align: center;">
-          This code expires in <strong>10 minutes</strong> and can only be used once.
-        </p>
-        <p style="margin: 18px 0 0; color: #94a3b8; font-size: 12px; line-height: 1.5; border-top: 1px solid #f1f5f9; padding-top: 16px;">
-          If you did not request a password reset, you can safely ignore this email — your password will remain unchanged and active sessions will stay protected.
-        </p>
-      </div>
-    </div>
-  `;
+  const subject = 'CRIMSON — Password Reset Verification Code';
+  const html = buildCrimsonOtpEmailHtml({
+    heading: 'Reset Your Password',
+    recipientName: firstName || 'Campus User',
+    introHtml:
+      'We received a password recovery request for your <strong style="color: #7B0D1E;">CRIMSON</strong> (Western Mindanao State University) account. To verify your identity and set a new password, please enter the six-digit One-Time Password (OTP) below:',
+    codeLabel: 'YOUR 6-DIGIT PASSWORD RESET CODE',
+    otpCode,
+    footerNoteHtml:
+      'This code expires in <strong style="color: #334155;">10 minutes</strong> and can only be used once. If you did not request a password reset, you can safely disregard this email &mdash; your password will remain unchanged.',
+  });
   const text = `Hi ${firstName || 'User'}, your CRIMSON password reset code is ${otpCode}. It expires in 10 minutes and is single-use.`;
 
   if (!transporter) {
@@ -302,6 +388,10 @@ async function sendPasswordResetEmail(toEmail, firstName, otpCode) {
     return { sent: true };
   } catch (err) {
     console.error('Email delivery error (password reset):', err?.code || err?.message || 'Unknown SMTP error');
+    if (isDevFallbackEnabled()) {
+      console.warn('📧 [DEV FALLBACK] SMTP delivery failed in dev mode; password reset email simulated (OTP redacted).');
+      return { sent: true, fallback: true };
+    }
     throw new EmailDeliveryError(
       'Unable to send password reset email via WMSU mail server. Please try again later.',
       'SMTP_SEND_FAILED'

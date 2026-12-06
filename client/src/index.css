@@ -9,3 +9,35 @@ body {
   margin: 0;
   padding: 0;
 }
+
+/* Auto-hiding scrollbars: invisible when idle, subtle rounded thumb while scrolling */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+*.is-scrolling {
+  scrollbar-color: rgba(100, 116, 139, 0.38) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  border-radius: 9999px;
+}
+
+*.is-scrolling::-webkit-scrollbar-thumb {
+  background-color: rgba(100, 116, 139, 0.38);
+}
+
+*.is-scrolling::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(123, 13, 30, 0.55);
+}

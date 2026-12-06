@@ -260,15 +260,6 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
           gap: 0;
           box-sizing: border-box;
         }
-        .mypage-manage-shell #leftSidebar .nav-item[href$="/activities"] .nav-icon {
-          color: #d97706;
-        }
-        .mypage-manage-shell #leftSidebar .nav-item[href$="/reports"] .nav-icon {
-          color: #059669;
-        }
-        .mypage-manage-shell #leftSidebar .nav-item.active.btn-nav .nav-icon {
-          color: #881337;
-        }
         @media (min-width: 1024px) {
           .mypage-manage-shell {
             height: 100vh;
@@ -281,7 +272,7 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
             min-height: 0;
             height: calc(100vh - 72px);
             padding: 1rem 0 0 0;
-            grid-template-columns: clamp(248px, 19.5vw, 310px) minmax(0, 1fr);
+            grid-template-columns: clamp(320px, 24vw, 390px) minmax(0, 1fr);
             overflow: hidden;
             align-items: stretch;
           }
@@ -290,7 +281,7 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
             position: static;
             height: 100%;
             max-height: 100%;
-            padding: 12px 12px 24px 36px;
+            padding: 12px 14px 24px 18px;
             overflow-y: auto;
             overflow-x: hidden;
           }
@@ -512,6 +503,7 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
               )}
             </div>
 
+            <div className="fb-sidebar-nav-card">
             <div className="fb-nav-section">
               <div className="nav-group-title">Main</div>
               <nav className="space-y-1">
@@ -664,6 +656,7 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
                   </div>
                 </button>
               </nav>
+            </div>
             </div>
           </div>
         </aside>

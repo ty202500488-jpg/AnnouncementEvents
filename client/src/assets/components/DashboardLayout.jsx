@@ -328,6 +328,7 @@ export default function DashboardLayout({ children, activePage }) {
               )}
             </div>
 
+            <div className="fb-sidebar-nav-card">
             <div className="fb-nav-section">
               <div className="nav-group-title">Main</div>
               <nav className="space-y-1">
@@ -445,6 +446,7 @@ export default function DashboardLayout({ children, activePage }) {
                   </div>
                 </a>
               </nav>
+            </div>
             </div>
           </div>
         </aside>

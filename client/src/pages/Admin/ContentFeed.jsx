@@ -1053,7 +1053,7 @@ const ContentFeed = () => {
                       : modalPickerView === 'audience'
                         ? [
                             { value: 'campus_wide', label: 'Campus-Wide', desc: 'Published immediately to the regular campus feed for all students and staff.', icon: 'fa-solid fa-earth-americas' },
-                            { value: 'spotlight', label: 'University-Wide Spotlight', desc: 'Featured in the rotating Spotlight banner across Student & Staff portals until expiration.', icon: 'fa-solid fa-bullhorn' },
+                            { value: 'spotlight', label: 'Spotlight', desc: 'Featured in the rotating Spotlight banner across Student & Staff portals until expiration.', icon: 'fa-solid fa-bullhorn' },
                           ]
                         : categoryOptions
                     ).map((opt) => {

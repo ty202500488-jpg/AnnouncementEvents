@@ -36,7 +36,7 @@ function ensureSecuritySchema(pool) {
                     END IF;
                     ALTER TABLE auth_tokens
                         ADD CONSTRAINT auth_tokens_token_type_check
-                        CHECK (token_type IN ('email_verification', 'password_reset', 'revoked_jwt'));
+                        CHECK (token_type IN ('email_verification', 'email_verification_otp', 'password_reset', 'revoked_jwt'));
                 EXCEPTION
                     WHEN duplicate_object THEN NULL;
                 END $$;

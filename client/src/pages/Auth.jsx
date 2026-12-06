@@ -1522,10 +1522,6 @@ export default function Auth() {
               {regStep === 'awaiting_confirmation' && (
                 <div className="otp-verify-panel">
                   <div className="otp-divider-line" aria-hidden="true" />
-                  <div className="otp-header-badge">
-                    <i className="fa-solid fa-envelope-circle-check" aria-hidden="true"></i>
-                    <span>OTP Verification</span>
-                  </div>
                   <p className="otp-subtitle">
                     Enter the 6-digit verification code sent to{' '}
                     <strong>{regData.email.trim().toLowerCase()}</strong>

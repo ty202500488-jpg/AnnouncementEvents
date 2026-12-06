@@ -410,6 +410,7 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
               )}
             </div>
 
+            <div className="fb-sidebar-nav-card">
             <div className="fb-nav-section">
               <div className="nav-group-title">Main</div>
               <nav className="space-y-1">
@@ -562,6 +563,7 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
                   </div>
                 </button>
               </nav>
+            </div>
             </div>
           </div>
         </aside>
