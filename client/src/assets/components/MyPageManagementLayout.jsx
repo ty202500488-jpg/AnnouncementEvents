@@ -9,6 +9,7 @@ import { performSecureLogout } from './ProtectedRoute';
 import { usePortalSearch } from '../../utils/usePortalSearch';
 import {
   PortalNavbar,
+  PortalSidebarBrand,
   PortalMobileBottomNav,
   buildPortalProfileMenuItems,
   getInitials,
@@ -125,7 +126,11 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
       if (profileDropdownRef.current && !profileDropdownRef.current.contains(event.target)) {
         setShowProfileDropdown(false);
       }
-      if (notifDropdownRef.current && !notifDropdownRef.current.contains(event.target)) {
+      if (
+        notifDropdownRef.current &&
+        !notifDropdownRef.current.contains(event.target) &&
+        !event.target.closest?.('[data-notif-row-popover="true"]')
+      ) {
         setShowNotifDropdown(false);
       }
     };
@@ -149,6 +154,49 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
       }
     } catch (err) {
       console.error('Failed to mark all as read:', err);
+    }
+  };
+
+  const handleToggleNotifRead = async (notif) => {
+    const token = localStorage.getItem('token');
+    if (!token) return;
+    const nextIsRead = !notif.is_read;
+    try {
+      const response = await fetch(`/api/staff/notifications/${notif.id}/read`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ is_read: nextIsRead }),
+      });
+      if (response.ok) {
+        setNotifications((prev) =>
+          prev.map((n) => (n.id === notif.id ? { ...n, is_read: nextIsRead } : n))
+        );
+        window.dispatchEvent(new CustomEvent('notifications-updated'));
+      }
+    } catch (err) {
+      console.error('Failed to update notification read status:', err);
+    }
+  };
+
+  const handleDeleteNotif = async (notif) => {
+    const token = localStorage.getItem('token');
+    if (!token) return;
+    try {
+      const response = await fetch(`/api/staff/notifications/${notif.id}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (response.ok) {
+        setNotifications((prev) => prev.filter((n) => n.id !== notif.id));
+        window.dispatchEvent(new CustomEvent('notifications-updated'));
+      }
+    } catch (err) {
+      console.error('Failed to delete notification:', err);
     }
   };
 
@@ -270,20 +318,11 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
           .mypage-manage-shell .mp-manage-grid {
             flex: 1 1 auto;
             min-height: 0;
-            height: calc(100vh - 72px);
-            padding: 1rem 0 0 0;
-            grid-template-columns: clamp(320px, 24vw, 390px) minmax(0, 1fr);
+            height: calc(100vh - 76px);
+            padding: 0;
+            grid-template-columns: minmax(0, 1fr);
             overflow: hidden;
             align-items: stretch;
-          }
-          .mypage-manage-shell #leftSidebar {
-            grid-column: auto;
-            position: static;
-            height: 100%;
-            max-height: 100%;
-            padding: 12px 14px 24px 18px;
-            overflow-y: auto;
-            overflow-x: hidden;
           }
           .mypage-manage-shell .mp-manage-main-col {
             height: 100%;
@@ -291,7 +330,7 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
             min-width: 0;
             overflow-y: auto;
             overflow-x: hidden;
-            padding: 1.25rem clamp(1.25rem, 2.5vw, 2.5rem) 2.5rem;
+            padding: 1.25rem clamp(1.5rem, 2.5vw, 2.5rem) 2.5rem;
             box-sizing: border-box;
           }
           .mobile-bottom-nav {
@@ -385,6 +424,8 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
           if (next) fetchNotifications();
         }}
         onMarkAllAsRead={handleMarkAllAsRead}
+        onToggleNotifRead={handleToggleNotifRead}
+        onDeleteNotif={handleDeleteNotif}
         onNotifClick={handleNotifClick}
         notifDropdownRef={notifDropdownRef}
         profileTitle={pageInfo.name}
@@ -441,6 +482,11 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
           }
         >
           <div className="card space-y-4">
+            <PortalSidebarBrand
+              homeHref="/staff/mypage/dashboard"
+              ariaLabel="CRIMSON MyPage Home"
+              onNavigate={() => setIsMobileMenuOpen(false)}
+            />
             <div className="fb-sidebar-profile">
               <div className="fb-sidebar-profile-inner">
                 <span className="fb-avatar-badge" aria-hidden="true" style={{ overflow: 'hidden' }}>
@@ -585,30 +631,12 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
                     <span>Reports</span>
                   </div>
                 </a>
-                <a
-                  href="/staff/mypage/notifications"
-                  onClick={(e) => { e.preventDefault(); handleNavigation('notifications'); }}
-                  className={`nav-item ${activeTab === 'notifications' ? 'active btn-nav' : ''}`}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-bell nav-icon"></i>
-                    <span>Notifications</span>
-                  </div>
-                  {unreadNotifCount > 0 && (
-                    <span
-                      style={{
-                        backgroundColor: '#881337',
-                        color: '#ffffff',
-                        fontSize: '10px',
-                        fontWeight: 700,
-                        padding: '2px 6px',
-                        borderRadius: '9999px',
-                      }}
-                    >
-                      {unreadNotifCount}
-                    </span>
-                  )}
-                </a>
+              </nav>
+            </div>
+
+            <div className="fb-nav-section">
+              <div className="nav-group-title">Page</div>
+              <nav className="space-y-1">
                 <a
                   href="/staff/mypage/profile"
                   onClick={(e) => { e.preventDefault(); handleNavigation('profile'); }}

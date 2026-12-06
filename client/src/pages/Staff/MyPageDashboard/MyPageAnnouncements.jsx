@@ -5,6 +5,7 @@ import {
   PostAudienceBadge,
   PostOwnerActionMenu,
   ExpandablePostText,
+  PortalFeedPostCard,
   PostEditDeleteModals,
   PostApprovalNotice,
   updatePostRequest,
@@ -160,86 +161,28 @@ export default function MyPageAnnouncements() {
               const postImage = item.image_url || item.image || null;
 
               return (
-                <article 
-                  key={item.announcement_id || item.id || index} 
-                  className="card card-interactive" 
-                  style={{ 
-                    padding: '1rem 0', 
-                    borderRadius: '1.25rem',
-                    border: '1px solid var(--slate-200, #e2e8f0)',
-                    backgroundColor: '#ffffff',
-                    boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.04)',
-                    overflow: 'hidden'
-                  }}
-                >
-                  {/* Post Header */}
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 1rem 0.875rem 1rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
-                      <PostPageAvatar
-                        avatarUrl={item.page_avatar_url}
-                        label={deptName}
-                        fallbackCode={item.code || item.department_code}
-                      />
-
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <h4 style={{ fontWeight: 700, color: '#16162b', fontSize: '0.9375rem', margin: 0, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {deptName}
-                        </h4>
-                        <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '0.15rem', display: 'flex', alignItems: 'center', gap: '0.35rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>Announcement • {postDate}</span>
-                          <span>•</span>
-                          <PostAudienceBadge audience={item.audience} />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexShrink: 0 }}>
-                      <PostOwnerActionMenu
-                        isOpen={activeMenuKey === (item.id || item.post_id || index)}
-                        onToggle={() => {
-                          const key = item.id || item.post_id || index;
-                          setActiveMenuKey((prev) => (prev === key ? null : key));
-                        }}
-                        onEdit={() => handleOpenEditPost(item)}
-                        onDelete={() => {
-                          setDeletingPost(item);
-                          setActiveMenuKey(null);
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Body Content & Media */}
-                  <div style={{ padding: postImage ? '0.25rem 1rem 0.75rem 1rem' : '0.5rem 1rem 1rem 1rem' }}>
-                    <h3 style={{ fontWeight: 800, color: '#16162b', fontSize: postImage ? '1.0625rem' : '1.125rem', lineHeight: 1.35, margin: 0, ...(postImage ? {} : { textTransform: 'uppercase', letterSpacing: '0.01em' }) }}>
-                      {item.title}
-                    </h3>
-                    <ExpandablePostText
-                      text={item.content || item.description}
-                      style={{ color: '#475569', fontSize: postImage ? '0.9rem' : '0.9375rem', lineHeight: postImage ? 1.5 : 1.6, margin: postImage ? '0.4rem 0 0 0' : '0.75rem 0 0 0' }}
+                <PortalFeedPostCard
+                  key={item.announcement_id || item.id || index}
+                  item={item}
+                  isEvent={false}
+                  deptName={deptName}
+                  fallbackCode={item.code || item.department_code}
+                  showApprovalNotice={true}
+                  headerRightExtra={
+                    <PostOwnerActionMenu
+                      isOpen={activeMenuKey === (item.id || item.post_id || index)}
+                      onToggle={() => {
+                        const key = item.id || item.post_id || index;
+                        setActiveMenuKey((prev) => (prev === key ? null : key));
+                      }}
+                      onEdit={() => handleOpenEditPost(item)}
+                      onDelete={() => {
+                        setDeletingPost(item);
+                        setActiveMenuKey(null);
+                      }}
                     />
-                  </div>
-                  {postImage && (
-                    <div style={{
-                      backgroundColor: '#0f172a',
-                      width: '100%',
-                      maxHeight: '450px',
-                      overflow: 'hidden',
-                      display: 'flex',
-                      justifyContent: 'center',
-                      alignItems: 'center',
-                      position: 'relative'
-                    }}>
-                      <img
-                        src={postImage}
-                        alt={item.title}
-                        style={{ width: '100%', height: 'auto', objectFit: 'cover' }}
-                      />
-                    </div>
-                  )}
-
-                  <PostApprovalNotice post={item} />
-                </article>
+                  }
+                />
               );
             })}
           </div>

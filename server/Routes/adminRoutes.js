@@ -2218,13 +2218,21 @@ const handleUserAccountStatus = async (req, res) => {
         );
 
         if (role && ['student', 'staff', 'admin'].includes(String(role).toLowerCase())) {
+            const nextRoleLower = String(role).toLowerCase();
             await pool.query(
                 `UPDATE users
                  SET role_id = (SELECT role_id FROM roles WHERE LOWER(role_name) = LOWER($1) LIMIT 1),
                      token_version = COALESCE(token_version, 1) + 1
                  WHERE user_id = $2`,
-                [String(role).toLowerCase(), targetUserId]
+                [nextRoleLower, targetUserId]
             );
+            // If revoking Staff access back to Student, deactivate page_members non-destructively
+            if (nextRoleLower === 'student' && String(prevUser?.role_name || '').toLowerCase() === 'staff') {
+                await pool.query(
+                    `UPDATE page_members SET status = 'Inactive' WHERE user_id = $1 AND LOWER(status) = 'active'`,
+                    [targetUserId]
+                );
+            }
         }
 
         if (
@@ -2487,6 +2495,10 @@ router.delete('/staff-access/:id', async (req, res) => {
                  SET role_id = (SELECT role_id FROM roles WHERE LOWER(role_name) = 'student' LIMIT 1),
                      token_version = COALESCE(token_version, 1) + 1
                  WHERE user_id = $1 AND role_id = (SELECT role_id FROM roles WHERE LOWER(role_name) = 'staff' LIMIT 1)`,
+                [targetUserId]
+            );
+            await pool.query(
+                `UPDATE page_members SET status = 'Inactive' WHERE user_id = $1 AND LOWER(status) = 'active'`,
                 [targetUserId]
             );
             await logAudit(req, {
@@ -6071,15 +6083,17 @@ router.get('/notifications', async (req, res) => {
 const markAdminNotifRead = async (req, res) => {
     try {
         const notifId = Number(req.params.id);
+        const isRead = req.body?.is_read !== undefined ? Boolean(req.body.is_read) : true;
         await pool.query(
             `UPDATE notifications
-             SET is_read = TRUE, read_at = COALESCE(read_at, NOW())
-             WHERE notification_id = $1 AND recipient_user_id = $2`,
-            [notifId, req.user.user_id]
+             SET is_read = $1,
+                 read_at = CASE WHEN $1 THEN COALESCE(read_at, NOW()) ELSE NULL END
+             WHERE notification_id = $2 AND recipient_user_id = $3`,
+            [isRead, notifId, req.user.user_id]
         );
-        return res.json({ message: 'Notification marked as read.' });
+        return res.json({ message: isRead ? 'Notification marked as read.' : 'Notification marked as unread.', is_read: isRead });
     } catch (error) {
-        return res.status(500).json({ message: 'Failed to mark notification as read.' });
+        return res.status(500).json({ message: 'Failed to update notification read status.' });
     }
 };
 router.put('/notifications/:id/read', markAdminNotifRead);

@@ -357,16 +357,21 @@ const markNotifRead = async (req, res) => {
         const authUser = await authenticateUser(req, res);
         if (!authUser) return;
 
+        const isRead = req.body?.is_read !== undefined ? Boolean(req.body.is_read) : true;
         const upd = await pool.query(
             `UPDATE notifications
-             SET is_read = TRUE, read_at = COALESCE(read_at, NOW())
-             WHERE notification_id = $1 AND recipient_user_id = $2`,
-            [Number(req.params.id), authUser.user_id]
+             SET is_read = $1,
+                 read_at = CASE WHEN $1 THEN COALESCE(read_at, NOW()) ELSE NULL END
+             WHERE notification_id = $2 AND recipient_user_id = $3`,
+            [isRead, Number(req.params.id), authUser.user_id]
         );
         if (upd.rowCount === 0) {
             return res.status(404).json({ message: 'Notification not found.' });
         }
-        return res.status(200).json({ message: 'Notification marked as read.' });
+        return res.status(200).json({
+            message: isRead ? 'Notification marked as read.' : 'Notification marked as unread.',
+            is_read: isRead
+        });
     } catch (error) {
         return res.status(500).json({ message: 'Server error updating notification.' });
     }

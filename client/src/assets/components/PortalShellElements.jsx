@@ -1,11 +1,13 @@
-import { useState, useEffect, useRef, useLayoutEffect } from 'react';
+import { useState, useEffect, useRef, useLayoutEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import '../../pages/styles/PortalShell.css';
+import '../../pages/styles/Notification.css';
 import logo from '../images/wmsu-logo.png';
 import QRCheckInScanner from './QRCheckInScanner';
+import NotificationRowActions from './NotificationRowActions';
 import { formatPostTimestamp } from '../../utils/dateUtils';
-import { formatNotificationDisplay, getNotificationToneStyle } from '../../utils/notificationUtils';
+import { formatNotificationDisplay, getNotificationBadgeMeta, dispatchNotificationsUpdated } from '../../utils/notificationUtils';
 import { getAttendanceButtonState } from '../../utils/attendanceUtils';
 
 const MAX_COLLAPSED_DEPTS = 5;
@@ -302,6 +304,40 @@ export function DepartmentPagesSidebarList({
 }
 
 /**
+ * Docked left-sidebar brand header (visible on desktop 1024px+ and mobile drawer).
+ */
+export function PortalSidebarBrand({ homeHref = '/', ariaLabel = 'CRIMSON Home', onNavigate }) {
+  const navigate = useNavigate();
+  return (
+    <div className="fb-sidebar-brand">
+      <a
+        href={homeHref}
+        onClick={(e) => {
+          e.preventDefault();
+          if (onNavigate) onNavigate();
+          navigate(homeHref);
+        }}
+        className="fb-brand-link"
+        aria-label={ariaLabel}
+      >
+        <img
+          src={logo}
+          alt="CRIMSON Logo"
+          className="fb-brand-img"
+          style={{ height: '48px', width: '48px', objectFit: 'contain', borderRadius: '50%' }}
+        />
+        <span
+          className="fb-brand-wordmark"
+          style={{ fontFamily: "'Unbounded', sans-serif", fontWeight: 800, letterSpacing: '0.05em' }}
+        >
+          CRIM<span className="fb-brand-accent">SON</span>
+        </span>
+      </a>
+    </div>
+  );
+}
+
+/**
  * Standardized MyPage-reference Top Navbar shared by Student, Staff, and MyPage dashboards.
  */
 export function PortalNavbar({
@@ -327,6 +363,8 @@ export function PortalNavbar({
   showNotifDropdown = false,
   onToggleNotifDropdown,
   onMarkAllAsRead,
+  onToggleNotifRead,
+  onDeleteNotif,
   onNotifClick,
   notifDropdownRef,
   profileTitle,
@@ -339,10 +377,49 @@ export function PortalNavbar({
   profileDropdownRef,
   profileMenuItems = [],
   onLogout,
+  onCreatePost = null,
 }) {
   const navigate = useNavigate();
   const [showQrModal, setShowQrModal] = useState(false);
+  const [notifTab, setNotifTab] = useState('all');
+  const [showNotifMenu, setShowNotifMenu] = useState(false);
+  const [showAllNotifsInDropdown, setShowAllNotifsInDropdown] = useState(false);
+  const [openRowMenuId, setOpenRowMenuId] = useState(null);
+  const notifMenuRef = useRef(null);
   const qrRole = String(qrHref || '').includes('/staff/') ? 'staff' : 'student';
+
+  const closeRowMenu = useCallback(() => setOpenRowMenuId(null), []);
+  const toggleRowMenu = useCallback((id) => {
+    setOpenRowMenuId((prev) => (prev === id ? null : id));
+  }, []);
+
+  const handleAccountSwitch = useCallback((item) => {
+    if (onCloseProfileDropdown) onCloseProfileDropdown();
+    if (item.onClick) {
+      item.onClick();
+    } else if (item.href) {
+      navigate(item.href);
+    }
+  }, [navigate, onCloseProfileDropdown]);
+
+  useEffect(() => {
+    if (!showNotifDropdown) {
+      setShowNotifMenu(false);
+      setShowAllNotifsInDropdown(false);
+      setOpenRowMenuId(null);
+    }
+  }, [showNotifDropdown]);
+
+  useEffect(() => {
+    if (!showNotifMenu) return undefined;
+    const handleOutside = (e) => {
+      if (notifMenuRef.current && !notifMenuRef.current.contains(e.target)) {
+        setShowNotifMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [showNotifMenu]);
 
   useEffect(() => {
     if (!showQrModal) return undefined;
@@ -473,6 +550,22 @@ export function PortalNavbar({
 
         {/* Right: Actions & Profile Dropdown */}
         <div className="fb-header-actions">
+          {typeof onCreatePost === 'function' && (
+            <>
+              <button
+                type="button"
+                className="fb-header-create-btn"
+                onClick={onCreatePost}
+                title="Create Post"
+                aria-label="Create Post"
+              >
+                <i className="fa-solid fa-plus" aria-hidden="true"></i>
+                <span className="fb-header-create-label">Create Post</span>
+              </button>
+              <span className="fb-header-divider" aria-hidden="true"></span>
+            </>
+          )}
+
           {showQrButton && (
             <button
               type="button"
@@ -501,105 +594,289 @@ export function PortalNavbar({
               )}
             </button>
 
-            {showNotifDropdown && (
-              <div
-                className="notif-dropdown-menu"
-                style={{
-                  position: 'absolute',
-                  top: 'calc(100% + 0.5rem)',
-                  right: 0,
-                  width: 'clamp(270px, 82vw, 320px)',
-                  backgroundColor: '#ffffff',
-                  borderRadius: '0.75rem',
-                  border: '1px solid var(--slate-200, #e2e8f0)',
-                  boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.1)',
-                  zIndex: 100,
-                  padding: '0.75rem',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.5rem',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '0.5rem', borderBottom: '1px solid #cbd5e1' }}>
-                  <div style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--slate-900, #0f172a)' }}>Notifications</div>
-                  {unreadNotifCount > 0 && (
+            {showNotifDropdown && (() => {
+              const INITIAL_DROPDOWN_NOTIFS = 5;
+              const activeNotifs = notifications.filter((n) => !n.is_archived);
+              const displayedNotifs = notifTab === 'unread'
+                ? activeNotifs.filter((n) => !n.is_read)
+                : activeNotifs;
+              const visibleDropdownNotifs = showAllNotifsInDropdown
+                ? displayedNotifs
+                : displayedNotifs.slice(0, INITIAL_DROPDOWN_NOTIFS);
+              const hasMoreNotifs = !showAllNotifsInDropdown && displayedNotifs.length > INITIAL_DROPDOWN_NOTIFS;
+              const isMyPageNav = String(homeHref || '').includes('/mypage');
+              const isStaffNav = !isMyPageNav && (qrRole === 'staff' || String(homeHref || '').includes('/staff'));
+              const notificationsPageHref = isMyPageNav
+                ? '/staff/mypage/notifications'
+                : isStaffNav
+                  ? '/staff/notifications'
+                  : '/student/notifications';
+              const notifSettingsHref = isMyPageNav
+                ? '/staff/mypage/settings'
+                : isStaffNav
+                  ? '/staff/settings?tab=notifications'
+                  : '/student/settings?tab=notifications';
+
+              return (
+              <div className="notif-dropdown-menu fb-notif-dropdown">
+                <div className="fb-notif-dropdown-top">
+                  <div className="fb-notif-dropdown-header">
+                    <div className="fb-notif-dropdown-title">Notifications</div>
+                    <div className="fb-notif-menu-wrap" ref={notifMenuRef}>
+                      <button
+                        type="button"
+                        className={`fb-notif-menu-trigger ${showNotifMenu ? 'is-open' : ''}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setShowNotifMenu((prev) => !prev);
+                        }}
+                        aria-label="Notification options"
+                        aria-expanded={showNotifMenu}
+                        aria-haspopup="menu"
+                      >
+                        <i className="fa-solid fa-ellipsis" aria-hidden="true"></i>
+                      </button>
+
+                      {showNotifMenu && (
+                        <div className="fb-notif-options-popover" role="menu" aria-label="Notification options">
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className="fb-notif-option-item"
+                            disabled={unreadNotifCount === 0}
+                            onClick={() => {
+                              setShowNotifMenu(false);
+                              if (onMarkAllAsRead) onMarkAllAsRead();
+                            }}
+                          >
+                            <i className="fa-solid fa-check" aria-hidden="true"></i>
+                            <span>Mark all as read</span>
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className="fb-notif-option-item"
+                            onClick={() => {
+                              setShowNotifMenu(false);
+                              if (onToggleNotifDropdown) onToggleNotifDropdown();
+                              navigate(notifSettingsHref);
+                            }}
+                          >
+                            <i className="fa-solid fa-gear" aria-hidden="true"></i>
+                            <span>Notification settings</span>
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className="fb-notif-option-item"
+                            onClick={() => {
+                              setShowNotifMenu(false);
+                              if (onToggleNotifDropdown) onToggleNotifDropdown();
+                              navigate(notificationsPageHref);
+                            }}
+                          >
+                            <i className="fa-solid fa-display" aria-hidden="true"></i>
+                            <span>Open Notifications</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="fb-notif-filter-row" role="tablist" aria-label="Filter notifications">
                     <button
                       type="button"
-                      onClick={onMarkAllAsRead}
-                      style={{ background: 'none', border: 'none', color: '#881337', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}
+                      role="tab"
+                      aria-selected={notifTab === 'all'}
+                      className={`fb-notif-filter-pill ${notifTab === 'all' ? 'active' : ''}`}
+                      onClick={() => {
+                        setNotifTab('all');
+                        setShowAllNotifsInDropdown(false);
+                      }}
                     >
-                      Mark all as read
+                      All
                     </button>
-                  )}
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={notifTab === 'unread'}
+                      className={`fb-notif-filter-pill ${notifTab === 'unread' ? 'active' : ''}`}
+                      onClick={() => {
+                        setNotifTab('unread');
+                        setShowAllNotifsInDropdown(false);
+                      }}
+                    >
+                      <span>Unread</span>
+                      {unreadNotifCount > 0 && (
+                        <span className="fb-notif-pill-count">{unreadNotifCount > 99 ? '99+' : unreadNotifCount}</span>
+                      )}
+                    </button>
+                  </div>
                 </div>
 
-                <div style={{ maxHeight: '280px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.375rem' }}>
+                <div className="fb-notif-list">
                   {loadingNotifs ? (
-                    <p style={{ padding: '1rem', fontSize: '0.8125rem', color: 'var(--slate-400)', textAlign: 'center' }}>Loading notifications...</p>
-                  ) : notifications.filter((n) => !n.is_archived).length === 0 ? (
-                    <p style={{ padding: '1rem', fontSize: '0.8125rem', color: 'var(--slate-400)', textAlign: 'center' }}>No new notifications</p>
+                    <p className="fb-notif-empty">Loading notifications...</p>
+                  ) : displayedNotifs.length === 0 ? (
+                    <p className="fb-notif-empty">
+                      {notifTab === 'unread' ? 'No unread notifications' : 'No new notifications'}
+                    </p>
                   ) : (
-                    notifications
-                      .filter((n) => !n.is_archived)
-                      .map((notif) => {
+                    <>
+                      {visibleDropdownNotifs.map((notif) => {
                         const { pageName, title: displayTitle, summary, reason } = formatNotificationDisplay(notif);
+                        const badge = getNotificationBadgeMeta(notif);
+                        const fallbackApiBase = isMyPageNav
+                          ? '/api/mypage/notifications'
+                          : isStaffNav
+                            ? '/api/staff/notifications'
+                            : '/api/student/notifications';
+
+                        const handleRowToggleRead = async (item) => {
+                          if (onToggleNotifRead) {
+                            await onToggleNotifRead(item);
+                            return;
+                          }
+                          const token = localStorage.getItem('token');
+                          if (!token) return;
+                          try {
+                            const res = await fetch(`${fallbackApiBase}/${item.id}/read`, {
+                              method: 'PUT',
+                              headers: {
+                                'Content-Type': 'application/json',
+                                Authorization: `Bearer ${token}`,
+                              },
+                              body: JSON.stringify({ is_read: !item.is_read }),
+                            });
+                            if (res.ok) dispatchNotificationsUpdated();
+                          } catch (err) {
+                            console.error('Failed to toggle notification read status:', err);
+                          }
+                        };
+
+                        const handleRowDelete = async (item) => {
+                          if (onDeleteNotif) {
+                            await onDeleteNotif(item);
+                            return;
+                          }
+                          const token = localStorage.getItem('token');
+                          if (!token) return;
+                          try {
+                            const res = await fetch(`${fallbackApiBase}/${item.id}`, {
+                              method: 'DELETE',
+                              headers: { Authorization: `Bearer ${token}` },
+                            });
+                            if (res.ok) dispatchNotificationsUpdated();
+                          } catch (err) {
+                            console.error('Failed to delete notification:', err);
+                          }
+                        };
+
                         return (
-                        <div
-                          key={notif.id}
-                          onClick={() => onNotifClick(notif)}
-                          style={{
-                            padding: '0.625rem 0.75rem',
-                            borderRadius: '0.5rem',
-                            borderBottom: '1px solid #e2e8f0',
-                            ...getNotificationToneStyle(notif),
-                            cursor: 'pointer',
-                            transition: 'background-color 0.15s ease',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '0.2rem',
-                          }}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.625rem' }}>
-                            <PostPageAvatar
-                              avatarUrl={notif.page_avatar_url}
-                              label={pageName}
-                              fallbackCode={notif.page_code}
-                              size="2rem"
-                            />
-                            <div style={{ minWidth: 0, flex: 1 }}>
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                                <span style={{ fontWeight: !notif.is_read ? 700 : 600, fontSize: '0.8125rem', color: 'var(--slate-800, #1e293b)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                  {pageName}
-                                </span>
-                                <span style={{ fontSize: '10px', color: 'var(--slate-400, #94a3b8)', flexShrink: 0 }}>
-                                  {formatPostTimestamp(notif.created_at)}
-                                </span>
-                              </div>
-                              {displayTitle && (
-                                <div style={{ fontWeight: 700, fontSize: '0.78rem', color: '#0f172a', marginTop: '0.1rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                  {displayTitle}
-                                </div>
-                              )}
+                          <div
+                            key={notif.id}
+                            className={`fb-notif-row ${notif.is_read ? 'read' : 'unread'} ${openRowMenuId === notif.id ? 'menu-open' : ''}`}
+                            onClick={() => onNotifClick(notif)}
+                          >
+                            <div className="fb-notif-avatar-wrap">
+                              <PostPageAvatar
+                                avatarUrl={notif.page_avatar_url}
+                                label={pageName}
+                                fallbackCode={notif.page_code}
+                                size="2.75rem"
+                              />
+                              <span
+                                className="fb-notif-avatar-badge"
+                                style={{ backgroundColor: badge.bg }}
+                                aria-hidden="true"
+                              >
+                                <i className={badge.icon}></i>
+                              </span>
+                            </div>
+
+                            <div className="fb-notif-content">
+                              <p className="fb-notif-copy">
+                                <strong className="fb-notif-actor">{pageName}</strong>
+                                {displayTitle && (
+                                  <span className="fb-notif-headline"> — {displayTitle}</span>
+                                )}
+                              </p>
                               {summary && (
-                                <p style={{ fontSize: '0.725rem', color: 'var(--slate-600, #475569)', margin: '0.1rem 0 0 0', lineHeight: 1.3 }}>
-                                  {summary}
-                                </p>
+                                <p className="fb-notif-summary">{summary}</p>
                               )}
                               {reason && (
-                                <p style={{ fontSize: '0.725rem', color: '#475569', margin: '0.2rem 0 0 0', lineHeight: 1.35 }}>
+                                <p className="fb-notif-reason">
                                   <strong>Reason:</strong> {reason}
                                 </p>
                               )}
+                              <span className="fb-notif-time">
+                                {formatPostTimestamp(notif.created_at)}
+                              </span>
                             </div>
+
+                            <NotificationRowActions
+                              notif={notif}
+                              isOpen={openRowMenuId === notif.id}
+                              onToggle={toggleRowMenu}
+                              onClose={closeRowMenu}
+                              onToggleRead={handleRowToggleRead}
+                              onDelete={handleRowDelete}
+                            />
                           </div>
-                        </div>
                         );
-                      })
+                      })}
+
+                    </>
                   )}
                 </div>
+
+                <div
+                  style={{
+                    padding: '0.6rem 0.75rem',
+                    borderTop: '1px solid #e2e8f0',
+                    backgroundColor: '#ffffff',
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="fb-notif-load-more-btn"
+                    style={{
+                      width: '100%',
+                      padding: '0.6rem 0.9rem',
+                      borderRadius: '0.55rem',
+                      border: 'none',
+                      backgroundColor: '#f1f5f9',
+                      color: '#0f172a',
+                      fontSize: '0.84rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      textAlign: 'center',
+                      margin: 0,
+                      transition: 'background-color 0.15s ease',
+                    }}
+                    onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#e2e8f0'; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#f1f5f9'; }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (hasMoreNotifs) {
+                        setShowAllNotifsInDropdown(true);
+                      } else {
+                        if (onToggleNotifDropdown) onToggleNotifDropdown();
+                        navigate(notificationsPageHref);
+                      }
+                    }}
+                  >
+                    See previous notifications
+                  </button>
+                </div>
               </div>
-            )}
+              );
+            })()}
           </div>
+
+          {typeof onCreatePost !== 'function' && (
+            <span className="fb-header-divider" aria-hidden="true"></span>
+          )}
 
           {/* Profile Dropdown */}
           <div
@@ -616,6 +893,15 @@ export function PortalNavbar({
               title={profileTitle ? `${profileTitle}${profileSubtitle ? ` · ${profileSubtitle}` : ''}` : 'Account menu'}
             >
               <span className="fb-avatar-badge" aria-hidden="true">{profileInitials}</span>
+              {profileTitle && (
+                <div className="fb-profile-text">
+                  <span className="fb-profile-name">{profileTitle}</span>
+                  {profileSubtitle && (
+                    <span className="fb-profile-subtitle">{profileSubtitle}</span>
+                  )}
+                </div>
+              )}
+              <i className="fa-solid fa-chevron-down fb-profile-caret" aria-hidden="true"></i>
               <span className="fb-profile-chevron-badge" aria-hidden="true">
                 <i className="fa-solid fa-chevron-down"></i>
               </span>
@@ -682,12 +968,7 @@ export function PortalNavbar({
                           href={item.href || '#'}
                           onClick={(e) => {
                             e.preventDefault();
-                            if (onCloseProfileDropdown) onCloseProfileDropdown();
-                            if (item.onClick) {
-                              item.onClick();
-                            } else if (item.href) {
-                              navigate(item.href);
-                            }
+                            handleAccountSwitch(item);
                           }}
                           style={{
                             display: 'flex',
@@ -1091,28 +1372,52 @@ export function EventRequirementsPicker({
   };
 
   return (
-    <div style={{ background: '#f8fafc', padding: '0.85rem', borderRadius: '0.625rem', border: '1px solid #cbd5e1', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-      <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', gap: '0.5rem' }}>
+    <div style={{ background: '#f8fafc', padding: '0.95rem 1rem', borderRadius: '0.75rem', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
         <div>
-          <div style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#0f172a' }}>Require Registration for this Event</div>
-          <div style={{ fontSize: '0.72rem', color: '#64748b' }}>Toggle off for informational events that do not require sign-ups.</div>
+          <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#0f172a' }}>Require Registration for this Event</div>
+          <div style={{ fontSize: '0.74rem', color: '#64748b', marginTop: '0.1rem' }}>Toggle off for informational events that do not require sign-ups.</div>
         </div>
-        <input
-          type="checkbox"
-          checked={Boolean(requiresRegistration)}
-          onChange={(e) => onChangeRequiresRegistration?.(e.target.checked)}
-          style={{ width: '1.1rem', height: '1.1rem', accentColor: '#881337', cursor: 'pointer' }}
-        />
-      </label>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={Boolean(requiresRegistration)}
+          onClick={() => onChangeRequiresRegistration?.(!requiresRegistration)}
+          style={{
+            width: '44px',
+            height: '24px',
+            borderRadius: '9999px',
+            border: 'none',
+            backgroundColor: requiresRegistration ? '#881337' : '#cbd5e1',
+            padding: '2px',
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: requiresRegistration ? 'flex-end' : 'flex-start',
+            transition: 'background-color 0.18s ease',
+            flexShrink: 0,
+          }}
+        >
+          <span
+            style={{
+              width: '20px',
+              height: '20px',
+              borderRadius: '50%',
+              backgroundColor: '#ffffff',
+              boxShadow: '0 1px 3px rgba(15, 23, 42, 0.25)',
+            }}
+          />
+        </button>
+      </div>
 
       {requiresRegistration && (
         <>
           {/* Mode Selector */}
-          <div>
-            <div style={{ fontSize: '10px', fontWeight: 700, color: '#881337', textTransform: 'uppercase', marginBottom: '0.35rem' }}>
+          <div style={{ paddingTop: '0.75rem', borderTop: '1px solid #e2e8f0' }}>
+            <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#881337', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.45rem' }}>
               Registration Approval Mode
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.6rem' }}>
               {[
                 { id: 'first_come', title: 'First Come, First Serve', desc: 'Instant slot confirmation' },
                 { id: 'manual_approval', title: 'Manual Approval', desc: 'Review & approve pending requests' },
@@ -1125,15 +1430,32 @@ export function EventRequirementsPicker({
                     onClick={() => onChangeRegistrationMode?.(opt.id)}
                     style={{
                       textAlign: 'left',
-                      padding: '0.5rem 0.65rem',
-                      borderRadius: '0.5rem',
+                      padding: '0.65rem 0.8rem',
+                      borderRadius: '0.6rem',
                       border: active ? '1.5px solid #881337' : '1px solid #cbd5e1',
                       backgroundColor: active ? '#fff1f2' : '#ffffff',
                       cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: '0.55rem',
                     }}
                   >
-                    <div style={{ fontSize: '0.78rem', fontWeight: 700, color: active ? '#881337' : '#0f172a' }}>{opt.title}</div>
-                    <div style={{ fontSize: '0.68rem', color: '#64748b', marginTop: '0.1rem' }}>{opt.desc}</div>
+                    <span
+                      style={{
+                        width: '16px',
+                        height: '16px',
+                        borderRadius: '50%',
+                        border: active ? '5px solid #881337' : '1.5px solid #94a3b8',
+                        backgroundColor: '#ffffff',
+                        marginTop: '2px',
+                        flexShrink: 0,
+                        boxSizing: 'border-box',
+                      }}
+                    />
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: '0.8rem', fontWeight: 700, color: active ? '#881337' : '#0f172a' }}>{opt.title}</div>
+                      <div style={{ fontSize: '0.7rem', color: '#64748b', marginTop: '0.12rem' }}>{opt.desc}</div>
+                    </div>
                   </button>
                 );
               })}
@@ -1142,10 +1464,10 @@ export function EventRequirementsPicker({
 
           {/* Preset Requirements Checklist */}
           <div>
-            <div style={{ fontSize: '10px', fontWeight: 700, color: '#881337', textTransform: 'uppercase', marginBottom: '0.35rem' }}>
+            <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#881337', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.45rem' }}>
               Student Requirements (Optional)
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))', gap: '0.4rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '0.45rem' }}>
               {EVENT_PRESET_REQUIREMENTS.map((preset) => {
                 const checked = selectedIds.has(preset.id);
                 return (
@@ -1154,23 +1476,36 @@ export function EventRequirementsPicker({
                     style={{
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '0.4rem',
-                      padding: '0.4rem 0.55rem',
-                      borderRadius: '0.45rem',
+                      gap: '0.5rem',
+                      padding: '0.5rem 0.65rem',
+                      borderRadius: '0.55rem',
                       border: checked ? '1px solid #fda4af' : '1px solid #e2e8f0',
                       backgroundColor: checked ? '#fff1f2' : '#ffffff',
                       cursor: 'pointer',
-                      fontSize: '0.75rem',
+                      fontSize: '0.78rem',
                     }}
                   >
                     <input
                       type="checkbox"
                       checked={checked}
                       onChange={() => togglePreset(preset)}
-                      style={{ accentColor: '#881337', cursor: 'pointer', flexShrink: 0 }}
+                      style={{ accentColor: '#881337', cursor: 'pointer', flexShrink: 0, width: '15px', height: '15px' }}
                     />
                     <span style={{ fontWeight: 600, color: '#0f172a', flex: 1, minWidth: 0 }}>{preset.label}</span>
-                    <span style={{ fontSize: '0.64rem', color: '#64748b', flexShrink: 0 }}>{preset.hint}</span>
+                    <span
+                      style={{
+                        fontSize: '0.64rem',
+                        fontWeight: 600,
+                        color: checked ? '#881337' : '#64748b',
+                        backgroundColor: checked ? '#ffe4e6' : '#f1f5f9',
+                        padding: '0.14rem 0.45rem',
+                        borderRadius: '9999px',
+                        flexShrink: 0,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {preset.hint}
+                    </span>
                   </label>
                 );
               })}
@@ -1179,7 +1514,7 @@ export function EventRequirementsPicker({
 
           {/* Others / Custom Requirements */}
           <div>
-            <div style={{ fontSize: '10px', fontWeight: 700, color: '#881337', textTransform: 'uppercase', marginBottom: '0.35rem' }}>
+            <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#881337', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.45rem' }}>
               Others (Custom Requirements)
             </div>
 
@@ -1216,7 +1551,7 @@ export function EventRequirementsPicker({
               </div>
             )}
 
-            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
               <input
                 type="text"
                 placeholder="Custom requirement name (e.g. T-Shirt Size)..."
@@ -1228,12 +1563,12 @@ export function EventRequirementsPicker({
                     handleAddCustom();
                   }
                 }}
-                style={{ flex: '1 1 160px', padding: '0.4rem 0.6rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', fontSize: '0.75rem', backgroundColor: '#ffffff' }}
+                style={{ flex: '1 1 180px', padding: '0.5rem 0.7rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', fontSize: '0.8rem', backgroundColor: '#ffffff' }}
               />
               <select
                 value={customType}
                 onChange={(e) => setCustomType(e.target.value)}
-                style={{ padding: '0.4rem 0.55rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', fontSize: '0.75rem', backgroundColor: '#ffffff' }}
+                style={{ padding: '0.5rem 0.65rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', fontSize: '0.8rem', backgroundColor: '#ffffff', color: '#334155', fontWeight: 600 }}
               >
                 <option value="text">Text</option>
                 <option value="image">Image</option>
@@ -1243,12 +1578,12 @@ export function EventRequirementsPicker({
                 onClick={handleAddCustom}
                 disabled={!customLabel.trim()}
                 style={{
-                  padding: '0.4rem 0.75rem',
-                  borderRadius: '0.375rem',
+                  padding: '0.5rem 0.9rem',
+                  borderRadius: '0.5rem',
                   border: 'none',
                   backgroundColor: '#881337',
                   color: '#ffffff',
-                  fontSize: '0.75rem',
+                  fontSize: '0.8rem',
                   fontWeight: 700,
                   cursor: customLabel.trim() ? 'pointer' : 'not-allowed',
                   opacity: customLabel.trim() ? 1 : 0.55,
@@ -1569,18 +1904,19 @@ export function EventRegisterButton({
       title="Register"
       aria-label="Register"
       style={{
-        background: solidPrimary ? '#881337' : 'transparent',
-        border: solidPrimary ? '1px solid #881337' : '1px solid #7B0D1E',
+        background: solidPrimary ? 'linear-gradient(135deg, #9f1239 0%, #7B0D1E 100%)' : 'transparent',
+        border: solidPrimary ? 'none' : '1px solid #7B0D1E',
         color: solidPrimary ? '#ffffff' : '#7B0D1E',
-        padding: '0.45rem 0.95rem',
-        borderRadius: '0.5rem',
-        fontSize: '0.8rem',
-        fontWeight: 600,
+        padding: solidPrimary ? '0.55rem 1.25rem' : '0.45rem 0.95rem',
+        borderRadius: solidPrimary ? '0.55rem' : '0.5rem',
+        fontSize: solidPrimary ? '0.8125rem' : '0.8rem',
+        fontWeight: solidPrimary ? 700 : 600,
         cursor: isRegistering ? 'not-allowed' : 'pointer',
         opacity: isRegistering ? 0.7 : 1,
         display: 'inline-flex',
         alignItems: 'center',
-        gap: '0.35rem',
+        gap: '0.4rem',
+        boxShadow: solidPrimary ? '0 4px 10px rgba(123, 13, 30, 0.22)' : 'none',
       }}
     >
       {isRegistering ? (
@@ -1643,8 +1979,23 @@ export function EventDetailsModal({
   const deptName = event.department_name || event.page_name || 'University Event';
   const postImage = event.image_url || event.image || null;
   const currentRegistered = event.registered_count ?? event.current_registered ?? 0;
-  const maxCapacity = event.max_capacity || event.capacity || 'Unlimited';
-  const eventDate = formatPostTimestamp(event.event_date || event.date || event.created_at);
+  const numericCapacity = Number(event.max_capacity || event.capacity);
+  const hasNumericCapacity = Number.isFinite(numericCapacity) && numericCapacity > 0;
+  const eventSchedule =
+    formatEventScheduleShort(event.event_date || event.date) ||
+    formatPostTimestamp(event.event_date || event.date || event.created_at);
+  const slotsLabel =
+    event.requires_registration === false
+      ? 'Open Event'
+      : hasNumericCapacity
+        ? `${currentRegistered} / ${numericCapacity} Slots`
+        : `${currentRegistered} Registered`;
+  const regModeLabel =
+    event.requires_registration === false
+      ? 'Open Attendance'
+      : String(event.registration_mode || '').toLowerCase() === 'manual_approval'
+        ? 'Approval Required'
+        : 'Instant Registration';
 
   return createPortal(
     <div
@@ -1656,8 +2007,8 @@ export function EventDetailsModal({
         position: 'fixed',
         inset: 0,
         zIndex: 1200,
-        backgroundColor: 'rgba(15, 23, 42, 0.58)',
-        backdropFilter: 'blur(4px)',
+        backgroundColor: 'rgba(15, 23, 42, 0.6)',
+        backdropFilter: 'blur(5px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -1671,22 +2022,25 @@ export function EventDetailsModal({
           maxWidth: '680px',
           maxHeight: '90vh',
           backgroundColor: '#ffffff',
-          borderRadius: '1rem',
+          borderRadius: '1.125rem',
           border: '1px solid #e2e8f0',
-          boxShadow: '0 24px 55px rgba(15, 23, 42, 0.24)',
+          boxShadow: '0 28px 60px rgba(15, 23, 42, 0.28)',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
         }}
       >
+        {/* Header */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '0.75rem',
-            padding: '1rem 1.25rem',
+            padding: '1rem 1.35rem',
             borderBottom: '1px solid #e2e8f0',
+            backgroundColor: '#ffffff',
+            flexShrink: 0,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
@@ -1697,11 +2051,22 @@ export function EventDetailsModal({
               size="2.5rem"
             />
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {deptName}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                <span style={{ fontWeight: 800, fontSize: '0.92rem', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {deptName}
+                </span>
+                <span style={{ fontSize: '0.66rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0.14rem 0.5rem', borderRadius: '9999px', backgroundColor: '#ffe4e6', color: '#881337' }}>
+                  Event
+                </span>
               </div>
-              <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                Event • {eventDate}
+              <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.15rem', display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                <span style={{ fontWeight: 600, color: '#881337' }}>{regModeLabel}</span>
+                {event.category && (
+                  <>
+                    <span>•</span>
+                    <span>{event.category}</span>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -1711,65 +2076,75 @@ export function EventDetailsModal({
             onClick={onClose}
             aria-label="Close event modal"
             style={{
-              width: '32px',
-              height: '32px',
-              borderRadius: '50%',
+              width: '34px',
+              height: '34px',
+              borderRadius: '9999px',
               border: '1px solid #e2e8f0',
-              backgroundColor: '#f8fafc',
+              backgroundColor: '#ffffff',
               color: '#475569',
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
               flexShrink: 0,
+              boxShadow: '0 1px 2px rgba(15, 23, 42, 0.06)',
             }}
           >
             <i className="fa-solid fa-xmark" aria-hidden="true"></i>
           </button>
         </div>
 
-        <div style={{ overflowY: 'auto', flex: 1 }}>
+        {/* Scrollable Content (matches feed event card layout) */}
+        <div style={{ overflowY: 'auto', flex: 1, minHeight: 0, padding: '1rem 0 1.25rem' }}>
+          {/* Body: Title + Description */}
+          <div className="pf-post-body">
+            <h3 className="pf-post-title" style={{ wordBreak: 'break-word' }}>
+              {event.title || event.event_title}
+            </h3>
+            {(event.description || event.content || event.event_description) && (
+              <p className="pf-post-text" style={{ whiteSpace: 'pre-wrap' }}>
+                {event.description || event.content || event.event_description}
+              </p>
+            )}
+          </div>
+
+          {/* Media */}
           {postImage && (
-            <div style={{ backgroundColor: '#0f172a', width: '100%' }}>
+            <div className="pf-post-media">
               <img
                 src={postImage}
                 alt={event.title || event.event_title || 'Event'}
-                style={{ width: '100%', maxHeight: '300px', objectFit: 'cover', display: 'block' }}
               />
             </div>
           )}
 
-          <div style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-            <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.35 }}>
-              {event.title || event.event_title}
-            </h2>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+          {/* Event Info Strip */}
+          <div className="pf-event-strip">
+            <div className="pf-event-strip-items">
+              {eventSchedule && (
+                <span className="pf-event-meta-chip">
+                  <i className="fa-regular fa-calendar" aria-hidden="true"></i>
+                  <span>{eventSchedule}</span>
+                </span>
+              )}
               {event.location && (
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.3rem 0.7rem', borderRadius: '9999px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', fontSize: '0.76rem', color: '#334155', fontWeight: 600 }}>
-                  <i className="fa-solid fa-location-dot" style={{ color: '#881337' }} aria-hidden="true"></i>
+                <span className="pf-event-meta-chip">
+                  <i className="fa-solid fa-location-dot" aria-hidden="true"></i>
                   <span>{event.location}</span>
                 </span>
               )}
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.3rem 0.7rem', borderRadius: '9999px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', fontSize: '0.76rem', color: '#334155', fontWeight: 600 }}>
-                <i className="fa-solid fa-users" style={{ color: '#881337' }} aria-hidden="true"></i>
-                <span>
-                  {event.requires_registration === false
-                    ? 'Open Attendance'
-                    : `${currentRegistered} / ${maxCapacity} Slots`}
-                </span>
+              <span className="pf-event-meta-chip is-slots">
+                <i className="fa-solid fa-users" aria-hidden="true"></i>
+                <span>{slotsLabel}</span>
               </span>
             </div>
-
-            <p style={{ margin: 0, fontSize: '0.9rem', color: '#334155', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>
-              {event.description || event.content}
-            </p>
           </div>
         </div>
 
+        {/* Footer */}
         <div
           style={{
-            padding: '0.9rem 1.25rem',
+            padding: '0.9rem 1.35rem',
             borderTop: '1px solid #e2e8f0',
             backgroundColor: '#f8fafc',
             display: 'flex',
@@ -1777,18 +2152,19 @@ export function EventDetailsModal({
             justifyContent: 'flex-end',
             gap: '0.65rem',
             flexWrap: 'wrap',
+            flexShrink: 0,
           }}
         >
           <button
             type="button"
             onClick={onClose}
             style={{
-              padding: '0.45rem 0.95rem',
-              borderRadius: '0.5rem',
+              padding: '0.55rem 1.05rem',
+              borderRadius: '0.55rem',
               border: '1px solid #cbd5e1',
               backgroundColor: '#ffffff',
               color: '#334155',
-              fontSize: '0.8rem',
+              fontSize: '0.8125rem',
               fontWeight: 600,
               cursor: 'pointer',
             }}
@@ -3042,5 +3418,195 @@ export function PostApprovalNotice({ post }) {
         {state.hint}
       </div>
     </div>
+  );
+}
+
+function formatEventScheduleShort(value) {
+  if (!value) return null;
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+/**
+ * Redesigned unified feed card for Announcements and Events across Student, Staff, and MyPage portals.
+ */
+export function PortalFeedPostCard({
+  item,
+  isEvent = false,
+  deptName,
+  avatarUrl,
+  fallbackCode,
+  domId = undefined,
+  highlightStyle = undefined,
+  onAuthorClick = null,
+  onOpenEventDetails = null,
+  canFollow = false,
+  isFollowed = false,
+  isTogglingFollow = false,
+  onToggleFollow = null,
+  headerRightExtra = null,
+  showApprovalNotice = false,
+  actionBar = null,
+}) {
+  const resolvedDept =
+    deptName || item?.page_name || item?.department_name || 'University Office';
+  const postDate = formatPostTimestamp(item?.created_at);
+  const postImage = item?.image_url || item?.image || null;
+  const postTitle = item?.title || item?.event_title || '';
+  const bodyText = item?.content || item?.description || item?.event_description || '';
+  const currentRegistered = item?.registered_count ?? item?.current_registered ?? 0;
+  const capacity = item?.max_capacity || item?.capacity || null;
+  const requiresRegistration = item?.requires_registration !== false;
+  const eventSchedule = isEvent
+    ? formatEventScheduleShort(item?.event_date || item?.date)
+    : null;
+  const eventLocation = isEvent ? item?.location || null : null;
+  const categoryName = item?.category_name || item?.category || null;
+  const clickableEvent = Boolean(isEvent && onOpenEventDetails);
+
+  const slotsLabel = !requiresRegistration
+    ? 'Open Event'
+    : capacity
+      ? `${currentRegistered} / ${capacity} Slots`
+      : `${currentRegistered} Registered`;
+
+  return (
+    <article
+      id={domId}
+      className={`pf-post-card ${isEvent ? 'is-event' : 'is-announcement'} ${clickableEvent ? 'is-clickable' : ''}`}
+      style={highlightStyle}
+      onClick={
+        clickableEvent
+          ? (e) => {
+              if (e.target.closest('button, a, input, select, textarea, [role="button"]')) return;
+              onOpenEventDetails(item);
+            }
+          : undefined
+      }
+    >
+      {/* Header */}
+      <header className="pf-post-header">
+        <div
+          className="pf-post-author"
+          style={onAuthorClick ? { cursor: 'pointer' } : undefined}
+          onClick={
+            onAuthorClick
+              ? (e) => {
+                  e.stopPropagation();
+                  onAuthorClick();
+                }
+              : undefined
+          }
+          title={onAuthorClick ? `View ${resolvedDept} page` : undefined}
+        >
+          <PostPageAvatar
+            avatarUrl={avatarUrl ?? item?.page_avatar_url}
+            label={resolvedDept}
+            fallbackCode={fallbackCode || item?.code || item?.department_code}
+            size="2.5rem"
+          />
+          <div className="pf-post-author-meta">
+            <div className="pf-post-author-row">
+              <h4 className="pf-post-author-name">{resolvedDept}</h4>
+              {canFollow && onToggleFollow && (
+                <>
+                  <span className="pf-meta-dot" aria-hidden="true">•</span>
+                  <button
+                    type="button"
+                    className={`pf-follow-link ${isFollowed ? 'is-following' : ''}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleFollow();
+                    }}
+                    disabled={isTogglingFollow}
+                    title={isFollowed ? 'Click to unfollow page' : 'Click to follow page'}
+                  >
+                    {isTogglingFollow ? 'Updating...' : isFollowed ? 'Following' : 'Follow'}
+                  </button>
+                </>
+              )}
+            </div>
+
+            <div className="pf-post-submeta">
+              <span>{postDate}</span>
+              <span className="pf-meta-dot" aria-hidden="true">•</span>
+              <PostAudienceBadge audience={item?.audience} />
+              {categoryName && (
+                <>
+                  <span className="pf-meta-dot" aria-hidden="true">•</span>
+                  <span className="pf-post-category">{categoryName}</span>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="pf-post-header-right">
+          <span className={`pf-type-pill ${isEvent ? 'is-event' : 'is-announcement'}`}>
+            <i
+              className={`fa-solid ${isEvent ? 'fa-calendar-days' : 'fa-bullhorn'}`}
+              aria-hidden="true"
+            ></i>
+            <span>{isEvent ? 'Event' : 'Announcement'}</span>
+          </span>
+          {headerRightExtra}
+        </div>
+      </header>
+
+      {/* Body */}
+      <div className="pf-post-body">
+        <h3 className="pf-post-title">{postTitle}</h3>
+        {bodyText && (
+          <ExpandablePostText text={bodyText} className="pf-post-text" />
+        )}
+      </div>
+
+      {/* Media */}
+      {postImage && (
+        <div className="pf-post-media">
+          <img src={postImage} alt={postTitle || 'Post attachment'} />
+        </div>
+      )}
+
+      {/* Event Info Strip (anchored below body & media for clean visual hierarchy) */}
+      {isEvent && (
+        <div className="pf-event-strip">
+          <div className="pf-event-strip-items">
+            {eventSchedule && (
+              <span className="pf-event-meta-chip">
+                <i className="fa-regular fa-calendar" aria-hidden="true"></i>
+                <span>{eventSchedule}</span>
+              </span>
+            )}
+            {eventLocation && (
+              <span className="pf-event-meta-chip">
+                <i className="fa-solid fa-location-dot" aria-hidden="true"></i>
+                <span>{eventLocation}</span>
+              </span>
+            )}
+            <span className="pf-event-meta-chip is-slots">
+              <i className="fa-solid fa-users" aria-hidden="true"></i>
+              <span>{slotsLabel}</span>
+            </span>
+          </div>
+          {clickableEvent && (
+            <span className="pf-event-details-hint" aria-hidden="true">
+              Details <i className="fa-solid fa-chevron-right"></i>
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* Optional Event Action Bar / Approval Notice */}
+      {actionBar}
+      {showApprovalNotice && <PostApprovalNotice post={item} />}
+    </article>
   );
 }

@@ -9,12 +9,14 @@ import {
   EventDetailsModal,
   EventViewRegistrationsButton,
   PostAudienceBadge,
+  PostOwnerActionMenu,
   EventRequirementsPicker,
   normalizeEventRequirements,
   toggleEventRegistrationRequest,
   applyEventRegistrationUpdate,
   PortalToast,
   ExpandablePostText,
+  PortalFeedPostCard,
 } from '../../../assets/components/PortalShellElements';
 import EventRegistrationModal from '../../../assets/components/EventRegistrationModal';
 import EventRegistrationsManagerModal from '../../../assets/components/EventRegistrationsManagerModal';
@@ -593,6 +595,7 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
         else setActiveTab(tab);
       }} 
       onSwitchToStaffDashboard={onSwitchToStaffDashboard}
+      onCreatePost={() => openComposerModal()}
     >
       <PortalToast toast={toast} onClose={() => setToast(null)} />
       {/* Scrollbar-Hiding Global CSS Injection */}
@@ -622,74 +625,6 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
         }}
       >
         
-        {/* Compact Horizontal Posting Composer */}
-        <div className="mypage-composer">
-          <div className="mypage-composer-row">
-            <div className="mypage-composer-avatar" aria-hidden="true">
-              {pageAvatarUrl ? (
-                <img src={pageAvatarUrl} alt={pageName} />
-              ) : (
-                (pageCode || pageName.split(' ').map(w => w[0]).join('').slice(0, 3)).toUpperCase()
-              )}
-            </div>
-
-            <div className="mypage-composer-input-wrap">
-              <input
-                type="text"
-                className="mypage-composer-input"
-                placeholder="What's on your mind?"
-                aria-label="What's on your mind?"
-                value={quickBody}
-                onChange={(e) => setQuickBody(e.target.value)}
-                onClick={() => {
-                  if (!quickBody.trim()) {
-                    openComposerModal();
-                  }
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    openComposerModal();
-                  }
-                }}
-              />
-
-              <div className="mypage-composer-actions">
-                <button
-                  type="button"
-                  className="mypage-composer-icon-btn"
-                  onClick={() => openComposerModal('announcement')}
-                  title="Create Announcement"
-                  aria-label="Create Announcement"
-                  style={{ color: '#be123c' }}
-                >
-                  <i className="fa-solid fa-bullhorn"></i>
-                </button>
-                <button
-                  type="button"
-                  className="mypage-composer-icon-btn"
-                  onClick={() => openComposerModal('event')}
-                  title="Create Event"
-                  aria-label="Create Event"
-                  style={{ color: '#b45309' }}
-                >
-                  <i className="fa-solid fa-calendar-days"></i>
-                </button>
-                <button
-                  type="button"
-                  className="mypage-composer-icon-btn"
-                  onClick={() => openComposerModal(null, true)}
-                  title="Add Photo"
-                  aria-label="Add Photo"
-                  style={{ color: '#15803d' }}
-                >
-                  <i className="fa-solid fa-image"></i>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
         {/* Modal Form */}
         {isModalOpen && createPortal(
           <div 
@@ -1128,227 +1063,54 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
             }
 
             return (
-              <article 
-                key={item.id || index} 
-                className="card card-interactive" 
-                onClick={(e) => {
-                  if (!isEvent) return;
-                  if (e.target.closest('button, a, input, select, textarea, [role="button"]')) return;
-                  setSelectedEventModal(item);
-                }}
-                style={{ 
-                  padding: '1rem 0', 
-                  borderRadius: '1.25rem',
-                  border: '1px solid var(--slate-200, #e2e8f0)',
-                  backgroundColor: '#ffffff',
-                  boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.04)',
-                  overflow: 'hidden',
-                  flexShrink: 0,
-                  cursor: isEvent ? 'pointer' : 'default'
-                }}
-              >
-                {/* 1. POST HEADER */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 1rem 0.875rem 1rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
-                    <PostPageAvatar
-                      avatarUrl={item.page_avatar_url || (isMyOwnPage ? pageAvatarUrl : null)}
-                      label={deptName}
-                      fallbackCode={item.code || (isMyOwnPage ? pageCode : null)}
+              <PortalFeedPostCard
+                key={item.id || index}
+                item={item}
+                isEvent={isEvent}
+                deptName={deptName}
+                avatarUrl={item.page_avatar_url || (isMyOwnPage ? pageAvatarUrl : null)}
+                fallbackCode={item.code || (isMyOwnPage ? pageCode : null)}
+                onOpenEventDetails={isEvent ? () => setSelectedEventModal(item) : null}
+                canFollow={Boolean(!isMyOwnPage && !item.is_owner && pageId)}
+                isFollowed={isFollowed}
+                isTogglingFollow={togglingPageId === pageId}
+                onToggleFollow={!isMyOwnPage && !item.is_owner && pageId ? () => handleToggleFollow(pageId, isFollowed) : null}
+                headerRightExtra={
+                  isMyOwnPage || item.is_owner ? (
+                    <PostOwnerActionMenu
+                      isOpen={activeMenuKey === postKey}
+                      onToggle={() => setActiveMenuKey((prev) => (prev === postKey ? null : postKey))}
+                      onEdit={() => {
+                        setActiveMenuKey(null);
+                        handleOpenEditModal(item);
+                      }}
+                      onDelete={() => {
+                        setDeletingPost(item);
+                        setActiveMenuKey(null);
+                      }}
                     />
-
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                        <h4 style={{ fontWeight: 700, color: '#16162b', fontSize: '0.9375rem', margin: 0, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {deptName}
-                        </h4>
-                        {!isMyOwnPage && pageId && (
-                          <>
-                            <span style={{ color: '#94a3b8', fontSize: '0.75rem' }}>•</span>
-                            <button
-                              type="button"
-                              onClick={() => handleToggleFollow(pageId, isFollowed)}
-                              disabled={togglingPageId === pageId}
-                              style={{
-                                background: 'none',
-                                border: 'none',
-                                padding: 0,
-                                margin: 0,
-                                color: '#2563eb',
-                                fontSize: '0.8125rem',
-                                fontWeight: 600,
-                                cursor: 'pointer',
-                                lineHeight: 1.2
-                              }}
-                              title={isFollowed ? 'Click to unfollow' : 'Click to follow'}
-                            >
-                              {togglingPageId === pageId ? 'Updating...' : isFollowed ? 'Following' : 'Follow'}
-                            </button>
-                          </>
-                        )}
-                      </div>
-                      <div style={{ fontSize: '0.775rem', color: '#64748b', marginTop: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-                        {isEvent ? (
-                          <EventPostMeta
-                            registeredCount={currentRegistered}
-                            capacity={item.max_capacity || item.capacity}
-                            createdAt={item.created_at}
-                            audience={item.audience}
-                            requiresRegistration={item.requires_registration !== false}
-                          />
-                        ) : (
-                          <>
-                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>Announcement • {postDate}</span>
-                            <span>•</span>
-                            <PostAudienceBadge audience={item.audience} />
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
-                    {(isMyOwnPage || item.is_owner) && (
-                      <div style={{ position: 'relative' }}>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setActiveMenuKey(prev => (prev === postKey ? null : postKey));
-                          }}
-                          style={{
-                            background: 'transparent',
-                            border: 'none',
-                            color: '#64748b',
-                            cursor: 'pointer',
-                            padding: '0.35rem',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            borderRadius: '9999px'
-                          }}
-                          title="Manage post"
-                        >
-                          <i className="fa-solid fa-ellipsis-vertical" style={{ fontSize: '0.95rem' }}></i>
-                        </button>
-
-                        {activeMenuKey === postKey && (
-                          <div
-                            onClick={(e) => e.stopPropagation()}
-                            style={{
-                              position: 'absolute',
-                              top: '100%',
-                              right: 0,
-                              marginTop: '0.25rem',
-                              backgroundColor: '#ffffff',
-                              border: '1px solid #e2e8f0',
-                              borderRadius: '0.625rem',
-                              boxShadow: '0 10px 25px rgba(15, 23, 42, 0.12)',
-                              minWidth: '130px',
-                              zIndex: 30,
-                              overflow: 'hidden'
-                            }}
-                          >
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setActiveMenuKey(null);
-                                handleOpenEditModal(item);
-                              }}
-                              style={{
-                                width: '100%',
-                                padding: '0.55rem 0.85rem',
-                                background: 'transparent',
-                                border: 'none',
-                                textAlign: 'left',
-                                fontSize: '0.8125rem',
-                                fontWeight: 600,
-                                color: '#1e293b',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.5rem'
-                              }}
-                            >
-                              <i className="fa-solid fa-pen-to-square"></i> Edit
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setDeletingPost(item);
-                                setActiveMenuKey(null);
-                              }}
-                              style={{
-                                width: '100%',
-                                padding: '0.55rem 0.85rem',
-                                background: 'transparent',
-                                border: 'none',
-                                borderTop: '1px solid #f1f5f9',
-                                textAlign: 'left',
-                                fontSize: '0.8125rem',
-                                fontWeight: 600,
-                                color: '#b91c1c',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.5rem'
-                              }}
-                            >
-                              <i className="fa-solid fa-trash-can"></i> Delete
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* 2. POST CONTENT & MEDIA CONTAINER */}
-                <div style={{ padding: postImage ? '0.25rem 1rem 0.75rem 1rem' : '0.5rem 1rem 1rem 1rem' }}>
-                  <h3 style={{ fontWeight: 800, color: '#16162b', fontSize: postImage ? '1.0625rem' : '1.125rem', lineHeight: 1.35, margin: 0, ...(postImage ? {} : { textTransform: 'uppercase', letterSpacing: '0.01em' }) }}>
-                    {item.title || item.event_title}
-                  </h3>
-                  <ExpandablePostText
-                    text={item.content || item.description || item.event_description}
-                    style={{ color: '#475569', fontSize: postImage ? '0.9rem' : '0.9375rem', lineHeight: postImage ? 1.5 : 1.6, margin: postImage ? '0.4rem 0 0 0' : '0.75rem 0 0 0' }}
-                  />
-                </div>
-                {postImage && (
-                  <div style={{
-                    backgroundColor: '#0f172a',
-                    width: '100%',
-                    maxHeight: '450px',
-                    overflow: 'hidden',
-                    display: 'flex',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    position: 'relative'
-                  }}>
-                    <img
-                      src={postImage}
-                      alt={item.title || item.event_title}
-                      style={{ width: '100%', height: 'auto', objectFit: 'cover' }}
+                  ) : null
+                }
+                actionBar={
+                  isEvent ? (
+                    <EventPostActionBar
+                      isRegistered={Boolean(item.is_registered)}
+                      registrationStatus={item.registration_status}
+                      rejectionReason={item.rejection_reason}
+                      requiresRegistration={item.requires_registration !== false}
+                      registeredCount={currentRegistered}
+                      capacity={item.max_capacity || item.capacity}
+                      pendingCount={item.pending_registration_count || 0}
+                      isOwner={Boolean(isMyOwnPage || item.is_owner)}
+                      isRegistering={registeringEventId === postId}
+                      onToggleRegister={!(isMyOwnPage || item.is_owner) ? () => handleEventRegister(item) : null}
+                      onViewRegistrations={() => setViewingRegistrationsEvent(item)}
+                      hideRegisterAction
+                      hideViewRegistrations
                     />
-                  </div>
-                )}
-
-                {/* 3. EVENT REGISTRATION & ATTENDANCE BAR */}
-                {isEvent && (
-                  <EventPostActionBar
-                    isRegistered={Boolean(item.is_registered)}
-                    registrationStatus={item.registration_status}
-                    rejectionReason={item.rejection_reason}
-                    requiresRegistration={item.requires_registration !== false}
-                    registeredCount={currentRegistered}
-                    capacity={item.max_capacity || item.capacity}
-                    pendingCount={item.pending_registration_count || 0}
-                    isOwner={Boolean(isMyOwnPage || item.is_owner)}
-                    isRegistering={registeringEventId === postId}
-                    onToggleRegister={!(isMyOwnPage || item.is_owner) ? () => handleEventRegister(item) : null}
-                    onViewRegistrations={() => setViewingRegistrationsEvent(item)}
-                    hideRegisterAction
-                  />
-                )}
-              </article>
+                  ) : null
+                }
+              />
             );
           })
         )}

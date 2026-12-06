@@ -80,54 +80,54 @@ function App() {
         <Route path="/staff/following" element={<ProtectedRoute allowedRoles={['staff']}><StudentFollowing role="staff" /></ProtectedRoute>} />
         <Route path="/staff/mypage" element={<ProtectedRoute allowedRoles={['staff']}><StaffMyPage /></ProtectedRoute>} />
 
-        {/* Mypage Routes (Strictly Protected for Staff Role) */}
+        {/* Mypage Routes (Strictly Protected for Staff Role + Active Assigned Page) */}
         <Route 
           path="/staff/mypage/dashboard" 
-          element={<ProtectedRoute allowedRoles={['staff']}><MyPageDashboard onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
+          element={<ProtectedRoute allowedRoles={['staff']} requireAssignedPage><MyPageDashboard onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
         />
         <Route 
           path="/staff/mypage/profile" 
-          element={<ProtectedRoute allowedRoles={['staff']}><MyPageProfile onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
+          element={<ProtectedRoute allowedRoles={['staff']} requireAssignedPage><MyPageProfile onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
         />
         <Route 
           path="/staff/mypage/announcements" 
-          element={<ProtectedRoute allowedRoles={['staff']}><MyPageAnnouncements onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
+          element={<ProtectedRoute allowedRoles={['staff']} requireAssignedPage><MyPageAnnouncements onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
         />
         <Route 
           path="/staff/mypage/events" 
-          element={<ProtectedRoute allowedRoles={['staff']}><MyPageEvents onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
+          element={<ProtectedRoute allowedRoles={['staff']} requireAssignedPage><MyPageEvents onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
         />
         <Route 
           path="/staff/mypage/registrations" 
-          element={<ProtectedRoute allowedRoles={['staff']}><MyPageRegistration onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
+          element={<ProtectedRoute allowedRoles={['staff']} requireAssignedPage><MyPageRegistration onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
         />
         <Route 
           path="/staff/mypage/attendance" 
-          element={<ProtectedRoute allowedRoles={['staff']}><MyPageAttendance onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
+          element={<ProtectedRoute allowedRoles={['staff']} requireAssignedPage><MyPageAttendance onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
         />
         <Route 
           path="/staff/mypage/reports" 
-          element={<ProtectedRoute allowedRoles={['staff']}><MyPageReports onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
+          element={<ProtectedRoute allowedRoles={['staff']} requireAssignedPage><MyPageReports onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
         />
         <Route 
           path="/staff/mypage/activities" 
-          element={<ProtectedRoute allowedRoles={['staff']}><MyPageActivities onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
+          element={<ProtectedRoute allowedRoles={['staff']} requireAssignedPage><MyPageActivities onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
         />
         <Route 
           path="/staff/activities" 
-          element={<ProtectedRoute allowedRoles={['staff']}><MyPageActivities onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
+          element={<ProtectedRoute allowedRoles={['staff']} requireAssignedPage><MyPageActivities onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
         />
         <Route 
           path="/staff/mypage/notifications" 
-          element={<ProtectedRoute allowedRoles={['staff']}><MyPageNotifications onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
+          element={<ProtectedRoute allowedRoles={['staff']} requireAssignedPage><MyPageNotifications onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
         />
         <Route
           path="/staff/mypage/following"
-          element={<ProtectedRoute allowedRoles={['staff']}><StudentFollowing role="mypage" /></ProtectedRoute>}
+          element={<ProtectedRoute allowedRoles={['staff']} requireAssignedPage><StudentFollowing role="mypage" /></ProtectedRoute>}
         />
         <Route
           path="/staff/mypage/settings"
-          element={<ProtectedRoute allowedRoles={['staff']}><MyPageSettings onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>}
+          element={<ProtectedRoute allowedRoles={['staff']} requireAssignedPage><MyPageSettings onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>}
         />
         
         <Route path="/staff/profile" element={<ProtectedRoute allowedRoles={['staff']}><StaffProfile /></ProtectedRoute>} />

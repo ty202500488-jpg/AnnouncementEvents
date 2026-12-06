@@ -165,34 +165,48 @@ export function formatNotificationDisplay(notif) {
  *  - blue  : everything else (general notices and post-related updates)
  * A server-provided `tone` ('red' | 'green' | 'blue') always wins.
  */
-const RED_ACTION_PATTERN = /\b(archived|taken down|take down|takedown|removed|deleted|rejected|declined|suspended|correction)\b/i;
-const GREEN_ACTION_PATTERN = /\b(approved|approval granted)\b/i;
+const RED_ACTION_PATTERN = /\b(archived|taken down|take down|takedown|removed|deleted|rejected|declined|suspended|revoked|cancelled|canceled|correction)\b/i;
+const GREEN_ACTION_PATTERN = /\b(approved|approval granted|accepted|confirmed|published)\b/i;
 
 export function getNotificationTone(notif) {
   const explicit = String(notif?.tone || '').toLowerCase();
   if (explicit === 'red' || explicit === 'green' || explicit === 'blue') return explicit;
 
-  const type = String(notif?.type || '').toLowerCase();
-  const title = String(notif?.title || '');
-  if (type === 'moderation' || type === 'page') {
-    if (RED_ACTION_PATTERN.test(title)) return 'red';
-    if (GREEN_ACTION_PATTERN.test(title)) return 'green';
-  }
+  const text = `${String(notif?.title || '')} ${String(notif?.message || '')}`;
+  if (RED_ACTION_PATTERN.test(text)) return 'red';
+  if (GREEN_ACTION_PATTERN.test(text)) return 'green';
   return 'blue';
 }
 
-const NOTIFICATION_TONE_COLORS = {
-  red: { unread: '#fee2e2', read: '#fef2f2', border: '#fecaca', accent: '#dc2626' },
-  green: { unread: '#dcfce7', read: '#f0fdf4', border: '#bbf7d0', accent: '#16a34a' },
-  blue: { unread: '#dbeafe', read: '#eff6ff', border: '#bfdbfe', accent: '#2563eb' },
+const NOTIFICATION_BADGE_META = {
+  green: { icon: 'fa-solid fa-check', bg: '#16a34a' },
+  red: { icon: 'fa-solid fa-exclamation', bg: '#dc2626' },
+  blue: { icon: 'fa-solid fa-bell', bg: '#2563eb' },
 };
 
-/** Inline style (container color + accent bar) for notification rows rendered with inline styles. */
-export function getNotificationToneStyle(notif) {
-  const colors = NOTIFICATION_TONE_COLORS[getNotificationTone(notif)];
+/**
+ * Facebook-style small corner badge metadata overlaid on the notification avatar.
+ * Keeps semantic color meaning (approved/rejected/general) without left bars or tinted borders.
+ */
+export function getNotificationBadgeMeta(notif) {
+  const tone = getNotificationTone(notif);
+  if (tone === 'green' || tone === 'red') {
+    return { ...NOTIFICATION_BADGE_META[tone], tone };
+  }
+  const type = String(notif?.type || '').toLowerCase();
+  const typeMeta = NOTIFICATION_META_MAP[type];
   return {
-    backgroundColor: notif?.is_read ? colors.read : colors.unread,
-    border: `1px solid ${colors.border}`,
+    icon: typeMeta?.iconClass || NOTIFICATION_BADGE_META.blue.icon,
+    bg: NOTIFICATION_BADGE_META.blue.bg,
+    tone: 'blue',
+  };
+}
+
+/** Clean Facebook-style inline row fallback (no left accent bar or colored outer border). */
+export function getNotificationToneStyle(notif) {
+  return {
+    backgroundColor: notif?.is_read ? '#ffffff' : 'transparent',
+    border: 'none',
   };
 }
 
@@ -256,7 +270,8 @@ export function useNotificationCenter(baseEndpoint) {
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
-        }
+        },
+        body: JSON.stringify({ is_read: true })
       });
       if (response.ok) {
         setNotifications(prev =>
@@ -266,6 +281,29 @@ export function useNotificationCenter(baseEndpoint) {
       }
     } catch (err) {
       console.error('Failed to mark notification as read:', err);
+    }
+  };
+
+  const handleToggleRead = async (notifId, nextIsRead, e) => {
+    if (e) e.stopPropagation();
+    const token = localStorage.getItem('token');
+    try {
+      const response = await fetch(`${baseEndpoint}/${notifId}/read`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ is_read: Boolean(nextIsRead) })
+      });
+      if (response.ok) {
+        setNotifications(prev =>
+          prev.map(n => (n.id === notifId ? { ...n, is_read: Boolean(nextIsRead) } : n))
+        );
+        dispatchNotificationsUpdated();
+      }
+    } catch (err) {
+      console.error('Failed to update notification read status:', err);
     }
   };
 
@@ -389,6 +427,7 @@ export function useNotificationCenter(baseEndpoint) {
     filteredNotifications,
     fetchNotifications,
     handleMarkAsRead,
+    handleToggleRead,
     handleMarkAllAsRead,
     handleToggleArchive,
     handleDelete,

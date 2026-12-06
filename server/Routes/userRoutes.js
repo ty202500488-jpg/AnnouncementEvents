@@ -1600,7 +1600,49 @@ router.get('/me', async (req, res) => {
             return res.status(404).json({ message: 'User not found.' });
         }
 
-        return res.status(200).json({ user: result.rows[0] });
+        const userRow = result.rows[0];
+        let assignedPage = null;
+        let hasAssignedPage = false;
+
+        if (String(userRow.role_name || '').toLowerCase() === 'staff') {
+            try {
+                const pageRes = await pool.query(
+                    `SELECT p.page_id, p.page_name, p.page_code, p.status
+                     FROM pages p
+                     LEFT JOIN page_members pm
+                       ON p.page_id = pm.page_id
+                      AND pm.user_id = $1
+                      AND LOWER(pm.status) = 'active'
+                     WHERE p.created_by = $1 OR pm.user_id = $1
+                     ORDER BY (CASE WHEN LOWER(COALESCE(p.status, 'pending')) IN ('approved', 'active') THEN 0 ELSE 1 END), p.page_id DESC
+                     LIMIT 1`,
+                    [authUser.user_id]
+                );
+                if (pageRes.rows.length > 0) {
+                    const p = pageRes.rows[0];
+                    const normPageStatus = String(p.status || 'pending').toLowerCase();
+                    const isApproved = normPageStatus === 'approved' || normPageStatus === 'active';
+                    assignedPage = {
+                        page_id: p.page_id,
+                        page_name: p.page_name,
+                        page_code: p.page_code || '',
+                        status: normPageStatus,
+                        is_approved: isApproved
+                    };
+                    hasAssignedPage = isApproved;
+                }
+            } catch (pageErr) {
+                console.warn('Warning resolving assigned page in /me:', pageErr.message);
+            }
+        }
+
+        return res.status(200).json({
+            user: {
+                ...userRow,
+                has_assigned_page: hasAssignedPage,
+                assigned_page: assignedPage
+            }
+        });
     } catch (error) {
         console.error('Fetch current user error:', error);
         return res.status(500).json({ message: 'Failed to load authenticated user profile.' });
@@ -3051,16 +3093,21 @@ const markNotificationRead = async (req, res) => {
         const authUser = await authenticateUser(req, res);
         if (!authUser) return;
 
+        const isRead = req.body?.is_read !== undefined ? Boolean(req.body.is_read) : true;
         const upd = await pool.query(
             `UPDATE notifications
-             SET is_read = TRUE, read_at = COALESCE(read_at, NOW())
-             WHERE notification_id = $1 AND recipient_user_id = $2`,
-            [Number(req.params.id), authUser.user_id]
+             SET is_read = $1,
+                 read_at = CASE WHEN $1 THEN COALESCE(read_at, NOW()) ELSE NULL END
+             WHERE notification_id = $2 AND recipient_user_id = $3`,
+            [isRead, Number(req.params.id), authUser.user_id]
         );
         if (upd.rowCount === 0) {
             return res.status(404).json({ message: 'Notification not found.' });
         }
-        return res.status(200).json({ message: 'Notification marked as read.' });
+        return res.status(200).json({
+            message: isRead ? 'Notification marked as read.' : 'Notification marked as unread.',
+            is_read: isRead
+        });
     } catch (error) {
         return res.status(500).json({ message: 'Error updating notification.' });
     }

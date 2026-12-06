@@ -194,45 +194,27 @@
   cursor: default;
 }
 
-.admin-overview-wrapper .ov-kpi-card.att-kpi-present {
-  background: linear-gradient(145deg, #ecfdf5 0%, #d1fae5 100%);
-  border-color: rgba(5, 150, 105, 0.3);
+.admin-overview-wrapper .ov-kpi-card.att-kpi-present,
+.admin-overview-wrapper .ov-kpi-card.att-kpi-absent,
+.admin-overview-wrapper .ov-kpi-card.att-kpi-unmarked {
+  background: #ffffff;
+  border-color: #e2e8f0;
 }
 
-.admin-overview-wrapper .ov-kpi-card.att-kpi-present:hover {
-  background: linear-gradient(145deg, #e2fbf0 0%, #c1f7dc 100%);
-  border-color: rgba(5, 150, 105, 0.48);
-  box-shadow: 0 6px 16px rgba(5, 150, 105, 0.12);
+.admin-overview-wrapper .ov-kpi-card.att-kpi-present:hover,
+.admin-overview-wrapper .ov-kpi-card.att-kpi-absent:hover,
+.admin-overview-wrapper .ov-kpi-card.att-kpi-unmarked:hover {
+  background: #ffffff;
+  border-color: #fda4af;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
 }
 
 .admin-overview-wrapper .ov-kpi-card.att-kpi-present .ov-kpi-icon {
   color: #059669;
 }
 
-.admin-overview-wrapper .ov-kpi-card.att-kpi-absent {
-  background: linear-gradient(145deg, #fef2f2 0%, #fee2e2 100%);
-  border-color: rgba(220, 38, 38, 0.28);
-}
-
-.admin-overview-wrapper .ov-kpi-card.att-kpi-absent:hover {
-  background: linear-gradient(145deg, #fde8e8 0%, #fecaca 100%);
-  border-color: rgba(220, 38, 38, 0.45);
-  box-shadow: 0 6px 16px rgba(220, 38, 38, 0.11);
-}
-
 .admin-overview-wrapper .ov-kpi-card.att-kpi-absent .ov-kpi-icon {
   color: #dc2626;
-}
-
-.admin-overview-wrapper .ov-kpi-card.att-kpi-unmarked {
-  background: linear-gradient(145deg, #fffbeb 0%, #fef3c7 100%);
-  border-color: rgba(217, 119, 6, 0.3);
-}
-
-.admin-overview-wrapper .ov-kpi-card.att-kpi-unmarked:hover {
-  background: linear-gradient(145deg, #fef6d8 0%, #fde68a 100%);
-  border-color: rgba(217, 119, 6, 0.48);
-  box-shadow: 0 6px 16px rgba(217, 119, 6, 0.12);
 }
 
 .admin-overview-wrapper .ov-kpi-card.att-kpi-unmarked .ov-kpi-icon {

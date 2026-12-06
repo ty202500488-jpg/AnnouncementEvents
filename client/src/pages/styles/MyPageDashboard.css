@@ -762,3 +762,39 @@
         font-size: 0.95rem;
     }
 }
+
+.mypage-create-post-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-shrink: 0;
+    width: 100%;
+}
+
+.mypage-create-post-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    height: 40px;
+    padding: 0 1.15rem;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: linear-gradient(135deg, #9f1239 0%, #7B0D1E 100%);
+    color: #ffffff;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 3px 10px rgba(123, 13, 30, 0.22);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+
+.mypage-create-post-btn:hover {
+    filter: brightness(1.05);
+    box-shadow: 0 5px 14px rgba(123, 13, 30, 0.28);
+    transform: translateY(-1px);
+}
+
+.mypage-create-post-btn:active {
+    transform: translateY(0);
+}

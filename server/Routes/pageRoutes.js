@@ -7,6 +7,7 @@ const {
     optionalAuthenticateUser,
     assertStaffOrAdmin,
     canManagePage,
+    assertMyPageAccess,
     logAudit
 } = require('../middleware/auth');
 const {
@@ -537,6 +538,7 @@ router.get('/spotlight', async (req, res) => {
                     COALESCE(pc.category_name, 'General') AS category_name,
                     COALESCE(pg.page_name, 'Student Affairs Office') AS page_name,
                     COALESCE(pg.page_code, d.department_code, o.org_code, 'WMSU') AS code,
+                    CASE WHEN pg.avatar_url LIKE 'blob:%' THEN NULL ELSE pg.avatar_url END AS page_avatar_url,
                     ed.event_date,
                     ed.end_date,
                     ed.location,
@@ -746,33 +748,19 @@ router.post('/dashboard-data', handleDashboardFetch);
 // -------- GET /api/mypage/posts -------- //
 router.get('/mypage/posts', async (req, res) => {
     try {
-        const user = await assertStaffOrAdmin(req, res);
-        if (!user) return;
+        const { pageId } = req.query;
+        const access = await assertMyPageAccess(req, res, { pageId });
+        if (!access) return;
 
         await ensureUniversityWideColumn(pool);
-        const { pageId } = req.query;
         let targetPageId = null;
 
         if (pageId) {
             targetPageId = Number(pageId);
-            if (!Number.isSafeInteger(targetPageId) || targetPageId <= 0) {
-                return res.status(400).json({ message: 'Invalid page ID.' });
-            }
-            if (!(await canManagePage(pool, user, targetPageId))) {
-                await logAudit(req, {
-                    action: 'Unauthorized MyPage Posts Access Attempt',
-                    module: 'pages',
-                    actorUserId: user.user_id,
-                    actorRole: user.role_name,
-                    targetType: 'page',
-                    targetId: targetPageId,
-                    outcome: 'DENIED',
-                    isSecurityEvent: true
-                });
-                return res.status(403).json({ message: 'Forbidden: You are not authorized to view management posts for this page.' });
-            }
+        } else if (!access.isAdmin && access.managedPageIds.length > 0) {
+            targetPageId = access.managedPageIds[0];
         } else {
-            const userPage = await getUserPageDetails(user.user_id);
+            const userPage = await getUserPageDetails(access.user.user_id);
             targetPageId = userPage.page_id;
         }
 
@@ -881,36 +869,26 @@ router.get('/mypage/posts', async (req, res) => {
 // -------- GET /api/mypage/activities (Staff "Your Content" / Submission Activity Tracker) -------- //
 router.get('/mypage/activities', async (req, res) => {
     try {
-        const user = await assertStaffOrAdmin(req, res);
-        if (!user) return;
+        const { pageId } = req.query;
+        const access = await assertMyPageAccess(req, res, { pageId });
+        if (!access) return;
 
         await ensureUniversityWideColumn(pool);
         await ensureEventRegistrationSchema(pool);
 
-        const { pageId } = req.query;
         let whereClause = '';
         let params = [];
 
         if (pageId) {
             const targetPageId = Number(pageId);
-            if (!Number.isSafeInteger(targetPageId) || targetPageId <= 0) {
-                return res.status(400).json({ message: 'Invalid page ID.' });
-            }
-            if (!(await canManagePage(pool, user, targetPageId))) {
-                return res.status(403).json({ message: 'Forbidden: You are not authorized to view activities for this page.' });
-            }
             whereClause = 'WHERE p.page_id = $1';
             params = [targetPageId];
+        } else if (!access.isAdmin) {
+            whereClause = 'WHERE p.page_id = ANY($1::int[])';
+            params = [access.managedPageIds];
         } else {
-            whereClause = `WHERE (
-                p.creator_user_id = $1
-                OR p.page_id IN (
-                    SELECT page_id FROM pages WHERE created_by = $1
-                    UNION
-                    SELECT page_id FROM page_members WHERE user_id = $1 AND LOWER(status) = 'active'
-                )
-            )`;
-            params = [user.user_id];
+            whereClause = '';
+            params = [];
         }
 
         const postsRes = await pool.query(
@@ -1161,7 +1139,7 @@ router.post('/announcements', async (req, res) => {
         const targetPageId = pageId ? Number(pageId) : userPage.page_id;
 
         if (!targetPageId) {
-            return res.status(400).json({ message: 'No valid page found. Please create or join an organization page first.' });
+            return res.status(403).json({ message: 'Forbidden: You do not have an assigned page to publish announcements.' });
         }
 
         if (!(await canManagePage(pool, user, targetPageId))) {
@@ -1335,7 +1313,7 @@ router.post('/events', async (req, res) => {
         const targetPageId = pageId ? Number(pageId) : userPage.page_id;
 
         if (!targetPageId) {
-            return res.status(400).json({ message: 'No valid page found. Please create or join an organization page first.' });
+            return res.status(403).json({ message: 'Forbidden: You do not have an assigned page to publish announcements.' });
         }
 
         if (!(await canManagePage(pool, user, targetPageId))) {
@@ -1506,6 +1484,7 @@ async function assertCanModifyPost(db, postId, postType, user) {
                 p.page_id,
                 p.creator_user_id,
                 pg.created_by AS page_created_by,
+                pg.status AS page_status,
                 EXISTS(
                     SELECT 1 FROM page_members pm
                     WHERE pm.page_id = p.page_id AND pm.user_id = $3 AND LOWER(pm.status) = 'active'
@@ -1519,13 +1498,17 @@ async function assertCanModifyPost(db, postId, postType, user) {
         return { ok: false, status: 404, message: 'Post not found' };
     }
     const row = checkRes.rows[0];
-    const isAdmin = String(user.role || '').toLowerCase() === 'admin';
-    const isOwner =
-        isAdmin ||
-        Number(row.creator_user_id) === Number(user.user_id) ||
-        Number(row.page_created_by) === Number(user.user_id) ||
-        Boolean(row.is_page_member);
-    if (!isOwner) {
+    const isAdmin = String(user.role_name || user.role || '').toLowerCase() === 'admin';
+    if (isAdmin) {
+        return { ok: true, post: row };
+    }
+    const pageStatus = String(row.page_status || '').toLowerCase();
+    const isPageApproved = pageStatus === 'approved' || pageStatus === 'active';
+    const isAssignedToPage =
+        Boolean(row.page_id) &&
+        (Number(row.page_created_by) === Number(user.user_id) || Boolean(row.is_page_member));
+
+    if (!isAssignedToPage || !isPageApproved) {
         return { ok: false, status: 403, message: 'Not authorized to modify this post' };
     }
     return { ok: true, post: row };

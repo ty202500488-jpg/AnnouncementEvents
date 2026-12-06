@@ -8,13 +8,14 @@ import UniversityWideSpotlight from './UniversityWideSpotlight';
 import { usePortalSearch } from '../../utils/usePortalSearch';
 import {
   PortalNavbar,
+  PortalSidebarBrand,
   PortalMobileBottomNav,
   DepartmentPagesSidebarList,
   buildPortalProfileMenuItems,
   getInitials,
 } from './PortalShellElements';
 
-export default function MyPageDashboardLayout({ children, activeTab, onTabChange, onSwitchToStaffDashboard }) {
+export default function MyPageDashboardLayout({ children, activeTab, onTabChange, onSwitchToStaffDashboard, onCreatePost = null, hideRightSidebar = false }) {
   const navigate = useNavigate();
   useSessionGuard();
 
@@ -163,7 +164,11 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
       if (profileDropdownRef.current && !profileDropdownRef.current.contains(e.target)) {
         setShowProfileDropdown(false);
       }
-      if (notifDropdownRef.current && !notifDropdownRef.current.contains(e.target)) {
+      if (
+        notifDropdownRef.current &&
+        !notifDropdownRef.current.contains(e.target) &&
+        !e.target.closest?.('[data-notif-row-popover="true"]')
+      ) {
         setShowNotifDropdown(false);
       }
     };
@@ -196,6 +201,47 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
       }
     } catch (err) {
       console.error('Failed to mark all notifications as read:', err);
+    }
+  };
+
+  const handleToggleNotifRead = async (notif) => {
+    const token = localStorage.getItem('token');
+    const nextIsRead = !notif.is_read;
+    try {
+      const response = await fetch(`/api/mypage/notifications/${notif.id}/read`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ is_read: nextIsRead })
+      });
+      if (response.ok) {
+        setNotifications(prev =>
+          prev.map(n => (n.id === notif.id ? { ...n, is_read: nextIsRead } : n))
+        );
+        window.dispatchEvent(new CustomEvent('notifications-updated'));
+      }
+    } catch (err) {
+      console.error('Failed to update notification read status:', err);
+    }
+  };
+
+  const handleDeleteNotif = async (notif) => {
+    const token = localStorage.getItem('token');
+    try {
+      const response = await fetch(`/api/mypage/notifications/${notif.id}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      if (response.ok) {
+        setNotifications(prev => prev.filter(n => n.id !== notif.id));
+        window.dispatchEvent(new CustomEvent('notifications-updated'));
+      }
+    } catch (err) {
+      console.error('Failed to delete notification:', err);
     }
   };
 
@@ -291,7 +337,7 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
   });
 
   return (
-    <div className="staff-dashboard staff-dashboard-wrapper student-dashboard-wrapper fb-shell-layout mypage-shell">
+    <div className={`staff-dashboard staff-dashboard-wrapper student-dashboard-wrapper fb-shell-layout mypage-shell ${hideRightSidebar ? 'fb-no-right-sidebar' : ''}`}>
       <style>{`
         @media (min-width: 1024px) {
           .mobile-bottom-nav {
@@ -333,6 +379,8 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
           if (next) fetchNotifications();
         }}
         onMarkAllAsRead={handleMarkAllAsRead}
+        onToggleNotifRead={handleToggleNotifRead}
+        onDeleteNotif={handleDeleteNotif}
         onNotifClick={handleNotifClick}
         notifDropdownRef={notifDropdownRef}
         profileTitle={pageInfo.name}
@@ -345,6 +393,7 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
         profileDropdownRef={profileDropdownRef}
         profileMenuItems={myPageProfileMenuItems}
         onLogout={handleLogout}
+        onCreatePost={onCreatePost}
       />
 
       {/* MOBILE BACKDROP OVERLAY */}
@@ -385,6 +434,11 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
           } : {}}
         >
           <div className="card space-y-4">
+            <PortalSidebarBrand
+              homeHref="/staff/mypage/dashboard"
+              ariaLabel="CRIMSON MyPage Home"
+              onNavigate={() => setIsMobileMenuOpen(false)}
+            />
             
             <div className="fb-sidebar-profile">
               <div className="fb-sidebar-profile-inner">
@@ -492,30 +546,12 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
                     <span>Reports</span>
                   </div>
                 </a>
-                <a 
-                  href="/staff/mypage/notifications" 
-                  onClick={(e) => { e.preventDefault(); handleNavigation('notifications'); }}
-                  className={`nav-item ${activeTab === 'notifications' ? 'active btn-nav' : ''}`}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-bell nav-icon"></i>
-                    <span>Notifications</span>
-                  </div>
-                  {unreadNotifCount > 0 && (
-                    <span 
-                      style={{
-                        backgroundColor: '#881337',
-                        color: '#ffffff',
-                        fontSize: '10px',
-                        fontWeight: 700,
-                        padding: '2px 6px',
-                        borderRadius: '9999px'
-                      }}
-                    >
-                      {unreadNotifCount}
-                    </span>
-                  )}
-                </a>
+              </nav>
+            </div>
+
+            <div className="fb-nav-section">
+              <div className="nav-group-title">Page</div>
+              <nav className="space-y-1">
                 <a 
                   href="/staff/mypage/profile" 
                   onClick={(e) => { e.preventDefault(); handleNavigation('profile'); }}
@@ -570,21 +606,25 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
 
         {/* DYNAMIC CENTER CONTENT */}
         <div className="fb-center-track">
-          <div className="mobile-spotlight-slot">
-            <UniversityWideSpotlight role="staff" variant="mobile" />
-          </div>
+          {!hideRightSidebar && (
+            <div className="mobile-spotlight-slot">
+              <UniversityWideSpotlight role="staff" variant="mobile" />
+            </div>
+          )}
           {children}
         </div>
 
         {/* RIGHT SIDEBAR */}
-        <aside className="lg-col-3 space-y-6 hidden lg-block">
-          <UniversityWideSpotlight role="staff" variant="desktop" />
-          <DepartmentPagesSidebarList
-            departments={departments}
-            loadingDepts={loadingDepts}
-            pageBasePath="/staff/page"
-          />
-        </aside>
+        {!hideRightSidebar && (
+          <aside className="lg-col-3 space-y-6 hidden lg-block">
+            <UniversityWideSpotlight role="staff" variant="desktop" />
+            <DepartmentPagesSidebarList
+              departments={departments}
+              loadingDepts={loadingDepts}
+              pageBasePath="/staff/page"
+            />
+          </aside>
+        )}
 
       </div>
 

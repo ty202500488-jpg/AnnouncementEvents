@@ -3,12 +3,10 @@ import { createPortal } from 'react-dom';
 import DashboardLayout from '../../assets/components/DashboardLayout';
 import QRCheckInScanner from '../../assets/components/QRCheckInScanner';
 import {
-  EventPostMeta,
+  PortalFeedPostCard,
   EventPostActionBar,
   EventAttendanceButton,
   EventDetailsModal,
-  PostOwnerActionMenu,
-  ExpandablePostText,
   PostEditDeleteModals,
   CancelRegistrationModal,
   PortalToast,
@@ -201,9 +199,20 @@ export default function MyEvents() {
     }
   };
 
+  const isEventStillActive = (item) => {
+    const raw = item.end_date || item.date;
+    if (!raw) return true;
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return true;
+    if (!item.end_date && d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0) {
+      d.setHours(23, 59, 59, 999);
+    }
+    return d >= new Date();
+  };
+
   const filteredEvents = myEvents.filter(item => {
-    if (statusFilter === 'upcoming') return new Date(item.date) >= new Date();
-    if (statusFilter === 'completed') return new Date(item.date) < new Date();
+    if (statusFilter === 'upcoming') return isEventStillActive(item);
+    if (statusFilter === 'completed') return !isEventStillActive(item);
     return true;
   });
 
@@ -257,7 +266,7 @@ export default function MyEvents() {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             {filteredEvents.map((item) => {
-              const isUpcoming = new Date(item.end_date || item.date) >= new Date();
+              const isUpcoming = isEventStillActive(item);
               const deptName = item.department_name || 'University Office';
               const avatarText = deptName.split(' ').map(w => w[0]).join('').slice(0, 3).toUpperCase();
               const pageId = item.page_id;
@@ -269,159 +278,76 @@ export default function MyEvents() {
               const maxCapacity = item.max_capacity || item.capacity || 'Unlimited';
               const locationText = item.location || 'University Campus';
 
+              const sLower = String(item.registration_status || 'Registered').toLowerCase();
+              const isAttended =
+                sLower === 'attended' ||
+                String(item.user_attendance_status || '').toUpperCase() === 'PRESENT';
+              const badgeLabel = isAttended
+                ? 'Attended'
+                : sLower === 'pending'
+                  ? 'Pending Approval'
+                  : sLower === 'rejected'
+                    ? 'Declined'
+                    : isUpcoming
+                      ? 'Confirmed'
+                      : 'Ended';
+              const badgeBg = isAttended
+                ? '#e6f7ef'
+                : sLower === 'pending'
+                  ? '#fef3c7'
+                  : sLower === 'rejected'
+                    ? '#ffe4e6'
+                    : isUpcoming
+                      ? '#e6f7ef'
+                      : '#f1f5f9';
+              const badgeColor = isAttended
+                ? '#0f8a5f'
+                : sLower === 'pending'
+                  ? '#b45309'
+                  : sLower === 'rejected'
+                    ? '#be123c'
+                    : isUpcoming
+                      ? '#0f8a5f'
+                      : '#475569';
+              const badgeBorder = isAttended
+                ? '#a7e3c8'
+                : sLower === 'pending'
+                  ? '#fde68a'
+                  : sLower === 'rejected'
+                    ? '#fecdd3'
+                    : isUpcoming
+                      ? '#a7e3c8'
+                      : '#e2e8f0';
+
               return (
-                <article 
-                  key={item.id} 
-                  className="card card-interactive" 
-                  style={{ 
-                    padding: '1rem 0', 
-                    borderRadius: '1.25rem',
-                    border: '1px solid var(--slate-200, #e2e8f0)',
-                    backgroundColor: '#ffffff',
-                    boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.04)',
-                    overflow: 'hidden'
-                  }}
-                >
-                  {/* Post Header */}
-                  <div className="my-events-card-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', padding: '0 1rem 0.875rem 1rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
-                      <div 
-                        style={{ 
-                          width: '2.5rem', 
-                          height: '2.5rem', 
-                          borderRadius: '50%', 
-                          background: 'linear-gradient(135deg, #9f1239 0%, #881337 100%)', 
-                          color: '#ffffff', 
-                          display: 'flex', 
-                          alignItems: 'center', 
-                          justifyContent: 'center', 
-                          fontWeight: 800, 
-                          fontSize: '0.8rem',
-                          flexShrink: 0,
-                          overflow: 'hidden'
+                <PortalFeedPostCard
+                  key={item.id}
+                  item={item}
+                  isEvent={true}
+                  deptName={deptName}
+                  avatarUrl={item.page_avatar_url || null}
+                  fallbackCode={avatarText}
+                  canFollow={Boolean(pageId)}
+                  isFollowed={isFollowed}
+                  isTogglingFollow={togglingPageId === pageId}
+                  onToggleFollow={pageId ? () => handleToggleFollow(pageId, isFollowed) : null}
+                  onOpenEventDetails={() => setSelectedEvent(item)}
+                  headerRightExtra={
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                      <span
+                        style={{
+                          fontSize: '0.68rem',
+                          fontWeight: 700,
+                          padding: '0.18rem 0.55rem',
+                          borderRadius: '9999px',
+                          backgroundColor: badgeBg,
+                          color: badgeColor,
+                          border: `1px solid ${badgeBorder}`,
+                          whiteSpace: 'nowrap',
                         }}
                       >
-                        {item.page_avatar_url ? (
-                          <img src={item.page_avatar_url} alt={deptName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                        ) : (
-                          avatarText
-                        )}
-                      </div>
-
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                          <h4 style={{ fontWeight: 700, color: '#16162b', fontSize: '0.9375rem', margin: 0, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {deptName}
-                          </h4>
-                          {pageId && (
-                            <>
-                              <span style={{ color: '#94a3b8', fontSize: '0.75rem' }}>•</span>
-                              <button
-                                type="button"
-                                onClick={() => handleToggleFollow(pageId, isFollowed)}
-                                disabled={togglingPageId === pageId}
-                                style={{
-                                  background: 'none',
-                                  border: 'none',
-                                  padding: 0,
-                                  margin: 0,
-                                  color: '#2563eb',
-                                  fontSize: '0.8125rem',
-                                  fontWeight: 600,
-                                  cursor: 'pointer',
-                                  lineHeight: 1.2
-                                }}
-                                title={isFollowed ? 'Click to unfollow' : 'Click to follow'}
-                              >
-                                {togglingPageId === pageId ? 'Updating...' : isFollowed ? 'Following' : 'Follow'}
-                              </button>
-                            </>
-                          )}
-                          {(() => {
-                            const sLower = String(item.registration_status || 'Registered').toLowerCase();
-                            const isAttended =
-                              sLower === 'attended' ||
-                              String(item.user_attendance_status || '').toUpperCase() === 'PRESENT';
-                            const badgeLabel = isAttended
-                              ? 'Attended'
-                              : sLower === 'pending'
-                                ? 'Pending Approval'
-                                : sLower === 'rejected'
-                                  ? 'Declined'
-                                  : isUpcoming
-                                    ? 'Confirmed'
-                                    : 'Ended';
-                            const badgeBg = isAttended
-                              ? '#e6f7ef'
-                              : sLower === 'pending'
-                                ? '#fef3c7'
-                                : sLower === 'rejected'
-                                  ? '#ffe4e6'
-                                  : isUpcoming
-                                    ? '#e6f7ef'
-                                    : '#f1f5f9';
-                            const badgeColor = isAttended
-                              ? '#0f8a5f'
-                              : sLower === 'pending'
-                                ? '#b45309'
-                                : sLower === 'rejected'
-                                  ? '#be123c'
-                                  : isUpcoming
-                                    ? '#0f8a5f'
-                                    : '#475569';
-                            const badgeBorder = isAttended
-                              ? '#a7e3c8'
-                              : sLower === 'pending'
-                                ? '#fde68a'
-                                : sLower === 'rejected'
-                                  ? '#fecdd3'
-                                  : isUpcoming
-                                    ? '#a7e3c8'
-                                    : '#e2e8f0';
-                            return (
-                              <span
-                                style={{
-                                  fontSize: '0.625rem',
-                                  fontWeight: 600,
-                                  padding: '0.1rem 0.4rem',
-                                  borderRadius: '9999px',
-                                  backgroundColor: badgeBg,
-                                  color: badgeColor,
-                                  border: `1px solid ${badgeBorder}`
-                                }}
-                              >
-                                {badgeLabel}
-                              </span>
-                            );
-                          })()}
-                        </div>
-                        <div style={{ fontSize: '0.775rem', color: '#64748b', marginTop: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-                          <EventPostMeta
-                            registeredCount={currentRegistered}
-                            capacity={item.max_capacity || item.capacity}
-                            createdAt={item.created_at}
-                            audience={item.audience}
-                            requiresRegistration={item.requires_registration !== false}
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="my-events-card-header-actions" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
-                      {item.is_owner && (
-                        <PostOwnerActionMenu
-                          isOpen={activeMenuKey === (item.id || item.event_id)}
-                          onToggle={() => {
-                            const key = item.id || item.event_id;
-                            setActiveMenuKey((prev) => (prev === key ? null : key));
-                          }}
-                          onEdit={() => handleOpenEditPost(item)}
-                          onDelete={() => {
-                            setDeletingPost(item);
-                            setActiveMenuKey(null);
-                          }}
-                        />
-                      )}
+                        {badgeLabel}
+                      </span>
                       <EventAttendanceButton
                         isRegistered={Boolean(item.is_registered)}
                         registrationStatus={item.registration_status || 'Registered'}
@@ -437,85 +363,41 @@ export default function MyEvents() {
                         }
                       />
                     </div>
-                  </div>
-
-                  {/* Post Content & Media (click to open full event details & unregister) */}
-                  <div
-                    onClick={() => setSelectedEvent(item)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setSelectedEvent(item);
-                      }
-                    }}
-                    style={{ padding: postImage ? '0.25rem 1rem 0.75rem 1rem' : '0.5rem 1rem 1rem 1rem', cursor: 'pointer' }}
-                  >
-                    <h3 style={{ fontWeight: 800, color: '#16162b', fontSize: postImage ? '1.0625rem' : '1.125rem', lineHeight: 1.35, margin: 0, ...(postImage ? {} : { textTransform: 'uppercase', letterSpacing: '0.01em' }) }}>
-                      {item.title}
-                    </h3>
-                    <ExpandablePostText
-                      text={item.description}
-                      style={{ color: '#475569', fontSize: postImage ? '0.9rem' : '0.9375rem', lineHeight: postImage ? 1.5 : 1.6, margin: postImage ? '0.4rem 0 0 0' : '0.75rem 0 0 0' }}
-                    />
-                  </div>
-                  {postImage && (
-                    <div
-                      onClick={() => setSelectedEvent(item)}
-                      style={{
-                        backgroundColor: '#0f172a',
-                        width: '100%',
-                        maxHeight: '450px',
-                        overflow: 'hidden',
-                        display: 'flex',
-                        justifyContent: 'center',
-                        alignItems: 'center',
-                        position: 'relative',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      <img
-                        src={postImage}
-                        alt={item.title}
-                        style={{ width: '100%', height: 'auto', objectFit: 'cover' }}
-                      />
-                    </div>
-                  )}
-
-                  {/* Inline Action Bar (Attendance / Unregister / Resubmit) */}
-                  <EventPostActionBar
-                    isRegistered={Boolean(item.is_registered)}
-                    registrationStatus={item.registration_status || 'Registered'}
-                    rejectionReason={item.rejection_reason}
-                    requiresRegistration={item.requires_registration !== false}
-                    registeredCount={currentRegistered}
-                    capacity={item.max_capacity || item.capacity}
-                    attendanceStatus={item.attendance_status}
-                    attendanceOpenTime={item.attendance_open_time}
-                    attendanceCloseTime={item.attendance_close_time}
-                    userAttendanceStatus={item.user_attendance_status}
-                    userCheckinTime={item.user_checkin_time}
-                    onToggleRegister={
-                      isUpcoming
-                        ? () => {
-                            if (String(item.registration_status || '').toLowerCase() === 'rejected') {
-                              setRegisteringModalEvent(item);
-                            } else {
-                              handleCancelRegistration(item);
+                  }
+                  actionBar={
+                    <EventPostActionBar
+                      isRegistered={Boolean(item.is_registered)}
+                      registrationStatus={item.registration_status || 'Registered'}
+                      rejectionReason={item.rejection_reason}
+                      requiresRegistration={item.requires_registration !== false}
+                      registeredCount={currentRegistered}
+                      capacity={item.max_capacity || item.capacity}
+                      attendanceStatus={item.attendance_status}
+                      attendanceOpenTime={item.attendance_open_time}
+                      attendanceCloseTime={item.attendance_close_time}
+                      userAttendanceStatus={item.user_attendance_status}
+                      userCheckinTime={item.user_checkin_time}
+                      onToggleRegister={
+                        isUpcoming
+                          ? () => {
+                              if (String(item.registration_status || '').toLowerCase() === 'rejected') {
+                                setRegisteringModalEvent(item);
+                              } else {
+                                handleCancelRegistration(item);
+                              }
                             }
-                          }
-                        : null
-                    }
-                    onScanAttendance={
-                      item.is_registered && item.attendance_status === 'ACTIVE'
-                        ? () => setScannerEvent(item)
-                        : null
-                    }
-                    hideRegisterAction
-                    hideAttendanceAction
-                  />
-                </article>
+                          : null
+                      }
+                      onScanAttendance={
+                        item.is_registered && item.attendance_status === 'ACTIVE'
+                          ? () => setScannerEvent(item)
+                          : null
+                      }
+                      hideRegisterAction
+                      hideAttendanceAction
+                    />
+                  }
+                />
               );
             })}
           </div>

@@ -15,7 +15,8 @@ async function getUserManagedPages(userId) {
         `SELECT DISTINCT p.page_id
          FROM pages p
          LEFT JOIN page_members pm ON p.page_id = pm.page_id AND pm.user_id = $1 AND LOWER(pm.status) = 'active'
-         WHERE p.created_by = $1 OR pm.user_id = $1`,
+         WHERE (p.created_by = $1 OR pm.user_id = $1)
+           AND LOWER(COALESCE(p.status, 'pending')) IN ('approved', 'active')`,
         [userId]
     );
     return pageRes.rows.map(r => r.page_id);
@@ -27,8 +28,15 @@ router.get('/registrations/summary', async (req, res) => {
         const user = await assertStaffOrAdmin(req, res);
         if (!user) return;
 
+        const isAdmin = String(user.role_name || '').toLowerCase() === 'admin';
         const managedPageIds = await getUserManagedPages(user.user_id);
         if (managedPageIds.length === 0) {
+            if (!isAdmin) {
+                return res.status(403).json({
+                    code: 'NO_ASSIGNED_PAGE',
+                    message: 'Access denied. You do not have an active assigned page.'
+                });
+            }
             return res.status(200).json({
                 total_registrations: 0,
                 total_events_with_registrations: 0,
@@ -64,8 +72,15 @@ router.get('/registrations/events', async (req, res) => {
         const user = await assertStaffOrAdmin(req, res);
         if (!user) return;
 
+        const isAdmin = String(user.role_name || '').toLowerCase() === 'admin';
         const managedPageIds = await getUserManagedPages(user.user_id);
         if (managedPageIds.length === 0) {
+            if (!isAdmin) {
+                return res.status(403).json({
+                    code: 'NO_ASSIGNED_PAGE',
+                    message: 'Access denied. You do not have an active assigned page.'
+                });
+            }
             return res.status(200).json({ events: [] });
         }
 

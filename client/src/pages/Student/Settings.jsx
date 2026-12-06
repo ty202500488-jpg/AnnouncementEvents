@@ -6,7 +6,10 @@ import '../styles/Profile.css';
 import '../styles/Settings.css';
 
 export default function Settings() {
-  const [activeTab, setActiveTab] = useState('account');
+  const [activeTab, setActiveTab] = useState(() => {
+    const tabParam = new URLSearchParams(window.location.search).get('tab');
+    return ['account', 'notifications', 'security', 'support'].includes(tabParam) ? tabParam : 'account';
+  });
   const [feedback, setFeedback] = useState({ success: '', error: '' });
 
   // Read-only student profile

@@ -345,9 +345,9 @@ export default function AdminProfile() {
           </div>
         </section>
 
-        {/* 2-COLUMN BODY (Matched to Staff MyPageProfile) */}
-        <main className="fb-main-container">
-          <div className="fb-body-grid">
+        {/* SINGLE-COLUMN CENTERED BODY (Matched to PageView & MyPageProfile) */}
+        <main className="fb-main-container" style={{ maxWidth: '1040px', margin: '1.25rem auto 2.5rem auto', padding: '0 1.25rem' }}>
+          <div className="fb-body-grid" style={{ gridTemplateColumns: 'minmax(0, 760px)', justifyContent: 'center' }}>
             <div className="fb-feed-col">
               {activeTab === 'about' ? (
                 <article className="fb-card">
@@ -416,32 +416,6 @@ export default function AdminProfile() {
               )}
             </div>
 
-            {/* Right Sidebar About Card (Matched to PageView) */}
-            <aside className="fb-sidebar-col">
-              <div className="fb-card">
-                <h3 className="fb-card-title">
-                  <i className="fa-solid fa-circle-info"></i>
-                  About
-                </h3>
-                <p className="fb-about-description">{user.bio}</p>
-                <ul className="fb-about-list">
-                  <li className="fb-about-item">
-                    <i className="fa-solid fa-certificate"></i>
-                    <div>
-                      <span className="fb-about-label">Page Type</span>
-                      <span>Official Page</span>
-                    </div>
-                  </li>
-                  <li className="fb-about-item">
-                    <i className="fa-solid fa-shield-halved"></i>
-                    <div>
-                      <span className="fb-about-label">Visibility</span>
-                      <span>Public Verified Campus Page</span>
-                    </div>
-                  </li>
-                </ul>
-              </div>
-            </aside>
           </div>
         </main>
 

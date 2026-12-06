@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import logo from '../images/wmsu-logo.png';
+import { PostPageAvatar } from './PortalShellElements';
 import '../../pages/styles/UniversityWideSpotlight.css';
 import { formatPostTimestamp } from '../../utils/dateUtils';
 
@@ -70,101 +71,111 @@ function SpotlightDetailModal({ item, onClose, onNavigateToPage }) {
 
   const isEvent = item.post_type === 'event';
   const showPhoto = Boolean(item.image_url) && !heroImgFailed;
+  const pageName = item.page_name || 'University Office';
+  const categoryLabel = item.category_name || item.category || 'General';
+  const bodyText = item.content || item.description;
 
   return createPortal(
     <div className="uw-modal-overlay" role="dialog" aria-modal="true" aria-label={item.title} onClick={onClose}>
       <div className="uw-modal-dialog" onClick={(e) => e.stopPropagation()}>
+        {/* Header: Author Identity + Metadata + Type Pill + Close (matches Feed Post Card hierarchy) */}
         <div className="uw-modal-topbar">
-          <div className="uw-modal-badges">
-            <span className="uw-modal-badge-primary">
-              <span className="uw-spotlight-dot" aria-hidden="true"></span>
-              University-Wide
-            </span>
-            <span className="uw-modal-badge-type">
-              {isEvent ? 'Event' : 'Announcement'}
-            </span>
-          </div>
-          <button type="button" className="uw-modal-close" onClick={onClose} aria-label="Close spotlight details">
-            <i className="fa-solid fa-xmark"></i>
-          </button>
-        </div>
-
-        <div className="uw-modal-scroll">
-          {showPhoto ? (
-            <div className="uw-modal-hero">
-              <img src={item.image_url} alt={item.title} onError={() => setHeroImgFailed(true)} />
-            </div>
-          ) : (
-            <div className="uw-modal-hero-logo">
-              <div className="uw-spotlight-logo-ring">
-                <img src={logo} alt="WMSU Logo" className="uw-spotlight-logo-img" />
-              </div>
-            </div>
-          )}
-
-          <div className="uw-modal-body">
-            <h2 className="uw-modal-title">{item.title}</h2>
-
-            <p className="uw-modal-text">{item.content || item.description}</p>
-
-            {isEvent && (
-              <div className="uw-modal-event-box">
-                <div>
-                  <strong>Event Date:</strong>
-                  <div>{formatReadableDate(item.event_date, false)}</div>
-                </div>
-                <div>
-                  <strong>Location:</strong>
-                  <div>{item.location || item.venue || 'WMSU Main Campus'}</div>
-                </div>
-                <div>
-                  <strong>Registration:</strong>
-                  <div>
-                    {item.registered_count ?? 0} / {item.capacity || 'Unlimited'}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            <div className="uw-modal-meta-row">
-              <span className="uw-modal-meta-item">
+          <div className="uw-modal-author">
+            <PostPageAvatar
+              avatarUrl={item.page_avatar_url}
+              label={pageName}
+              fallbackCode={item.code}
+              size="2.65rem"
+            />
+            <div className="uw-modal-author-info">
+              <div className="uw-modal-author-row">
                 {item.page_id ? (
                   <button
                     type="button"
+                    className="uw-modal-author-name is-clickable"
                     onClick={() => onNavigateToPage(item.page_id)}
-                    title={`Visit ${item.page_name || 'Page'}`}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.35rem',
-                      background: 'none',
-                      border: 'none',
-                      padding: 0,
-                      color: '#b91c1c',
-                      fontWeight: 700,
-                      fontSize: 'inherit',
-                      fontFamily: 'inherit',
-                      cursor: 'pointer',
-                    }}
+                    title={`Visit ${pageName}`}
                   >
-                    <span>{item.page_name || 'University Office'}</span>
-                    <i className="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" style={{ fontSize: '0.78rem' }}></i>
+                    {pageName}
                   </button>
                 ) : (
-                  <strong style={{ color: '#b91c1c', fontWeight: 700 }}>{item.page_name || 'University Office'}</strong>
+                  <span className="uw-modal-author-name">{pageName}</span>
                 )}
-              </span>
-              <span className="uw-modal-meta-item">
-                <span aria-hidden="true" style={{ color: '#94a3b8' }}>•</span>
-                {formatPostTimestamp(item.published_at || item.created_at)}
-              </span>
-              {item.expires_at && (
-                <span className="uw-modal-meta-item">
-                  <i className="fa-solid fa-hourglass-half" style={{ color: '#800020' }}></i>
-                  Active until {formatReadableDate(item.expires_at, true)}
-                </span>
-              )}
+              </div>
+              <div className="uw-modal-submeta">
+                <span>{formatPostTimestamp(item.published_at || item.created_at)}</span>
+                <span className="uw-modal-meta-dot" aria-hidden="true">•</span>
+                <i className="fa-solid fa-earth-americas" aria-label="University-wide audience" title="University-wide"></i>
+                <span className="uw-modal-meta-dot" aria-hidden="true">•</span>
+                <span className="uw-modal-category">{categoryLabel}</span>
+              </div>
             </div>
+          </div>
+
+          <div className="uw-modal-topbar-right">
+            <span className={`uw-modal-badge-type ${isEvent ? 'is-event' : 'is-announcement'}`}>
+              <i className={isEvent ? 'fa-regular fa-calendar' : 'fa-solid fa-bullhorn'} aria-hidden="true"></i>
+              <span>{isEvent ? 'Event' : 'Announcement'}</span>
+            </span>
+            <button type="button" className="uw-modal-close" onClick={onClose} aria-label="Close spotlight details">
+              <i className="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+        </div>
+
+        {/* Body: Title -> Description -> Optional Photo -> Structured Metadata Strip */}
+        <div className="uw-modal-scroll">
+          <div className="uw-modal-body">
+            <div className="uw-modal-copy-block">
+              <h2 className="uw-modal-title">{item.title}</h2>
+              {bodyText && <p className="uw-modal-text">{bodyText}</p>}
+            </div>
+
+            {showPhoto && (
+              <div className="uw-modal-hero">
+                <img src={item.image_url} alt={item.title} onError={() => setHeroImgFailed(true)} />
+              </div>
+            )}
+
+            {(isEvent || item.expires_at || item.page_id) && (
+              <div className="uw-modal-info-strip">
+                <div className="uw-modal-strip-items">
+                  {isEvent && (
+                    <>
+                      <span className="uw-modal-strip-item">
+                        <i className="fa-regular fa-calendar" style={{ color: '#881337' }} aria-hidden="true"></i>
+                        <span>{formatReadableDate(item.event_date, true)}</span>
+                      </span>
+                      <span className="uw-modal-strip-item">
+                        <i className="fa-solid fa-location-dot" style={{ color: '#881337' }} aria-hidden="true"></i>
+                        <span>{item.location || item.venue || 'WMSU Main Campus'}</span>
+                      </span>
+                      <span className="uw-modal-strip-item">
+                        <i className="fa-solid fa-users" style={{ color: '#2563eb' }} aria-hidden="true"></i>
+                        <span>{item.registered_count ?? 0} / {item.capacity || 'Unlimited'} Slots</span>
+                      </span>
+                    </>
+                  )}
+                  {item.expires_at && (
+                    <span className="uw-modal-strip-item">
+                      <i className="fa-solid fa-hourglass-half" style={{ color: '#881337' }} aria-hidden="true"></i>
+                      <span>Active until {formatReadableDate(item.expires_at, true)}</span>
+                    </span>
+                  )}
+                </div>
+
+                {item.page_id && (
+                  <button
+                    type="button"
+                    className="uw-modal-strip-cta"
+                    onClick={() => onNavigateToPage(item.page_id)}
+                  >
+                    <span>Visit Page</span>
+                    <i className="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -265,7 +276,7 @@ export default function UniversityWideSpotlight({ role = 'student', variant = 'd
             <div className="uw-spotlight-header">
               <div className="uw-spotlight-heading">
                 <span className="uw-spotlight-dot" aria-hidden="true"></span>
-                <span>University-Wide</span>
+                <span>Crimson Spotlight</span>
               </div>
               <span className="uw-spotlight-counter">0 Active</span>
             </div>
@@ -372,7 +383,7 @@ export default function UniversityWideSpotlight({ role = 'student', variant = 'd
                       <div className="uw-mobile-top-row">
                         <span className="uw-mobile-badge">
                           <span className="uw-spotlight-dot" aria-hidden="true"></span>
-                          University-Wide
+                          Crimson Spotlight
                         </span>
                       </div>
                       <h4 className="uw-mobile-title">{slideItem.title}</h4>
@@ -428,7 +439,7 @@ export default function UniversityWideSpotlight({ role = 'student', variant = 'd
         <div className="uw-spotlight-header">
           <div className="uw-spotlight-heading">
             <span className="uw-spotlight-dot" aria-hidden="true"></span>
-            <span>University-Wide</span>
+            <span>Crimson Spotlight</span>
           </div>
           {activeItems.length > 1 && (
             <span className="uw-spotlight-counter">

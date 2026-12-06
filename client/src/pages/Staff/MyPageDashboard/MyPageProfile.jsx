@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import '../../styles/PageView.css';
 import '../../styles/StudentDashboard.css';
+import StaffDashboardLayout from '../../../assets/components/StaffDashboardLayout';
+import MyPageDashboardLayout from '../../../assets/components/MyPageDashboardLayout';
 import { PortalNavbar, PortalMobileBottomNav, PortalToast, buildPortalProfileMenuItems, EventPostMeta, EventPostActionBar, EventViewRegistrationsButton, PostAudienceBadge, getInitials, ExpandablePostText, PostApprovalNotice, getPostApprovalState } from '../../../assets/components/PortalShellElements';
 import EventRegistrationsManagerModal from '../../../assets/components/EventRegistrationsManagerModal';
 import PostComposerModal from '../../../assets/components/PostComposerModal';
@@ -464,7 +466,7 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
 
   const navbarBlock = (
     <div
-      className="student-dashboard-wrapper fb-shell-layout"
+      className="student-dashboard-wrapper fb-shell-layout fb-standalone-navbar"
       style={{
         width: '100%',
         minHeight: '72px',
@@ -515,16 +517,29 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
     </div>
   );
 
+  const wrapWithLayout = (content) =>
+    fromStaffDashboard ? (
+      <StaffDashboardLayout activePage="mypage" hideRightSidebar>
+        {content}
+      </StaffDashboardLayout>
+    ) : (
+      <MyPageDashboardLayout
+        activeTab="profile"
+        hideRightSidebar
+        onSwitchToStaffDashboard={onSwitchToStaffDashboard}
+        onCreatePost={handleOpenCreatePost}
+      >
+        {content}
+      </MyPageDashboardLayout>
+    );
+
   if (loading) {
-    return (
-      <div className="pageview-wrapper">
-        {navbarBlock}
-        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '3rem' }}>
-          <p style={{ color: '#7B0D1E', fontWeight: 600, fontSize: '1.1rem' }}>
-            <i className="fa-solid fa-spinner fa-spin" style={{ marginRight: '0.5rem' }}></i>
-            Loading Page Profile...
-          </p>
-        </div>
+    return wrapWithLayout(
+      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '4rem 1.5rem' }}>
+        <p style={{ color: '#7B0D1E', fontWeight: 600, fontSize: '1rem', margin: 0 }}>
+          <i className="fa-solid fa-spinner fa-spin" style={{ marginRight: '0.5rem' }}></i>
+          Loading Page Profile...
+        </p>
       </div>
     );
   }
@@ -536,23 +551,17 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
   if (activeTab === 'announcements') filteredPosts = announcementsList;
   else if (activeTab === 'events') filteredPosts = eventsList;
 
-  return (
-    <div className="pageview-wrapper">
-      <style>{`
-        @media (min-width: 1024px) {
-          .mobile-bottom-nav {
-            display: none !important;
-          }
-        }
-      `}</style>
+  const profileBody = (
+    <div style={{ width: '100%', display: 'flex', flexDirection: 'column' }}>
       <PortalToast toast={toast} onClose={() => setToast(null)} />
-      {/* 1. TOP NAVIGATION BAR (Same as MyPage Navbar) */}
-      {navbarBlock}
 
-      {/* 2. PAGEVIEW HERO COVER & PROFILE SECTION */}
+      {/* 1. FULL-BLEED PAGEVIEW HERO COVER & PROFILE SECTION */}
       <section className="fb-cover-container">
-        <div className="fb-cover-inner">
-          <div className="fb-cover-banner">
+        <div className="fb-cover-inner" style={{ maxWidth: '1040px', padding: '0 1.25rem' }}>
+          <div
+            className="fb-cover-banner"
+            style={{ height: '260px', borderRadius: '0 0 0.75rem 0.75rem' }}
+          >
             {pageData?.coverUrl ? (
               <img src={pageData.coverUrl} alt={`${pageName} Cover`} />
             ) : (
@@ -588,41 +597,35 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
             </div>
 
             <div className="fb-actions-group">
-              <button
-                type="button"
-                onClick={handleOpenCreatePost}
-                className="btn-fb btn-fb-primary"
-                title={!isPageApproved ? 'Your page must be approved by an Admin before posting' : undefined}
-                style={!isPageApproved ? { opacity: 0.65, cursor: 'not-allowed' } : undefined}
-              >
-                <i className="fa-solid fa-plus"></i>
-                <span>Create Post</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsEditingPage(true)}
-                className="btn-fb btn-fb-secondary"
-              >
-                <i className="fa-solid fa-pen-to-square"></i>
-                <span>Edit Profile</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('/staff/mypage/dashboard')}
-                className="btn-fb btn-fb-secondary"
-              >
-                {fromStaffDashboard ? (
-                  <>
-                    <i className="fa-solid fa-repeat"></i>
-                    <span>Switch Now</span>
-                  </>
+              {fromStaffDashboard ? (
+                isPageApproved ? (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/staff/mypage/dashboard')}
+                    className="btn-fb btn-fb-primary"
+                  >
+                    <i className="fa-solid fa-right-left"></i>
+                    <span>Switch to MyPage</span>
+                  </button>
                 ) : (
-                  <>
-                    <i className="fa-solid fa-arrow-left"></i>
-                    <span>Back to Feed</span>
-                  </>
-                )}
-              </button>
+                  <span
+                    className="btn-fb btn-fb-secondary"
+                    style={{ cursor: 'default', color: '#b45309', backgroundColor: '#fef3c7', borderColor: '#fde68a' }}
+                  >
+                    <i className="fa-solid fa-clock"></i>
+                    <span>Pending Approval</span>
+                  </span>
+                )
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsEditingPage(true)}
+                  className="btn-fb btn-fb-secondary"
+                >
+                  <i className="fa-solid fa-pen-to-square"></i>
+                  <span>Edit Profile</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -667,9 +670,15 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
         </div>
       </section>
 
-      {/* 3. PAGEVIEW 2-COLUMN BODY (NO LEFT/RIGHT DASHBOARD SIDEBARS) */}
-      <main className="fb-main-container">
-        <div className="fb-body-grid">
+      {/* 2. PAGEVIEW BODY */}
+      <main
+        className="fb-main-container"
+        style={{ maxWidth: '1040px', margin: '1.25rem auto 2.5rem auto', padding: '0 1.25rem' }}
+      >
+        <div
+          className="fb-body-grid"
+          style={{ gridTemplateColumns: 'minmax(0, 760px)', justifyContent: 'center' }}
+        >
           <div className="fb-feed-col" ref={menuRef}>
             {activeTab === 'about' ? (
               <article className="fb-card">
@@ -802,32 +811,33 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', position: 'relative', flexShrink: 0 }}>
-                        <button
-                          type="button"
-                          aria-label="Post options"
-                          title="More options"
-                          onClick={() => setActiveMenuId((prev) => (prev === postId ? null : postId))}
-                          style={{
-                            background: 'transparent',
-                            border: 'none',
-                            color: '#16162b',
-                            cursor: 'pointer',
-                            padding: '0.25rem',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}
-                        >
-                          <i className="fa-solid fa-ellipsis-vertical" style={{ fontSize: '1rem' }}></i>
-                        </button>
-
-                        {activeMenuId === postId && (
-                          <div
+                      {!fromStaffDashboard && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', position: 'relative', flexShrink: 0 }}>
+                          <button
+                            type="button"
+                            aria-label="Post options"
+                            title="More options"
+                            onClick={() => setActiveMenuId((prev) => (prev === postId ? null : postId))}
                             style={{
-                              position: 'absolute',
-                              top: 'calc(100% + 0.25rem)',
-                              right: 0,
+                              background: 'transparent',
+                              border: 'none',
+                              color: '#16162b',
+                              cursor: 'pointer',
+                              padding: '0.25rem',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            <i className="fa-solid fa-ellipsis-vertical" style={{ fontSize: '1rem' }}></i>
+                          </button>
+
+                          {activeMenuId === postId && (
+                            <div
+                              style={{
+                                position: 'absolute',
+                                top: 'calc(100% + 0.25rem)',
+                                right: 0,
                               minWidth: '140px',
                               backgroundColor: '#ffffff',
                               border: '1px solid #e2e8f0',
@@ -886,7 +896,8 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
                             </button>
                           </div>
                         )}
-                      </div>
+                        </div>
+                      )}
                     </div>
 
                     <div style={{ padding: postImage ? '0.25rem 1rem 0.75rem 1rem' : '0.5rem 1rem 1rem 1rem' }}>
@@ -931,6 +942,7 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
                         pendingCount={item.pending_registration_count || 0}
                         isOwner={true}
                         onViewRegistrations={() => setViewingRegistrationsEvent(item)}
+                        hideViewRegistrations
                       />
                     )}
                   </article>
@@ -939,62 +951,6 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
             )}
           </div>
 
-          <aside className="fb-sidebar-col">
-            <div className="fb-card">
-              <h3 className="fb-card-title">
-                <i className="fa-solid fa-circle-info"></i>
-                About
-              </h3>
-              <p className="fb-about-description">{pageDescription}</p>
-              <ul className="fb-about-list">
-                <li className="fb-about-item">
-                  <i className="fa-solid fa-building"></i>
-                  <div>
-                    <span className="fb-about-label">Category</span>
-                    <span>{pageCategory}</span>
-                  </div>
-                </li>
-                <li className="fb-about-item">
-                  <i className="fa-solid fa-shield-halved"></i>
-                  <div>
-                    <span className="fb-about-label">Visibility</span>
-                    <span>Public Verified Campus Page</span>
-                  </div>
-                </li>
-                <li className="fb-about-item">
-                  <i className="fa-solid fa-circle-check"></i>
-                  <div>
-                    <span className="fb-about-label">Status</span>
-                    <span>{pageData?.approvalStatus || 'Approved'} • {pageData?.pageStatus || 'Active'}</span>
-                  </div>
-                </li>
-                <li className="fb-about-item">
-                  <i className="fa-solid fa-users"></i>
-                  <div>
-                    <span className="fb-about-label">Followers</span>
-                    <span>{pageData?.followersCount || 0} students and staff</span>
-                  </div>
-                </li>
-              </ul>
-            </div>
-
-            <div className="fb-card" style={{ backgroundColor: '#f8fafc' }}>
-              <h3 className="fb-card-title">
-                <i className="fa-solid fa-chart-simple"></i>
-                Page Insights
-              </h3>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', textAlign: 'center' }}>
-                <div style={{ padding: '0.75rem', background: '#fff', borderRadius: '0.5rem', border: '1px solid #e2e8f0' }}>
-                  <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#7B0D1E' }}>{pageData?.followersCount || 0}</div>
-                  <div style={{ fontSize: '0.7rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>Followers</div>
-                </div>
-                <div style={{ padding: '0.75rem', background: '#fff', borderRadius: '0.5rem', border: '1px solid #e2e8f0' }}>
-                  <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a' }}>{posts.length}</div>
-                  <div style={{ fontSize: '0.7rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>Total Posts</div>
-                </div>
-              </div>
-            </div>
-          </aside>
         </div>
       </main>
 
@@ -1242,12 +1198,8 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
         </div>
       )}
 
-      {/* MOBILE BOTTOM NAVIGATION BAR */}
-      <PortalMobileBottomNav
-        context={fromStaffDashboard ? 'staff' : 'mypage'}
-        activePage={fromStaffDashboard ? 'mypage' : 'profile'}
-        unreadNotifCount={unreadNotifCount}
-      />
     </div>
   );
+
+  return wrapWithLayout(profileBody);
 }

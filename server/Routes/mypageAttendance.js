@@ -146,7 +146,13 @@ const authorizeStaffForEvent = async (req, res, next) => {
              LEFT JOIN page_members pm ON pg.page_id = pm.page_id AND pm.user_id = $2 AND LOWER(pm.status) = 'active'
              WHERE p.post_id = $1 AND p.post_type = 'event'
                AND LOWER(p.moderation_status) = 'approved'
-               AND (pg.created_by = $2 OR pm.user_id = $2 OR $3 = 'admin')`,
+               AND (
+                   $3 = 'admin'
+                   OR (
+                       (pg.created_by = $2 OR pm.user_id = $2)
+                       AND LOWER(COALESCE(pg.status, 'pending')) IN ('approved', 'active')
+                   )
+               )`,
             [eventId, userId, String(req.user.role_name || '').toLowerCase()]
         );
 
@@ -185,6 +191,25 @@ router.get('/geofence-config', authenticateToken, (req, res) => {
 // Get Authorized Events for Staff
 router.get('/events', requireStaffOrAdmin, async (req, res) => {
     try {
+        const isAdmin = String(req.user.role_name || '').toLowerCase() === 'admin';
+        if (!isAdmin) {
+            const pageCheck = await pool.query(
+                `SELECT p.page_id
+                 FROM pages p
+                 LEFT JOIN page_members pm ON p.page_id = pm.page_id AND pm.user_id = $1 AND LOWER(pm.status) = 'active'
+                 WHERE (p.created_by = $1 OR pm.user_id = $1)
+                   AND LOWER(COALESCE(p.status, 'pending')) IN ('approved', 'active')
+                 LIMIT 1`,
+                [req.user.id]
+            );
+            if (pageCheck.rows.length === 0) {
+                return res.status(403).json({
+                    code: 'NO_ASSIGNED_PAGE',
+                    message: 'Access denied. You do not have an active assigned page.'
+                });
+            }
+        }
+
         const activeAyId = await getActiveAcademicYearId(pool);
         const { rows } = await pool.query(
             `SELECT DISTINCT p.post_id AS id,
@@ -200,6 +225,7 @@ router.get('/events', requireStaffOrAdmin, async (req, res) => {
                AND p.is_archived = FALSE
                AND LOWER(p.moderation_status) = 'approved'
                AND ($2::int IS NULL OR p.academic_year_id = $2)
+               AND LOWER(COALESCE(pg.status, 'pending')) IN ('approved', 'active')
                AND (pg.created_by = $1 OR pm.user_id = $1)
              ORDER BY ed.event_date DESC`,
             [req.user.id, activeAyId]
@@ -790,6 +816,7 @@ router.put('/records/:recordId/correct', requireStaffOrAdmin, async (req, res) =
                     er.event_post_id,
                     p.page_id,
                     pg.created_by AS page_created_by,
+                    pg.status AS page_status,
                     EXISTS(
                         SELECT 1 FROM page_members pm
                         WHERE pm.page_id = p.page_id AND pm.user_id = $2 AND LOWER(pm.status) = 'active'
@@ -807,7 +834,10 @@ router.put('/records/:recordId/correct', requireStaffOrAdmin, async (req, res) =
 
         const oldRecord = existingRes.rows[0];
         const isAdmin = String(req.user.role_name || '').toLowerCase() === 'admin';
-        const isEventStaff = isAdmin || Number(oldRecord.page_created_by) === Number(userId) || Boolean(oldRecord.is_page_member);
+        const isPageApproved = ['approved', 'active'].includes(String(oldRecord.page_status || '').toLowerCase());
+        const isEventStaff =
+            isAdmin ||
+            (isPageApproved && (Number(oldRecord.page_created_by) === Number(userId) || Boolean(oldRecord.is_page_member)));
 
         if (!isEventStaff) {
             await logAudit(req, {

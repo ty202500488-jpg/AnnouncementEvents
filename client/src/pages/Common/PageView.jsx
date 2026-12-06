@@ -1,7 +1,10 @@
-﻿import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import '../styles/PageView.css';
 import '../styles/StudentDashboard.css';
+import AdminLayout from '../../assets/components/AdminLayout';
+import DashboardLayout from '../../assets/components/DashboardLayout';
+import StaffDashboardLayout from '../../assets/components/StaffDashboardLayout';
 import { PortalNavbar, PortalMobileBottomNav, buildPortalProfileMenuItems, EventPostMeta, EventPostActionBar, EventDetailsModal, EventRegisterButton, EventViewRegistrationsButton, PostAudienceBadge, getInitials, applyEventRegistrationUpdate, ExpandablePostText } from '../../assets/components/PortalShellElements';
 import EventRegistrationModal from '../../assets/components/EventRegistrationModal';
 import EventRegistrationsManagerModal from '../../assets/components/EventRegistrationsManagerModal';
@@ -512,30 +515,64 @@ export default function PageView({ role = 'guest' }) {
     }
   };
 
+  const effectiveShellRole = userRole !== 'guest' ? userRole : role;
+  const usePortalShell =
+    effectiveShellRole === 'student' ||
+    effectiveShellRole === 'staff' ||
+    effectiveShellRole === 'admin';
+  const wrapWithPortalShell = (content) => {
+    if (effectiveShellRole === 'admin') {
+      return <AdminLayout fullBleed>{content}</AdminLayout>;
+    }
+    if (effectiveShellRole === 'staff') {
+      return <StaffDashboardLayout activePage="" hideRightSidebar>{content}</StaffDashboardLayout>;
+    }
+    if (effectiveShellRole === 'student') {
+      return <DashboardLayout activePage="" hideRightSidebar>{content}</DashboardLayout>;
+    }
+    return content;
+  };
+
   if (loading) {
+    if (usePortalShell) {
+      return wrapWithPortalShell(
+        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '4rem 1.5rem' }}>
+          <p style={{ color: '#7B0D1E', fontWeight: 600, fontSize: '1rem', margin: 0 }}>
+            <i className="fa-solid fa-spinner fa-spin" style={{ marginRight: '0.5rem' }}></i>
+            Loading page...
+          </p>
+        </div>
+      );
+    }
     return (
       <div className="pageview-wrapper" style={{ alignItems: 'center', justifyContent: 'center' }}>
         <p style={{ color: '#7B0D1E', fontWeight: 600, fontSize: '1.1rem' }}>
           <i className="fa-solid fa-spinner fa-spin" style={{ marginRight: '0.5rem' }}></i>
-          Loading Facebook page view...
+          Loading page...
         </p>
       </div>
     );
   }
 
   if (error || !page) {
+    const errorCard = (
+      <div style={{ textAlign: 'center', maxWidth: '420px', background: '#fff', padding: '2rem', borderRadius: '1rem', border: '1px solid #e2e8f0', margin: '2rem auto' }}>
+        <i className="fa-solid fa-circle-exclamation" style={{ fontSize: '2.5rem', color: '#e11d48', marginBottom: '1rem' }}></i>
+        <h3 style={{ margin: '0 0 0.5rem 0', color: '#0f172a' }}>Page Not Found</h3>
+        <p style={{ color: '#64748b', fontSize: '0.875rem', marginBottom: '1.5rem' }}>
+          {error || 'This campus page does not exist or has been removed.'}
+        </p>
+        <button onClick={handleGoBack} className="btn-fb btn-fb-primary" style={{ width: '100%' }}>
+          Return to Dashboard
+        </button>
+      </div>
+    );
+    if (usePortalShell) {
+      return wrapWithPortalShell(errorCard);
+    }
     return (
       <div className="pageview-wrapper" style={{ alignItems: 'center', justifyContent: 'center', padding: '2rem' }}>
-        <div style={{ textAlign: 'center', maxWidth: '420px', background: '#fff', padding: '2rem', borderRadius: '1rem', border: '1px solid #e2e8f0' }}>
-          <i className="fa-solid fa-circle-exclamation" style={{ fontSize: '2.5rem', color: '#e11d48', marginBottom: '1rem' }}></i>
-          <h3 style={{ margin: '0 0 0.5rem 0', color: '#0f172a' }}>Page Not Found</h3>
-          <p style={{ color: '#64748b', fontSize: '0.875rem', marginBottom: '1.5rem' }}>
-            {error || 'This campus page does not exist or has been removed.'}
-          </p>
-          <button onClick={handleGoBack} className="btn-fb btn-fb-primary" style={{ width: '100%' }}>
-            Return to Dashboard
-          </button>
-        </div>
+        {errorCard}
       </div>
     );
   }
@@ -551,11 +588,26 @@ export default function PageView({ role = 'guest' }) {
   const pageAvatarText = page.page_code || page.page_name.split(' ').map(w => w[0]).join('').slice(0, 3).toUpperCase();
   const pageCategoryBadge = page.department_name ? 'Academic College' : (page.org_name ? 'Student Organization' : 'Campus Office');
 
-  return (
-    <div className="pageview-wrapper">
-      {/* 1. TOP NAVIGATION BAR (Same as MyPage Navbar) */}
+  const pageContent = (
+    <div
+      className={usePortalShell ? undefined : 'pageview-wrapper'}
+      style={
+        usePortalShell
+          ? {
+              width: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              ...(effectiveShellRole === 'admin'
+                ? { height: '100%', overflowY: 'auto', overflowX: 'hidden', backgroundColor: '#f0f2f5' }
+                : {}),
+            }
+          : undefined
+      }
+    >
+      {/* 1. TOP NAVIGATION BAR (Standalone view only; portal shell renders its own navbar & sidebar) */}
+      {!usePortalShell && (
       <div
-        className="student-dashboard-wrapper fb-shell-layout"
+        className="student-dashboard-wrapper fb-shell-layout fb-standalone-navbar"
         style={{
           width: '100%',
           minHeight: '72px',
@@ -604,13 +656,17 @@ export default function PageView({ role = 'guest' }) {
           onLogout={token ? handleLogout : undefined}
         />
       </div>
+      )}
 
-      {/* 2. FACEBOOK HERO COVER & PROFILE SECTION */}
+      {/* 2. FULL-BLEED FACEBOOK HERO COVER & PROFILE SECTION */}
       <section className="fb-cover-container">
-        <div className="fb-cover-inner">
+        <div className="fb-cover-inner" style={usePortalShell ? { maxWidth: '1040px', padding: '0 1.25rem' } : undefined}>
           
           {/* Cover Photo Banner */}
-          <div className="fb-cover-banner">
+          <div
+            className="fb-cover-banner"
+            style={usePortalShell ? { height: '260px', borderRadius: '0 0 0.75rem 0.75rem' } : undefined}
+          >
             {page.cover_url ? (
               <img src={page.cover_url} alt={`${page.page_name} Cover`} />
             ) : (
@@ -751,9 +807,15 @@ export default function PageView({ role = 'guest' }) {
         </div>
       </section>
 
-      {/* 3. FACEBOOK BODY (2-COLUMN GRID) */}
-      <main className="fb-main-container">
-        <div className="fb-body-grid">
+      {/* 3. FACEBOOK BODY */}
+      <main
+        className="fb-main-container"
+        style={usePortalShell ? { maxWidth: '1040px', margin: '1.25rem auto 2.5rem auto', padding: '0 1.25rem' } : undefined}
+      >
+        <div
+          className="fb-body-grid"
+          style={usePortalShell ? { gridTemplateColumns: 'minmax(0, 760px)', justifyContent: 'center' } : undefined}
+        >
 
           {/* LEFT / MAIN COLUMN: FEED OF POSTS */}
           <div className="fb-feed-col">
@@ -945,6 +1007,7 @@ export default function PageView({ role = 'guest' }) {
                         onToggleRegister={!(page.is_owner || item.is_owner) ? () => handleEventRegister(item) : null}
                         onViewRegistrations={() => setViewingRegistrationsEvent(item)}
                         hideRegisterAction
+                        hideViewRegistrations
                       />
                     )}
                   </article>
@@ -953,7 +1016,8 @@ export default function PageView({ role = 'guest' }) {
             )}
           </div>
 
-          {/* RIGHT COLUMN: FACEBOOK SIDEBAR CARDS */}
+          {/* RIGHT COLUMN: FACEBOOK SIDEBAR CARDS (Standalone view only) */}
+          {!usePortalShell && (
           <aside className="fb-sidebar-col">
             
             {/* About Card */}
@@ -1032,6 +1096,7 @@ export default function PageView({ role = 'guest' }) {
             </div>
 
           </aside>
+          )}
 
         </div>
       </main>
@@ -1273,7 +1338,7 @@ export default function PageView({ role = 'guest' }) {
         </div>
       )}
 
-      {token && (
+      {token && !usePortalShell && (
         <PortalMobileBottomNav
           context={isAdmin ? 'admin' : isStaff ? 'staff' : 'student'}
           activePage={isAdmin ? 'pages' : ''}
@@ -1282,4 +1347,6 @@ export default function PageView({ role = 'guest' }) {
       )}
     </div>
   );
+
+  return usePortalShell ? wrapWithPortalShell(pageContent) : pageContent;
 }

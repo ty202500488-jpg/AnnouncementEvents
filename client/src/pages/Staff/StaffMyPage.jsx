@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import StaffDashboardLayout from '../../assets/components/StaffDashboardLayout';
 import MyPageProfile from './MyPageDashboard/MyPageProfile';
 import { formatPostTimestamp } from '../../utils/dateUtils';
@@ -11,6 +11,8 @@ import '../styles/MyPage.css';
 
 export default function StaffMyPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const myPageDenied = Boolean(location.state?.myPageDenied);
   const [loading, setLoading] = useState(true);
   const [pageData, setPageData] = useState(null);
   const [posts, setPosts] = useState([]);
@@ -402,6 +404,8 @@ export default function StaffMyPage() {
   }
 
   const avatarFallback = pageData?.name ? pageData.name.split(' ').map(w => w[0]).join('').slice(0, 3).toUpperCase() : 'WMSU';
+  const isAssignedPageApproved =
+    pageData && ['approved', 'active'].includes(String(pageData.approvalStatus || '').toLowerCase());
 
   return (
     <StaffDashboardLayout activePage="mypage">
@@ -419,27 +423,50 @@ export default function StaffMyPage() {
           gap: '0.75rem' 
         }}
       >
+        {myPageDenied && !isAssignedPageApproved && (
+          <div
+            role="alert"
+            style={{
+              padding: '0.85rem 1rem',
+              borderRadius: '0.75rem',
+              backgroundColor: '#fef2f2',
+              border: '1px solid #fecaca',
+              color: '#991b1b',
+              fontSize: '0.85rem',
+              fontWeight: 600,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.6rem',
+            }}
+          >
+            <i className="fa-solid fa-shield-halved" aria-hidden="true"></i>
+            <span>
+              MyPage Dashboard access requires an active assigned page. Contact an Administrator or wait for page approval.
+            </span>
+          </div>
+        )}
         
         {pageData ? (
           <>
-            {/* Page Header Profile Card with Profile Image */}
+            {/* Assigned Page Info Card (Read-only in Staff Account Dashboard; management is in MyPage Dashboard) */}
             <div style={{ backgroundColor: '#ffffff', borderRadius: '1rem', border: '1px solid var(--slate-200)', padding: '1.75rem', boxShadow: 'var(--shadow-card)', position: 'relative', flexShrink: 0 }}>
               
-              {/* Top-Right Action Buttons */}
+              {/* Top-Right Action Button */}
               <div style={{ position: 'absolute', top: '1.75rem', right: '1.75rem', display: 'flex', gap: '0.625rem', alignItems: 'center' }}>
-                <button
-                  onClick={() => setIsEditing(true)}
-                  style={{ backgroundColor: '#ffffff', color: 'var(--color-accent)', border: '1.5px solid var(--color-accent)', padding: '0.55rem 1.15rem', borderRadius: '0.5rem', fontSize: '0.8125rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', whiteSpace: 'nowrap', transition: 'all 0.2s' }}
-                >
-                  <i className="fa-solid fa-pen-to-square" style={{ fontSize: '0.75rem' }}></i> Edit
-                </button>
-
-                <button 
-                  onClick={() => navigate('/staff/mypage/dashboard')}
-                  style={{ background: 'var(--nav-gradient)', color: '#ffffff', border: 'none', padding: '0.55rem 1.125rem', borderRadius: '0.5rem', fontSize: '0.8125rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', boxShadow: 'var(--shadow-md)', transition: 'all 0.2s', whiteSpace: 'nowrap' }}
-                >
-                    MyPage <i className="fa-solid fa-arrow-right" style={{ fontSize: '0.75rem' }}></i>
-                </button>
+                {isAssignedPageApproved ? (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/staff/mypage/dashboard')}
+                    style={{ background: 'var(--nav-gradient)', color: '#ffffff', border: 'none', padding: '0.6rem 1.2rem', borderRadius: '0.5rem', fontSize: '0.825rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', boxShadow: 'var(--shadow-md)', transition: 'all 0.2s', whiteSpace: 'nowrap' }}
+                  >
+                    <i className="fa-solid fa-right-left" style={{ fontSize: '0.75rem' }}></i>
+                    <span>Switch to MyPage Dashboard</span>
+                  </button>
+                ) : (
+                  <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#b45309', backgroundColor: '#fef3c7', border: '1px solid #fde68a', padding: '0.45rem 0.85rem', borderRadius: '0.5rem' }}>
+                    Pending Admin Approval
+                  </span>
+                )}
               </div>
 
               {/* Header Content with Profile Image & Text alignment */}
@@ -519,7 +546,7 @@ export default function StaffMyPage() {
                       flexShrink: 0
                     }}
                   >
-                    {/* Post Header */}
+                    {/* Post Header (Read-only in Staff Account view; manage posts in MyPage Dashboard) */}
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 1rem 0.875rem 1rem' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
                         <div 
@@ -566,48 +593,6 @@ export default function StaffMyPage() {
                               </>
                             )}
                           </div>
-                        </div>
-                      </div>
-
-                      {/* Header Actions & 3-Dots Dropdown Menu */}
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
-                        <div style={{ position: 'relative', flexShrink: 0 }} ref={isMenuOpen ? menuRef : null}>
-                        <button 
-                          type="button" 
-                          onClick={() => setActiveMenuId(isMenuOpen ? null : pId)}
-                          style={{
-                            background: 'transparent',
-                            border: 'none',
-                            color: '#16162b',
-                            cursor: 'pointer',
-                            padding: '0.25rem',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center'
-                          }}
-                          title="More options"
-                        >
-                          <i className="fa-solid fa-ellipsis-vertical" style={{ fontSize: '1rem' }}></i>
-                        </button>
-
-                        {isMenuOpen && (
-                          <div style={{ position: 'absolute', right: 0, top: '100%', marginTop: '0.25rem', backgroundColor: '#ffffff', borderRadius: '0.5rem', boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.1)', border: '1px solid var(--slate-200)', minWidth: '130px', zIndex: 50, padding: '0.35rem 0' }}>
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEditPost(post)}
-                              style={{ width: '100%', padding: '0.5rem 1rem', textAlign: 'left', background: 'none', border: 'none', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--slate-700)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
-                            >
-                              <i className="fa-solid fa-pen-to-square" style={{ color: 'var(--color-accent)' }}></i> Edit
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => { setDeletingPost(post); setActiveMenuId(null); }}
-                              style={{ width: '100%', padding: '0.5rem 1rem', textAlign: 'left', background: 'none', border: 'none', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--rose-600)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
-                            >
-                              <i className="fa-solid fa-trash-can"></i> Delete
-                            </button>
-                          </div>
-                        )}
                         </div>
                       </div>
                     </div>

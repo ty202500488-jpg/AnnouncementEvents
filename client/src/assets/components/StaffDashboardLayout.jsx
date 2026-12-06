@@ -8,13 +8,14 @@ import UniversityWideSpotlight from './UniversityWideSpotlight';
 import { usePortalSearch } from '../../utils/usePortalSearch';
 import {
   PortalNavbar,
+  PortalSidebarBrand,
   PortalMobileBottomNav,
   DepartmentPagesSidebarList,
   buildPortalProfileMenuItems,
   getInitials,
 } from './PortalShellElements';
 
-export default function StaffDashboardLayout({ children, activePage }) {
+export default function StaffDashboardLayout({ children, activePage, hideRightSidebar = false }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [shouldReveal] = useState(() => Boolean(location.state?.dashboardReveal));
@@ -169,7 +170,11 @@ export default function StaffDashboardLayout({ children, activePage }) {
       if (profileDropdownRef.current && !profileDropdownRef.current.contains(e.target)) {
         setShowProfileDropdown(false);
       }
-      if (notifDropdownRef.current && !notifDropdownRef.current.contains(e.target)) {
+      if (
+        notifDropdownRef.current &&
+        !notifDropdownRef.current.contains(e.target) &&
+        !e.target.closest?.('[data-notif-row-popover="true"]')
+      ) {
         setShowNotifDropdown(false);
       }
     };
@@ -199,6 +204,47 @@ export default function StaffDashboardLayout({ children, activePage }) {
       }
     } catch (err) {
       console.error('Failed to mark all notifications as read:', err);
+    }
+  };
+
+  const handleToggleNotifRead = async (notif) => {
+    const token = localStorage.getItem('token');
+    const nextIsRead = !notif.is_read;
+    try {
+      const response = await fetch(`/api/staff/notifications/${notif.id}/read`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ is_read: nextIsRead })
+      });
+      if (response.ok) {
+        setNotifications(prev =>
+          prev.map(n => (n.id === notif.id ? { ...n, is_read: nextIsRead } : n))
+        );
+        window.dispatchEvent(new CustomEvent('notifications-updated'));
+      }
+    } catch (err) {
+      console.error('Failed to update notification read status:', err);
+    }
+  };
+
+  const handleDeleteNotif = async (notif) => {
+    const token = localStorage.getItem('token');
+    try {
+      const response = await fetch(`/api/staff/notifications/${notif.id}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      if (response.ok) {
+        setNotifications(prev => prev.filter(n => n.id !== notif.id));
+        window.dispatchEvent(new CustomEvent('notifications-updated'));
+      }
+    } catch (err) {
+      console.error('Failed to delete notification:', err);
     }
   };
 
@@ -248,7 +294,7 @@ export default function StaffDashboardLayout({ children, activePage }) {
   });
 
   return (
-    <div className={`staff-dashboard staff-dashboard-wrapper student-dashboard-wrapper fb-shell-layout ${shouldReveal ? revealStyles.workspaceReveal : ''}`}>
+    <div className={`staff-dashboard staff-dashboard-wrapper student-dashboard-wrapper fb-shell-layout ${hideRightSidebar ? 'fb-no-right-sidebar' : ''} ${shouldReveal ? revealStyles.workspaceReveal : ''}`}>
       <style>{`
         @media (min-width: 1024px) {
           .mobile-bottom-nav {
@@ -290,6 +336,8 @@ export default function StaffDashboardLayout({ children, activePage }) {
           if (next) fetchNotifications();
         }}
         onMarkAllAsRead={handleMarkAllAsRead}
+        onToggleNotifRead={handleToggleNotifRead}
+        onDeleteNotif={handleDeleteNotif}
         onNotifClick={handleNotifClick}
         notifDropdownRef={notifDropdownRef}
         profileTitle={`${user.firstName} ${user.lastName}`}
@@ -341,6 +389,11 @@ export default function StaffDashboardLayout({ children, activePage }) {
           } : {}}
         >
           <div className="card space-y-4">
+            <PortalSidebarBrand
+              homeHref="/staff/dashboard"
+              ariaLabel="CRIMSON Staff Home"
+              onNavigate={() => setIsMobileMenuOpen(false)}
+            />
             
             <div className="fb-sidebar-profile">
               <div className="fb-sidebar-profile-inner">
@@ -412,16 +465,6 @@ export default function StaffDashboardLayout({ children, activePage }) {
                     <span>My Page</span>
                   </div>
                 </a>
-                <a
-                  href="/staff/mypage/activities"
-                  className={`nav-item ${activePage === 'activities' ? 'active btn-nav' : ''} ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
-                  style={shouldReveal ? { '--dr-stagger-index': 3 } : undefined}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-clock-rotate-left nav-icon"></i>
-                    <span>Activities</span>
-                  </div>
-                </a>
               </nav>
             </div>
 
@@ -439,24 +482,9 @@ export default function StaffDashboardLayout({ children, activePage }) {
                   </div>
                 </a>
                 <a
-                  href="/staff/notifications"
-                  className={`nav-item ${activePage === 'notifications' ? 'active btn-nav' : ''} ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
-                  style={shouldReveal ? { '--dr-stagger-index': 5 } : undefined}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-bell nav-icon"></i>
-                    <span>Notifications</span>
-                  </div>
-                  {unreadNotifCount > 0 && (
-                    <span style={{ backgroundColor: '#881337', color: '#ffffff', fontSize: '10px', fontWeight: 700, padding: '2px 6px', borderRadius: '9999px' }}>
-                      {unreadNotifCount}
-                    </span>
-                  )}
-                </a>
-                <a
                   href="/staff/my-events"
                   className={`nav-item ${activePage === 'my-events' ? 'active btn-nav' : ''} ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
-                  style={shouldReveal ? { '--dr-stagger-index': 6 } : undefined}
+                  style={shouldReveal ? { '--dr-stagger-index': 5 } : undefined}
                 >
                   <div className="nav-item-content">
                     <i className="fa-solid fa-calendar-check nav-icon"></i>
@@ -466,7 +494,7 @@ export default function StaffDashboardLayout({ children, activePage }) {
                 <a
                   href="/staff/following"
                   className={`nav-item ${activePage === 'following' ? 'active btn-nav' : ''} ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
-                  style={shouldReveal ? { '--dr-stagger-index': 7 } : undefined}
+                  style={shouldReveal ? { '--dr-stagger-index': 6 } : undefined}
                 >
                   <div className="nav-item-content">
                     <i className="fa-solid fa-building-columns nav-icon"></i>
@@ -511,21 +539,25 @@ export default function StaffDashboardLayout({ children, activePage }) {
 
         {/* DYNAMIC CENTER CONTENT */}
         <div className="fb-center-track">
-          <div className="mobile-spotlight-slot">
-            <UniversityWideSpotlight role="staff" variant="mobile" />
-          </div>
+          {!hideRightSidebar && (
+            <div className="mobile-spotlight-slot">
+              <UniversityWideSpotlight role="staff" variant="mobile" />
+            </div>
+          )}
           {children}
         </div>
 
         {/* RIGHT SIDEBAR WITH CATEGORIES DISPLAYED BELOW DEPARTMENT NAMES */}
-        <aside className="lg-col-3 space-y-6 hidden lg-block">
-          <UniversityWideSpotlight role="staff" variant="desktop" />
-          <DepartmentPagesSidebarList
-            departments={departments}
-            loadingDepts={loadingDepts}
-            pageBasePath="/staff/page"
-          />
-        </aside>
+        {!hideRightSidebar && (
+          <aside className="lg-col-3 space-y-6 hidden lg-block">
+            <UniversityWideSpotlight role="staff" variant="desktop" />
+            <DepartmentPagesSidebarList
+              departments={departments}
+              loadingDepts={loadingDepts}
+              pageBasePath="/staff/page"
+            />
+          </aside>
+        )}
 
       </div>
 

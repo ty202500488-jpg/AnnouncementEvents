@@ -487,12 +487,13 @@
 
 .uw-modal-dialog {
   width: 100%;
-  max-width: 500px;
+  max-width: 580px;
   max-height: 88vh;
   max-height: 88dvh;
   background: #ffffff;
   border-radius: 1.125rem;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.3);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -516,68 +517,158 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.9rem 1.25rem;
-  border-bottom: 1px solid #e2e8f0;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid #f1f5f9;
   background: #ffffff;
   flex-shrink: 0;
 }
 
-.uw-modal-badges {
+.uw-modal-author {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.75rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.uw-modal-author-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.uw-modal-author-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
   flex-wrap: wrap;
+  min-width: 0;
+}
+
+.uw-modal-author-name {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.25;
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.uw-modal-author-name.is-clickable {
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.uw-modal-author-name.is-clickable:hover {
+  color: #881337;
+  text-decoration: underline;
+}
+
+.uw-modal-meta-dot {
+  color: #cbd5e1;
+  font-size: 0.8rem;
+  line-height: 1;
+  user-select: none;
+}
+
+.uw-modal-submeta {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  color: #64748b;
+  line-height: 1.2;
+}
+
+.uw-modal-submeta i {
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+
+.uw-modal-category {
+  font-weight: 600;
+  color: #475569;
+}
+
+.uw-modal-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-shrink: 0;
 }
 
 .uw-modal-badge-primary {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  font-size: 0.8rem;
-  font-weight: 900;
+  gap: 0.35rem;
+  font-size: 0.74rem;
+  font-weight: 700;
   line-height: 1;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #7f1d1d;
+  color: #881337;
+  white-space: nowrap;
+}
+
+.uw-modal-badge-primary .uw-spotlight-dot {
+  width: 7px;
+  height: 7px;
+  box-shadow: 0 0 0 2px #fee2e2;
 }
 
 .uw-modal-badge-type {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.7rem;
+  gap: 0.35rem;
+  font-size: 0.75rem;
   font-weight: 700;
   line-height: 1;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 0.3rem 0.65rem;
+  padding: 0.38rem 0.75rem;
   border-radius: 9999px;
+  white-space: nowrap;
+}
+
+.uw-modal-badge-type.is-event {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+.uw-modal-badge-type.is-announcement {
   background: #fff1f2;
   color: #881337;
   border: 1px solid #fecdd3;
 }
 
 .uw-modal-close {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
-  border: 1px solid #cbd5e1;
-  background: #f1f5f9;
-  color: #0f172a;
-  font-size: 1rem;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #475569;
+  font-size: 0.95rem;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .uw-modal-close:hover {
-  background: #fee2e2;
-  border-color: #fda4af;
-  color: #991b1b;
+  background: #fff1f2;
+  border-color: #fecdd3;
+  color: #881337;
 }
 
 .uw-modal-scroll {
@@ -588,8 +679,10 @@
 
 .uw-modal-hero {
   width: 100%;
-  max-height: 360px;
-  background: #0f172a;
+  max-height: 340px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -598,34 +691,27 @@
 
 .uw-modal-hero img {
   width: 100%;
-  max-height: 360px;
+  max-height: 340px;
   object-fit: contain;
   display: block;
 }
 
-.uw-modal-hero-logo {
-  width: 100%;
-  min-height: 150px;
-  padding: 1.5rem 1rem;
-  box-sizing: border-box;
-  background: linear-gradient(135deg, #640019 0%, #881337 60%, #4c0519 100%);
+.uw-modal-body {
+  padding: 1.15rem 1.25rem 1.25rem;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.6rem;
+  gap: 1rem;
 }
 
-.uw-modal-body {
-  padding: 1.25rem 1.5rem;
+.uw-modal-copy-block {
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  gap: 0.45rem;
 }
 
 .uw-modal-title {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.125rem;
   font-weight: 800;
   line-height: 1.35;
   color: #0f172a;
@@ -633,52 +719,68 @@
   word-break: break-word;
 }
 
-.uw-modal-meta-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  padding-top: 0.85rem;
-  border-top: 1px solid #cbd5e1;
-  font-size: 0.9rem;
-  color: #475569;
-}
-
-.uw-modal-meta-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-.uw-modal-event-box {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 0.75rem;
-  padding: 0.9rem 1rem;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 0.75rem 1rem;
-  font-size: 0.8125rem;
-  color: #1e293b;
-}
-
-.uw-modal-event-box strong {
-  display: block;
-  font-size: 0.7rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #64748b;
-  margin-bottom: 0.2rem;
-}
-
 .uw-modal-text {
   margin: 0;
   font-size: 0.9375rem;
-  line-height: 1.65;
+  line-height: 1.6;
   color: #334155;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: break-word;
+}
+
+.uw-modal-info-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  flex-wrap: wrap;
+  padding: 0.7rem 0.95rem;
+  border-radius: 0.75rem;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.uw-modal-strip-items {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.1rem;
+  font-size: 0.825rem;
+  font-weight: 500;
+  color: #1e293b;
+}
+
+.uw-modal-strip-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.uw-modal-strip-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: none;
+  border: none;
+  padding: 0;
+  margin-left: auto;
+  color: #881337;
+  font-size: 0.825rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.15s ease;
+}
+
+.uw-modal-strip-cta:hover {
+  color: #640019;
+  text-decoration: underline;
+}
+
+.uw-modal-strip-cta i {
+  font-size: 0.72rem;
 }
 
 .uw-modal-footer {
@@ -739,22 +841,26 @@
 
   .uw-modal-topbar {
     padding: 0.75rem 1rem;
+    align-items: flex-start;
+  }
+
+  .uw-modal-author-name {
+    font-size: 0.875rem;
   }
 
   .uw-modal-badge-primary {
-    font-size: 0.72rem;
-    letter-spacing: 0.04em;
+    font-size: 0.7rem;
   }
 
   .uw-modal-badge-type {
-    font-size: 0.65rem;
-    padding: 0.25rem 0.55rem;
+    font-size: 0.68rem;
+    padding: 0.28rem 0.58rem;
   }
 
   .uw-modal-close {
-    width: 32px;
-    height: 32px;
-    font-size: 0.9rem;
+    width: 30px;
+    height: 30px;
+    font-size: 0.85rem;
   }
 
   .uw-modal-hero,
@@ -763,22 +869,21 @@
   }
 
   .uw-modal-body {
-    padding: 1rem;
-    gap: 0.75rem;
+    padding: 0.95rem 1rem 1rem;
+    gap: 0.8rem;
   }
 
   .uw-modal-title {
-    font-size: 1.075rem;
+    font-size: 1.05rem;
   }
 
-  .uw-modal-meta-row {
-    font-size: 0.825rem;
-    gap: 0.4rem 0.75rem;
+  .uw-modal-info-strip {
+    padding: 0.65rem 0.8rem;
   }
 
-  .uw-modal-event-box {
-    grid-template-columns: 1fr;
-    padding: 0.75rem;
+  .uw-modal-strip-items {
+    font-size: 0.78rem;
+    gap: 0.45rem 0.85rem;
   }
 
   .uw-spotlight-mobile {

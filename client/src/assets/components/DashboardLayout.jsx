@@ -9,13 +9,14 @@ import UniversityWideSpotlight from './UniversityWideSpotlight';
 import { usePortalSearch } from '../../utils/usePortalSearch';
 import {
   PortalNavbar,
+  PortalSidebarBrand,
   PortalMobileBottomNav,
   DepartmentPagesSidebarList,
   buildPortalProfileMenuItems,
   getInitials,
 } from './PortalShellElements';
 
-export default function DashboardLayout({ children, activePage }) {
+export default function DashboardLayout({ children, activePage, hideRightSidebar = false }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [shouldReveal] = useState(() => Boolean(location.state?.dashboardReveal));
@@ -136,7 +137,11 @@ export default function DashboardLayout({ children, activePage }) {
       if (profileDropdownRef.current && !profileDropdownRef.current.contains(e.target)) {
         setShowProfileDropdown(false);
       }
-      if (notifDropdownRef.current && !notifDropdownRef.current.contains(e.target)) {
+      if (
+        notifDropdownRef.current &&
+        !notifDropdownRef.current.contains(e.target) &&
+        !e.target.closest?.('[data-notif-row-popover="true"]')
+      ) {
         setShowNotifDropdown(false);
       }
     };
@@ -166,6 +171,47 @@ export default function DashboardLayout({ children, activePage }) {
       }
     } catch (err) {
       console.error('Failed to mark all notifications as read:', err);
+    }
+  };
+
+  const handleToggleNotifRead = async (notif) => {
+    const token = localStorage.getItem('token');
+    const nextIsRead = !notif.is_read;
+    try {
+      const response = await fetch(`/api/student/notifications/${notif.id}/read`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ is_read: nextIsRead })
+      });
+      if (response.ok) {
+        setNotifications(prev =>
+          prev.map(n => (n.id === notif.id ? { ...n, is_read: nextIsRead } : n))
+        );
+        window.dispatchEvent(new CustomEvent('notifications-updated'));
+      }
+    } catch (err) {
+      console.error('Failed to update notification read status:', err);
+    }
+  };
+
+  const handleDeleteNotif = async (notif) => {
+    const token = localStorage.getItem('token');
+    try {
+      const response = await fetch(`/api/student/notifications/${notif.id}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      if (response.ok) {
+        setNotifications(prev => prev.filter(n => n.id !== notif.id));
+        window.dispatchEvent(new CustomEvent('notifications-updated'));
+      }
+    } catch (err) {
+      console.error('Failed to delete notification:', err);
     }
   };
 
@@ -207,7 +253,7 @@ export default function DashboardLayout({ children, activePage }) {
   const userInitials = getInitials(`${user.firstName} ${user.lastName}`, 'ST');
 
   return (
-    <div className={`student-dashboard-wrapper fb-shell-layout ${shouldReveal ? revealStyles.workspaceReveal : ''}`}>
+    <div className={`student-dashboard-wrapper fb-shell-layout ${hideRightSidebar ? 'fb-no-right-sidebar' : ''} ${shouldReveal ? revealStyles.workspaceReveal : ''}`}>
       <style>{`
         @media (min-width: 1024px) {
           .mobile-bottom-nav {
@@ -252,6 +298,8 @@ export default function DashboardLayout({ children, activePage }) {
           if (next) fetchNotifications();
         }}
         onMarkAllAsRead={handleMarkAllAsRead}
+        onToggleNotifRead={handleToggleNotifRead}
+        onDeleteNotif={handleDeleteNotif}
         onNotifClick={handleNotifClick}
         notifDropdownRef={notifDropdownRef}
         profileTitle={`${user.firstName} ${user.lastName}`}
@@ -303,6 +351,11 @@ export default function DashboardLayout({ children, activePage }) {
           } : {}}
         >
           <div className="card space-y-4">
+            <PortalSidebarBrand
+              homeHref="/student/dashboard"
+              ariaLabel="CRIMSON Student Home"
+              onNavigate={() => setIsMobileMenuOpen(false)}
+            />
             
             <div className="fb-sidebar-profile">
               <div className="fb-sidebar-profile-inner">
@@ -381,24 +434,9 @@ export default function DashboardLayout({ children, activePage }) {
                   </div>
                 </a>
                 <a
-                  href="/student/notifications"
-                  className={`nav-item ${activePage === 'notifications' ? 'active btn-nav' : ''} ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
-                  style={shouldReveal ? { '--dr-stagger-index': 4 } : undefined}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-bell nav-icon"></i>
-                    <span>Notifications</span>
-                  </div>
-                  {unreadNotifCount > 0 && (
-                    <span style={{ backgroundColor: '#881337', color: '#ffffff', fontSize: '10px', fontWeight: 700, padding: '2px 6px', borderRadius: '9999px' }}>
-                      {unreadNotifCount}
-                    </span>
-                  )}
-                </a>
-                <a
                   href="/student/my-events"
                   className={`nav-item ${activePage === 'my-events' ? 'active btn-nav' : ''} ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
-                  style={shouldReveal ? { '--dr-stagger-index': 5 } : undefined}
+                  style={shouldReveal ? { '--dr-stagger-index': 4 } : undefined}
                 >
                   <div className="nav-item-content">
                     <i className="fa-solid fa-calendar-check nav-icon"></i>
@@ -408,7 +446,7 @@ export default function DashboardLayout({ children, activePage }) {
                 <a
                   href="/student/following"
                   className={`nav-item ${activePage === 'following' ? 'active btn-nav' : ''} ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
-                  style={shouldReveal ? { '--dr-stagger-index': 6 } : undefined}
+                  style={shouldReveal ? { '--dr-stagger-index': 5 } : undefined}
                 >
                   <div className="nav-item-content">
                     <i className="fa-solid fa-building-columns nav-icon"></i>
@@ -453,21 +491,25 @@ export default function DashboardLayout({ children, activePage }) {
 
         {/* DYNAMIC CENTER CONTENT */}
         <div className="fb-center-track">
-          <div className="mobile-spotlight-slot">
-            <UniversityWideSpotlight role="student" variant="mobile" />
-          </div>
+          {!hideRightSidebar && (
+            <div className="mobile-spotlight-slot">
+              <UniversityWideSpotlight role="student" variant="mobile" />
+            </div>
+          )}
           {children}
         </div>
 
         {/* RIGHT SIDEBAR */}
-        <aside className="lg-col-3 space-y-6 hidden lg-block">
-          <UniversityWideSpotlight role="student" variant="desktop" />
-          <DepartmentPagesSidebarList
-            departments={departments}
-            loadingDepts={loadingDepts}
-            pageBasePath="/student/page"
-          />
-        </aside>
+        {!hideRightSidebar && (
+          <aside className="lg-col-3 space-y-6 hidden lg-block">
+            <UniversityWideSpotlight role="student" variant="desktop" />
+            <DepartmentPagesSidebarList
+              departments={departments}
+              loadingDepts={loadingDepts}
+              pageBasePath="/student/page"
+            />
+          </aside>
+        )}
 
       </div>
 

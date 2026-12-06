@@ -8,6 +8,7 @@ import {
   EventDetailsModal,
   PostOwnerActionMenu,
   ExpandablePostText,
+  PortalFeedPostCard,
   PostEditDeleteModals,
   toggleEventRegistrationRequest,
   applyEventRegistrationUpdate,
@@ -209,153 +210,49 @@ export default function Events() {
               const { domId, highlightStyle } = getHighlightedCardProps(item, highlightedPostId);
 
               return (
-                <article 
-                  id={domId}
-                  key={item.id || index} 
-                  className="card card-interactive" 
-                  style={{ 
-                    padding: '1rem 0', 
-                    borderRadius: '1.25rem',
-                    border: '1px solid var(--slate-200, #e2e8f0)',
-                    backgroundColor: '#ffffff',
-                    boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.04)',
-                    overflow: 'hidden',
-                    ...highlightStyle
-                  }}
-                >
-                  {/* Post Header */}
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 1rem 0.875rem 1rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
-                      <div 
-                        style={{ 
-                          width: '2.5rem', 
-                          height: '2.5rem', 
-                          borderRadius: '50%', 
-                          background: 'linear-gradient(135deg, #9f1239 0%, #881337 100%)', 
-                          color: '#ffffff', 
-                          display: 'flex', 
-                          alignItems: 'center', 
-                          justifyContent: 'center', 
-                          fontWeight: 800, 
-                          fontSize: '0.8rem',
-                          flexShrink: 0,
-                          overflow: 'hidden'
+                <PortalFeedPostCard
+                  key={item.id || index}
+                  domId={domId}
+                  highlightStyle={highlightStyle}
+                  item={item}
+                  isEvent={true}
+                  deptName={deptName}
+                  fallbackCode={avatarText}
+                  onOpenEventDetails={() => setSelectedEventModal(item)}
+                  canFollow={Boolean(item.page_id)}
+                  isFollowed={isFollowed}
+                  onToggleFollow={item.page_id ? () => handleToggleFollow(item.page_id, isFollowed) : null}
+                  headerRightExtra={
+                    item.is_owner ? (
+                      <PostOwnerActionMenu
+                        isOpen={activeMenuKey === (item.id || item.post_id || index)}
+                        onToggle={() => {
+                          const key = item.id || item.post_id || index;
+                          setActiveMenuKey((prev) => (prev === key ? null : key));
                         }}
-                      >
-                        {item.page_avatar_url ? (
-                          <img src={item.page_avatar_url} alt={deptName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                        ) : (
-                          avatarText
-                        )}
-                      </div>
-
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                          <h4 style={{ fontWeight: 700, color: '#16162b', fontSize: '0.9375rem', margin: 0, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {deptName}
-                          </h4>
-                          {item.page_id && (
-                            <>
-                              <span style={{ color: '#94a3b8', fontSize: '0.75rem' }}>•</span>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleToggleFollow(item.page_id, isFollowed);
-                                }}
-                                style={{
-                                  background: 'none',
-                                  border: 'none',
-                                  padding: 0,
-                                  margin: 0,
-                                  color: '#2563eb',
-                                  fontSize: '0.8125rem',
-                                  fontWeight: 600,
-                                  cursor: 'pointer',
-                                  lineHeight: 1.2
-                                }}
-                                title={isFollowed ? 'Click to unfollow' : 'Click to follow'}
-                              >
-                                {isFollowed ? 'Following' : 'Follow'}
-                              </button>
-                            </>
-                          )}
-                        </div>
-                        <div style={{ fontSize: '0.775rem', color: '#64748b', marginTop: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-                          <EventPostMeta
-                            registeredCount={currentRegistered}
-                            capacity={item.max_capacity || item.capacity}
-                            createdAt={item.created_at}
-                            audience={item.audience}
-                            requiresRegistration={item.requires_registration !== false}
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    {item.is_owner && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
-                        <PostOwnerActionMenu
-                          isOpen={activeMenuKey === (item.id || item.post_id || index)}
-                          onToggle={() => {
-                            const key = item.id || item.post_id || index;
-                            setActiveMenuKey((prev) => (prev === key ? null : key));
-                          }}
-                          onEdit={() => handleOpenEditPost(item)}
-                          onDelete={() => {
-                            setDeletingPost(item);
-                            setActiveMenuKey(null);
-                          }}
-                        />
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Post Content & Media */}
-                  <div
-                    onClick={() => setSelectedEventModal(item)}
-                    style={{ padding: postImage ? '0.25rem 1rem 0.75rem 1rem' : '0.5rem 1rem 1rem 1rem', cursor: 'pointer' }}
-                  >
-                    <h3 style={{ fontWeight: 800, color: '#16162b', fontSize: postImage ? '1.0625rem' : '1.125rem', lineHeight: 1.35, margin: 0, ...(postImage ? {} : { textTransform: 'uppercase', letterSpacing: '0.01em' }) }}>
-                      {item.title}
-                    </h3>
-                    <ExpandablePostText
-                      text={item.description}
-                      style={{ color: '#475569', fontSize: postImage ? '0.9rem' : '0.9375rem', lineHeight: postImage ? 1.5 : 1.6, margin: postImage ? '0.4rem 0 0 0' : '0.75rem 0 0 0' }}
-                    />
-                  </div>
-                  {postImage && (
-                    <div style={{
-                      backgroundColor: '#0f172a',
-                      width: '100%',
-                      maxHeight: '450px',
-                      overflow: 'hidden',
-                      display: 'flex',
-                      justifyContent: 'center',
-                      alignItems: 'center',
-                      position: 'relative'
-                    }}>
-                      <img
-                        src={postImage}
-                        alt={item.title}
-                        style={{ width: '100%', height: 'auto', objectFit: 'cover' }}
+                        onEdit={() => handleOpenEditPost(item)}
+                        onDelete={() => {
+                          setDeletingPost(item);
+                          setActiveMenuKey(null);
+                        }}
                       />
-                    </div>
-                  )}
-
-                  {/* Event Registration & Attendance Bar */}
-                  <EventPostActionBar
-                    isRegistered={Boolean(item.is_registered)}
-                    registrationStatus={item.registration_status}
-                    rejectionReason={item.rejection_reason}
-                    requiresRegistration={item.requires_registration !== false}
-                    registeredCount={currentRegistered}
-                    capacity={item.max_capacity || item.capacity}
-                    isRegistering={registeringEventId === (item.id || item.post_id)}
-                    onToggleRegister={() => handleEventRegister(item)}
-                    hideRegisterAction
-                  />
-                </article>
+                    ) : null
+                  }
+                  actionBar={
+                    <EventPostActionBar
+                      isRegistered={Boolean(item.is_registered)}
+                      registrationStatus={item.registration_status}
+                      rejectionReason={item.rejection_reason}
+                      requiresRegistration={item.requires_registration !== false}
+                      registeredCount={currentRegistered}
+                      capacity={item.max_capacity || item.capacity}
+                      isRegistering={registeringEventId === (item.id || item.post_id)}
+                      onToggleRegister={() => handleEventRegister(item)}
+                      hideRegisterAction
+                      hideViewRegistrations
+                    />
+                  }
+                />
               );
             })}
           </div>

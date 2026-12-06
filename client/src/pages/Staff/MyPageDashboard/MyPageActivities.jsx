@@ -1,12 +1,15 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import MyPageManagementLayout from '../../../assets/components/MyPageManagementLayout';
+import Pagination from '../../../assets/components/Pagination';
+import '../../styles/Reports.css';
 import '../../styles/MyPageActivities.css';
 
 const SECTIONS = [
   {
     key: 'pending',
     label: 'Pending',
+    shortSubtext: 'Waiting for admin approval',
     description: 'Posts waiting for admin approval.',
     icon: 'fa-solid fa-hourglass-half',
     tone: 'pending',
@@ -15,6 +18,7 @@ const SECTIONS = [
   {
     key: 'published',
     label: 'Published',
+    shortSubtext: 'Visible on campus feed',
     description: 'Approved posts currently visible on the campus feed.',
     icon: 'fa-solid fa-circle-check',
     tone: 'published',
@@ -23,6 +27,7 @@ const SECTIONS = [
   {
     key: 'declined',
     label: 'Declined',
+    shortSubtext: 'Returned with feedback',
     description: 'Posts rejected or returned by the admin with feedback.',
     icon: 'fa-solid fa-circle-xmark',
     tone: 'declined',
@@ -31,6 +36,7 @@ const SECTIONS = [
   {
     key: 'removed_archived',
     label: 'Removed / Archived',
+    shortSubtext: 'Taken down or archived',
     description: 'Previously published posts taken down or archived by the admin.',
     icon: 'fa-solid fa-box-archive',
     tone: 'removed',
@@ -38,7 +44,7 @@ const SECTIONS = [
   },
 ];
 
-const PREVIEW_LIMIT = 3;
+const PAGE_SIZE = 10;
 
 function formatDateTime(value) {
   if (!value) return 'N/A';
@@ -89,6 +95,7 @@ export default function MyPageActivities({ onSwitchToStaffDashboard }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedPost, setSelectedPost] = useState(null);
+  const [currentPage, setCurrentPage] = useState(1);
 
   const fetchActivities = useCallback(async () => {
     setLoading(true);
@@ -132,6 +139,7 @@ export default function MyPageActivities({ onSwitchToStaffDashboard }) {
 
   const handleSelectStatus = (nextStatus) => {
     setStatusFilter(nextStatus);
+    setCurrentPage(1);
     if (nextStatus === 'all') {
       setSearchParams({});
     } else {
@@ -143,13 +151,17 @@ export default function MyPageActivities({ onSwitchToStaffDashboard }) {
     setSearchQuery('');
     setTypeFilter('all');
     setSortOrder('newest');
+    setCurrentPage(1);
     handleSelectStatus('all');
   };
 
-  // Apply search, type, and sort filters (status grouping happens below)
+  // Apply status, search, type, and sort filters for the single unified table
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const list = items.filter((item) => {
+      if (statusFilter !== 'all' && item.activity_status !== statusFilter) {
+        return false;
+      }
       if (typeFilter !== 'all' && String(item.post_type || '').toLowerCase() !== typeFilter) {
         return false;
       }
@@ -176,24 +188,21 @@ export default function MyPageActivities({ onSwitchToStaffDashboard }) {
     });
 
     return list;
-  }, [items, typeFilter, searchQuery, sortOrder]);
+  }, [items, statusFilter, typeFilter, searchQuery, sortOrder]);
 
-  const grouped = useMemo(() => {
-    const map = {
-      pending: [],
-      published: [],
-      declined: [],
-      removed_archived: [],
-    };
-    for (const item of filteredItems) {
-      if (map[item.activity_status]) {
-        map[item.activity_status].push(item);
-      }
-    }
-    return map;
-  }, [filteredItems]);
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedItems = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filteredItems.slice(start, start + PAGE_SIZE);
+  }, [filteredItems, safePage]);
 
   const activeSectionMeta = SECTIONS.find((s) => s.key === statusFilter) || null;
+  const hasActiveFilters =
+    searchQuery.trim() !== '' ||
+    statusFilter !== 'all' ||
+    typeFilter !== 'all' ||
+    sortOrder !== 'newest';
 
   const renderActivityRow = (item) => {
     const isEvent = String(item.post_type || '').toLowerCase() === 'event';
@@ -202,12 +211,15 @@ export default function MyPageActivities({ onSwitchToStaffDashboard }) {
       item.activity_status === 'declined' || item.activity_status === 'removed_archived';
 
     return (
-      <div key={item.post_id} className="mpa-item-row">
+      <div key={item.post_id} className={`mpa-item-row ${showReason ? 'has-reason' : ''}`}>
         <div className="mpa-item-left">
           {item.image_url ? (
             <img src={item.image_url} alt={item.title} className="mpa-thumb" />
           ) : (
-            <div className="mpa-thumb-placeholder" aria-hidden="true">
+            <div
+              className={`mpa-thumb-placeholder ${isEvent ? 'is-event' : 'is-announcement'}`}
+              aria-hidden="true"
+            >
               <i className={`fa-solid ${isEvent ? 'fa-calendar-days' : 'fa-bullhorn'}`}></i>
             </div>
           )}
@@ -215,6 +227,7 @@ export default function MyPageActivities({ onSwitchToStaffDashboard }) {
           <div className="mpa-item-body">
             <div className="mpa-item-badges">
               <span className={`mpa-status-badge mpa-status-${item.activity_status}`}>
+                <span className="mpa-status-dot" aria-hidden="true"></span>
                 {statusLabel}
               </span>
               <span className={`mpa-type-badge ${isEvent ? 'is-event' : 'is-announcement'}`}>
@@ -222,9 +235,7 @@ export default function MyPageActivities({ onSwitchToStaffDashboard }) {
                 {isEvent ? 'Event' : 'Announcement'}
               </span>
               {item.category_name && (
-                <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600 }}>
-                  {item.category_name}
-                </span>
+                <span className="mpa-category-badge">{item.category_name}</span>
               )}
             </div>
 
@@ -268,12 +279,13 @@ export default function MyPageActivities({ onSwitchToStaffDashboard }) {
         <div className="mpa-item-actions">
           <button
             type="button"
-            className="mpa-detail-btn"
+            className="ov-btn ov-btn-secondary ov-btn-sm mpa-detail-btn"
             onClick={() => setSelectedPost(item)}
-            title="View details"
-            aria-label="View details"
+            title="View post details"
+            aria-label={`View details for ${item.title}`}
           >
-            <i className="fa-solid fa-eye" aria-hidden="true"></i>
+            <i className="fa-regular fa-eye" aria-hidden="true"></i>
+            <span>View Details</span>
           </button>
         </div>
       </div>
@@ -286,12 +298,12 @@ export default function MyPageActivities({ onSwitchToStaffDashboard }) {
       onSwitchToStaffDashboard={onSwitchToStaffDashboard}
     >
       <div className="mpa-container">
-        {/* Page Header */}
-        <header className="mpa-header">
-          <div className="mpa-header-text">
-            <nav className="mpa-breadcrumb" aria-label="Breadcrumb">
+        {/* Admin-Overview Style Page Header */}
+        <header className="ov-page-header">
+          <div className="ov-page-title-block">
+            <nav className="ov-breadcrumb" aria-label="Breadcrumb">
               <i className="fa-solid fa-house" aria-hidden="true"></i>
-              <span>My Page</span>
+              <span>Event Management</span>
               <span aria-hidden="true">/</span>
               {activeSectionMeta ? (
                 <>
@@ -309,19 +321,19 @@ export default function MyPageActivities({ onSwitchToStaffDashboard }) {
                 <span className="is-current">Activities</span>
               )}
             </nav>
-            <h1 className="mpa-title">
+            <h1 className="overview-title">
               {activeSectionMeta ? `Activities — ${activeSectionMeta.label}` : 'Activities'}
             </h1>
-            <p className="mpa-subtitle">
+            <p className="overview-subtitle">
               Track your submitted announcements and events, review status updates, and read admin feedback.
             </p>
           </div>
 
-          <div className="mpa-header-actions">
+          <div className="ov-page-actions">
             {activeSectionMeta && (
               <button
                 type="button"
-                className="mpa-btn"
+                className="ov-btn ov-btn-secondary"
                 onClick={() => handleSelectStatus('all')}
               >
                 <i className="fa-solid fa-arrow-left" aria-hidden="true"></i>
@@ -330,7 +342,7 @@ export default function MyPageActivities({ onSwitchToStaffDashboard }) {
             )}
             <button
               type="button"
-              className="mpa-btn"
+              className="ov-btn ov-btn-secondary"
               onClick={fetchActivities}
               disabled={loading}
             >
@@ -340,202 +352,260 @@ export default function MyPageActivities({ onSwitchToStaffDashboard }) {
           </div>
         </header>
 
-        {/* Summary KPI Strip */}
-        <section className="mpa-kpi-strip" aria-label="Submission status summary">
-          {SECTIONS.map((sec) => (
-            <button
-              key={sec.key}
-              type="button"
-              className={`mpa-kpi-tile ${statusFilter === sec.key ? 'is-active' : ''}`}
-              onClick={() => handleSelectStatus(statusFilter === sec.key ? 'all' : sec.key)}
-            >
-              <div className="mpa-kpi-meta">
-                <span className="mpa-kpi-label">{sec.label}</span>
-                <span className={`mpa-kpi-value tone-${sec.tone}`}>
-                  {loading ? '...' : counts[sec.key] ?? 0}
-                </span>
-              </div>
-              <span className={`mpa-kpi-icon tone-${sec.tone}`} aria-hidden="true">
-                <i className={sec.icon}></i>
-              </span>
-            </button>
-          ))}
+        {/* Admin-Overview Style 4-Column KPI Strip */}
+        <section className="mpa-kpi-grid" aria-label="Submission status summary">
+          {SECTIONS.map((sec) => {
+            const isActive = statusFilter === sec.key;
+            return (
+              <button
+                key={sec.key}
+                type="button"
+                className={`ov-kpi-card mpa-kpi-card mpa-kpi-${sec.tone} ${isActive ? 'is-active' : ''}`}
+                onClick={() => handleSelectStatus(isActive ? 'all' : sec.key)}
+                aria-pressed={isActive}
+              >
+                <div className="ov-kpi-top">
+                  <span className="ov-kpi-label">{sec.label}</span>
+                  <span className="ov-kpi-icon" aria-hidden="true">
+                    <i className={sec.icon}></i>
+                  </span>
+                </div>
+                <div className={`ov-kpi-value mpa-kpi-val-${sec.tone}`}>
+                  {loading ? '...' : (Number(counts[sec.key]) || 0).toLocaleString()}
+                </div>
+                <div className="ov-kpi-subtext-line">
+                  <span>{sec.shortSubtext}</span>
+                </div>
+              </button>
+            );
+          })}
         </section>
 
-        {/* Filter Bar */}
-        <div className="mpa-filter-card">
-          <div className="mpa-filter-row">
-            <div className="mpa-search-box">
-              <i className="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-              <input
-                type="text"
-                className="mpa-search-input"
-                placeholder="Search title, content, category, or reason..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                aria-label="Search activities"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  className="mpa-search-clear"
-                  onClick={() => setSearchQuery('')}
-                  aria-label="Clear search"
-                >
-                  <i className="fa-solid fa-xmark"></i>
-                </button>
-              )}
+        {/* Single-Row Labeled Search & Filter Bar (matches .ov-filter-bar-card) */}
+        <div className="ov-filter-bar-card">
+          <div className="ov-filter-bar-row mpa-filter-bar-row">
+            <div className="ov-filter-field ov-filter-search">
+              <label htmlFor="mpa-search-input" className="ov-filter-label">
+                <i className="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                <span>Search</span>
+              </label>
+              <div className="ov-search-input-wrap">
+                <i className="fa-solid fa-magnifying-glass ov-search-leading-icon" aria-hidden="true"></i>
+                <input
+                  id="mpa-search-input"
+                  type="text"
+                  className="ov-search-input"
+                  placeholder="Search title, content, category, or reason..."
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    className="ov-search-clear-btn"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setCurrentPage(1);
+                    }}
+                    aria-label="Clear search"
+                  >
+                    <i className="fa-solid fa-xmark"></i>
+                  </button>
+                )}
+              </div>
             </div>
 
-            <select
-              className="mpa-select"
-              value={statusFilter}
-              onChange={(e) => handleSelectStatus(e.target.value)}
-              aria-label="Filter by status"
-            >
-              <option value="all">All Statuses ({counts.all})</option>
-              <option value="pending">Pending ({counts.pending})</option>
-              <option value="published">Published ({counts.published})</option>
-              <option value="declined">Declined ({counts.declined})</option>
-              <option value="removed_archived">Removed / Archived ({counts.removed_archived})</option>
-            </select>
+            <div className="ov-filter-field mpa-filter-select-field">
+              <label htmlFor="mpa-status-select" className="ov-filter-label">
+                <i className="fa-solid fa-layer-group" aria-hidden="true"></i>
+                <span>Status</span>
+              </label>
+              <select
+                id="mpa-status-select"
+                className="ov-filter-select"
+                value={statusFilter}
+                onChange={(e) => handleSelectStatus(e.target.value)}
+              >
+                <option value="all">All Statuses ({counts.all})</option>
+                <option value="pending">Pending ({counts.pending})</option>
+                <option value="published">Published ({counts.published})</option>
+                <option value="declined">Declined ({counts.declined})</option>
+                <option value="removed_archived">Removed / Archived ({counts.removed_archived})</option>
+              </select>
+            </div>
 
-            <select
-              className="mpa-select"
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
-              aria-label="Filter by content type"
-            >
-              <option value="all">All Types</option>
-              <option value="announcement">Announcements Only</option>
-              <option value="event">Events Only</option>
-            </select>
+            <div className="ov-filter-field mpa-filter-select-field">
+              <label htmlFor="mpa-type-select" className="ov-filter-label">
+                <i className="fa-solid fa-tags" aria-hidden="true"></i>
+                <span>Type</span>
+              </label>
+              <select
+                id="mpa-type-select"
+                className="ov-filter-select"
+                value={typeFilter}
+                onChange={(e) => {
+                  setTypeFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+              >
+                <option value="all">All Types</option>
+                <option value="announcement">Announcements Only</option>
+                <option value="event">Events Only</option>
+              </select>
+            </div>
 
-            <select
-              className="mpa-select"
-              value={sortOrder}
-              onChange={(e) => setSortOrder(e.target.value)}
-              aria-label="Sort posts"
-            >
-              <option value="newest">Newest First</option>
-              <option value="oldest">Oldest First</option>
-            </select>
+            <div className="ov-filter-field mpa-filter-select-field">
+              <label htmlFor="mpa-sort-select" className="ov-filter-label">
+                <i className="fa-solid fa-arrow-down-wide-short" aria-hidden="true"></i>
+                <span>Sort By</span>
+              </label>
+              <select
+                id="mpa-sort-select"
+                className="ov-filter-select"
+                value={sortOrder}
+                onChange={(e) => {
+                  setSortOrder(e.target.value);
+                  setCurrentPage(1);
+                }}
+              >
+                <option value="newest">Newest First</option>
+                <option value="oldest">Oldest First</option>
+              </select>
+            </div>
 
             <button
               type="button"
-              className="mpa-reset-btn"
+              className="ov-btn ov-btn-secondary mpa-reset-action"
               onClick={handleResetFilters}
-              title="Reset filters"
-              aria-label="Reset filters"
+              disabled={!hasActiveFilters}
+              title="Reset all filters"
             >
               <i className="fa-solid fa-rotate-left" aria-hidden="true"></i>
+              <span>Reset</span>
             </button>
           </div>
         </div>
 
-        {/* Main Content */}
-        {loading ? (
-          <div className="mpa-state-card">
-            <i className="fa-solid fa-circle-notch fa-spin" style={{ color: '#881337' }}></i>
-            <h3>Loading your activities...</h3>
-          </div>
-        ) : error ? (
+        {/* Main Content: Single Unified Table */}
+        {error ? (
           <div className="mpa-state-card">
             <i className="fa-solid fa-triangle-exclamation" style={{ color: '#dc2626' }}></i>
             <h3>Could not load activities</h3>
             <p>{error}</p>
-            <button type="button" className="mpa-btn mpa-btn-primary" onClick={fetchActivities}>
+            <button type="button" className="ov-btn ov-btn-primary" onClick={fetchActivities}>
               Retry
             </button>
           </div>
-        ) : activeSectionMeta ? (
-          /* Single Category Full View (triggered by "See All" or status filter) */
-          <section className="mpa-section-card" aria-label={activeSectionMeta.label}>
-            <div className="mpa-section-header">
-              <div className="mpa-section-title-group">
-                <span className={`mpa-section-icon tone-${activeSectionMeta.tone}`} aria-hidden="true">
-                  <i className={activeSectionMeta.icon}></i>
-                </span>
-                <div>
-                  <h2 className="mpa-section-title">
-                    {activeSectionMeta.label}
-                    <span className="mpa-count-pill">{grouped[activeSectionMeta.key].length}</span>
-                  </h2>
-                  <p className="mpa-section-desc">{activeSectionMeta.description}</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="mpa-see-all-btn"
-                onClick={() => handleSelectStatus('all')}
-              >
-                <i className="fa-solid fa-layer-group" aria-hidden="true"></i>
-                <span>Show All Sections</span>
-              </button>
+        ) : (
+          <section className="reports-unified-card" aria-label="Submitted Activities">
+            <div className="table-scroll-wrap">
+              <table className="reports-data-table">
+                <thead>
+                  <tr>
+                    <th>Post</th>
+                    <th>Type</th>
+                    <th>Category</th>
+                    <th>Submitted</th>
+                    <th>Status</th>
+                    <th style={{ textAlign: 'right' }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {loading ? (
+                    <tr>
+                      <td colSpan="6" style={{ padding: '2.5rem 1rem', textAlign: 'center', color: '#64748b' }}>
+                        <i className="fa-solid fa-circle-notch fa-spin" style={{ color: '#7B0D1E', marginRight: '0.5rem' }}></i>
+                        Loading your activities...
+                      </td>
+                    </tr>
+                  ) : paginatedItems.length === 0 ? (
+                    <tr>
+                      <td colSpan="6" style={{ padding: 0, borderBottom: 'none' }}>
+                        <div className="table-empty-state">
+                          <i className={activeSectionMeta?.icon || 'fa-solid fa-inbox'} style={{ fontSize: '2rem', color: '#cbd5e1', marginBottom: '0.5rem' }}></i>
+                          <h4>No Activities Found</h4>
+                          <p>{activeSectionMeta ? activeSectionMeta.emptyText : 'No submitted announcements or events match your current filters.'}</p>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    paginatedItems.map((item) => {
+                      const isEvent = String(item.post_type || '').toLowerCase() === 'event';
+                      const statusLabel = getStatusLabel(item);
+                      const showReason =
+                        item.activity_status === 'declined' || item.activity_status === 'removed_archived';
+
+                      return (
+                        <tr key={item.post_id}>
+                          <td>
+                            <div style={{ fontWeight: 700, color: '#0f172a' }}>{item.title}</div>
+                            {item.content && (
+                              <div
+                                style={{
+                                  fontSize: '0.75rem',
+                                  color: '#64748b',
+                                  maxWidth: '340px',
+                                  whiteSpace: 'nowrap',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                }}
+                              >
+                                {item.content}
+                              </div>
+                            )}
+                            {showReason && item.admin_reason && (
+                              <div style={{ fontSize: '0.73rem', color: '#b91c1c', marginTop: '0.2rem' }}>
+                                <i className="fa-solid fa-comment-dots" aria-hidden="true" style={{ marginRight: '0.3rem' }}></i>
+                                {item.admin_reason}
+                              </div>
+                            )}
+                          </td>
+                          <td>
+                            <span className={`mpa-type-badge ${isEvent ? 'is-event' : 'is-announcement'}`}>
+                              <i className={isEvent ? 'fa-solid fa-calendar-days' : 'fa-solid fa-bullhorn'} aria-hidden="true"></i>
+                              <span>{isEvent ? 'Event' : 'Announcement'}</span>
+                            </span>
+                          </td>
+                          <td>{item.category_name || 'General'}</td>
+                          <td style={{ fontSize: '0.78rem', color: '#475569', whiteSpace: 'nowrap' }}>
+                            {formatDateTime(item.created_at)}
+                          </td>
+                          <td className="status-td">
+                            <span className={`mpa-status-badge mpa-status-${item.activity_status}`}>
+                              {statusLabel}
+                            </span>
+                          </td>
+                          <td style={{ textAlign: 'right' }}>
+                            <button
+                              type="button"
+                              className="ov-btn ov-btn-secondary ov-btn-sm"
+                              onClick={() => setSelectedPost(item)}
+                            >
+                              <i className="fa-solid fa-eye" aria-hidden="true"></i>
+                              <span>View Details</span>
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
             </div>
 
-            {grouped[activeSectionMeta.key].length === 0 ? (
-              <div className="mpa-section-empty">{activeSectionMeta.emptyText}</div>
-            ) : (
-              <div className="mpa-item-list">
-                {grouped[activeSectionMeta.key].map(renderActivityRow)}
-              </div>
-            )}
+            <Pagination
+              currentPage={safePage}
+              totalPages={totalPages}
+              totalRecords={filteredItems.length}
+              pageSize={PAGE_SIZE}
+              onPageChange={(page) => setCurrentPage(page)}
+              loading={loading}
+              itemLabel="activities"
+            />
           </section>
-        ) : (
-          /* Grouped Overview ("All" — divided into the 4 categories with "See All" each) */
-          SECTIONS.map((sec) => {
-            const list = grouped[sec.key];
-            const preview = list.slice(0, PREVIEW_LIMIT);
-            const hasMore = list.length > PREVIEW_LIMIT;
-
-            return (
-              <section key={sec.key} className="mpa-section-card" aria-label={sec.label}>
-                <div className="mpa-section-header">
-                  <div className="mpa-section-title-group">
-                    <span className={`mpa-section-icon tone-${sec.tone}`} aria-hidden="true">
-                      <i className={sec.icon}></i>
-                    </span>
-                    <div>
-                      <h2 className="mpa-section-title">
-                        {sec.label}
-                        <span className="mpa-count-pill">{list.length}</span>
-                      </h2>
-                      <p className="mpa-section-desc">{sec.description}</p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className="mpa-see-all-btn"
-                    onClick={() => handleSelectStatus(sec.key)}
-                  >
-                    <span>See All</span>
-                    <i className="fa-solid fa-chevron-right" aria-hidden="true"></i>
-                  </button>
-                </div>
-
-                {list.length === 0 ? (
-                  <div className="mpa-section-empty">{sec.emptyText}</div>
-                ) : (
-                  <>
-                    <div className="mpa-item-list">{preview.map(renderActivityRow)}</div>
-                    {hasMore && (
-                      <div className="mpa-section-footer">
-                        <button
-                          type="button"
-                          className="mpa-see-all-btn"
-                          onClick={() => handleSelectStatus(sec.key)}
-                        >
-                          <span>See All {list.length} {sec.label} Posts</span>
-                          <i className="fa-solid fa-arrow-right" aria-hidden="true"></i>
-                        </button>
-                      </div>
-                    )}
-                  </>
-                )}
-              </section>
-            );
-          })
         )}
 
         {/* Post Details & Status Tracking Modal */}
@@ -665,7 +735,7 @@ export default function MyPageActivities({ onSwitchToStaffDashboard }) {
               <footer className="mpa-modal-footer">
                 <button
                   type="button"
-                  className="mpa-btn mpa-btn-primary"
+                  className="ov-btn ov-btn-primary"
                   onClick={() => setSelectedPost(null)}
                 >
                   Close

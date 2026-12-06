@@ -25,13 +25,15 @@ export async function performSecureLogout() {
   sessionStorage.removeItem('pendingEmail');
 }
 
-export function ProtectedRoute({ allowedRoles = [], children }) {
+export function ProtectedRoute({ allowedRoles = [], requireAssignedPage = false, children }) {
   const location = useLocation();
   const [retryTick, setRetryTick] = useState(0);
   const [authState, setAuthState] = useState({
     loading: true,
     authenticated: false,
     role: null,
+    hasAssignedPage: false,
+    checkedAssignedPage: false,
     networkError: false
   });
 
@@ -99,11 +101,37 @@ export function ProtectedRoute({ allowedRoles = [], children }) {
           }));
         }
 
+        let resolvedHasAssignedPage = Boolean(backendUser?.has_assigned_page);
+
+        // Fallback to /api/my-page-status if /api/users/me did not include has_assigned_page
+        // (e.g. before a backend restart) so authorized staff with an approved page can always switch.
+        if (
+          authoritativeRole === 'staff' &&
+          typeof backendUser?.has_assigned_page !== 'boolean'
+        ) {
+          try {
+            const pageStatusRes = await fetch('/api/my-page-status', {
+              headers: { Authorization: `Bearer ${token}` }
+            });
+            if (pageStatusRes.ok) {
+              const pageStatusData = await pageStatusRes.json();
+              const normStatus = String(pageStatusData?.status || '').toLowerCase();
+              resolvedHasAssignedPage = Boolean(
+                pageStatusData?.exists && (normStatus === 'approved' || normStatus === 'active')
+              );
+            }
+          } catch (_) {
+            resolvedHasAssignedPage = false;
+          }
+        }
+
         if (isMounted) {
           setAuthState({
             loading: false,
             authenticated: true,
             role: authoritativeRole,
+            hasAssignedPage: resolvedHasAssignedPage,
+            checkedAssignedPage: true,
             networkError: false
           });
         }
@@ -114,6 +142,8 @@ export function ProtectedRoute({ allowedRoles = [], children }) {
             loading: false,
             authenticated: false,
             role: null,
+            hasAssignedPage: false,
+            checkedAssignedPage: false,
             networkError: true
           });
         }
@@ -124,9 +154,9 @@ export function ProtectedRoute({ allowedRoles = [], children }) {
     return () => {
       isMounted = false;
     };
-  }, [location.pathname, retryTick]);
+  }, [location.pathname, requireAssignedPage, retryTick]);
 
-  if (authState.loading) {
+  if (authState.loading || (requireAssignedPage && authState.role === 'staff' && !authState.checkedAssignedPage)) {
     return (
       <div
         className="min-h-screen flex items-center justify-center"
@@ -196,6 +226,20 @@ export function ProtectedRoute({ allowedRoles = [], children }) {
   const normalizedAllowed = allowedRoles.map((r) => normalizeRole(r));
   if (normalizedAllowed.length > 0 && !normalizedAllowed.includes(authState.role)) {
     return <Navigate to={getDashboardPathForRole(authState.role)} replace />;
+  }
+
+  // Enforce assigned approved/active page for MyPage Dashboard routes
+  if (requireAssignedPage && authState.role === 'staff' && !authState.hasAssignedPage) {
+    return (
+      <Navigate
+        to="/staff/mypage"
+        state={{
+          myPageDenied: true,
+          from: location.pathname,
+        }}
+        replace
+      />
+    );
   }
 
   return children;

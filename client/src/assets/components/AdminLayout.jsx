@@ -1,11 +1,13 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import logo from '../../assets/images/wmsu-logo.png';
 import { PostPageAvatar, PortalMobileBottomNav, getInitials } from './PortalShellElements';
+import NotificationRowActions from './NotificationRowActions';
 import { formatPostTimestamp } from '../../utils/dateUtils';
-import { formatNotificationDisplay, getNotificationToneStyle } from '../../utils/notificationUtils';
+import { formatNotificationDisplay, getNotificationBadgeMeta } from '../../utils/notificationUtils';
 import { performSecureLogout } from './ProtectedRoute';
 import '../../pages/styles/AdminDashboard.css';
+import '../../pages/styles/Notification.css';
 import revealStyles from '../../styles/DashboardReveal.module.css';
 
 const AdminLayout = ({ children, headerCenter = null, fullBleed = false }) => {
@@ -31,7 +33,36 @@ const AdminLayout = ({ children, headerCenter = null, fullBleed = false }) => {
   const [notifications, setNotifications] = useState([]);
   const [loadingNotifs, setLoadingNotifs] = useState(true);
   const [showNotifDropdown, setShowNotifDropdown] = useState(false);
+  const [showNotifMenu, setShowNotifMenu] = useState(false);
+  const [showAllNotifsInDropdown, setShowAllNotifsInDropdown] = useState(false);
+  const [notifTab, setNotifTab] = useState('all');
+  const [openRowMenuId, setOpenRowMenuId] = useState(null);
   const notifDropdownRef = useRef(null);
+  const notifMenuRef = useRef(null);
+
+  const closeRowMenu = useCallback(() => setOpenRowMenuId(null), []);
+  const toggleRowMenu = useCallback((id) => {
+    setOpenRowMenuId((prev) => (prev === id ? null : id));
+  }, []);
+
+  useEffect(() => {
+    if (!showNotifDropdown) {
+      setShowNotifMenu(false);
+      setShowAllNotifsInDropdown(false);
+      setOpenRowMenuId(null);
+    }
+  }, [showNotifDropdown]);
+
+  useEffect(() => {
+    if (!showNotifMenu) return undefined;
+    const handleOutside = (e) => {
+      if (notifMenuRef.current && !notifMenuRef.current.contains(e.target)) {
+        setShowNotifMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [showNotifMenu]);
 
   // Sidebar Pending Counts State
   const [sidebarCounts, setSidebarCounts] = useState({
@@ -156,7 +187,11 @@ const AdminLayout = ({ children, headerCenter = null, fullBleed = false }) => {
       if (profileDropdownRef.current && !profileDropdownRef.current.contains(e.target)) {
         setShowProfileDropdown(false);
       }
-      if (notifDropdownRef.current && !notifDropdownRef.current.contains(e.target)) {
+      if (
+        notifDropdownRef.current &&
+        !notifDropdownRef.current.contains(e.target) &&
+        !e.target.closest?.('[data-notif-row-popover="true"]')
+      ) {
         setShowNotifDropdown(false);
       }
     };
@@ -189,6 +224,49 @@ const AdminLayout = ({ children, headerCenter = null, fullBleed = false }) => {
       }
     } catch (err) {
       console.warn('Failed to mark admin notifications as read:', err);
+    }
+  };
+
+  const handleToggleAdminNotifRead = async (notif) => {
+    const token = localStorage.getItem('token');
+    if (!token) return;
+    const nextIsRead = !notif.is_read;
+    try {
+      const response = await fetch(`/api/admin/notifications/${notif.id}/read`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ is_read: nextIsRead })
+      });
+      if (response.ok) {
+        setNotifications(prev =>
+          prev.map(n => (n.id === notif.id ? { ...n, is_read: nextIsRead } : n))
+        );
+        window.dispatchEvent(new CustomEvent('notifications-updated'));
+      }
+    } catch (err) {
+      console.warn('Failed to toggle admin notification read status:', err);
+    }
+  };
+
+  const handleDeleteAdminNotif = async (notif) => {
+    const token = localStorage.getItem('token');
+    if (!token) return;
+    try {
+      const response = await fetch(`/api/admin/notifications/${notif.id}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
+      if (response.ok) {
+        setNotifications(prev => prev.filter(n => n.id !== notif.id));
+        window.dispatchEvent(new CustomEvent('notifications-updated'));
+      }
+    } catch (err) {
+      console.warn('Failed to delete admin notification:', err);
     }
   };
 
@@ -329,106 +407,202 @@ const AdminLayout = ({ children, headerCenter = null, fullBleed = false }) => {
                 )}
               </button>
 
-              {showNotifDropdown && (
-                <div
-                  className="admin-notif-dropdown"
-                  style={{
-                    position: 'absolute',
-                    top: 'calc(100% + 0.5rem)',
-                    right: 0,
-                    width: '320px',
-                    backgroundColor: '#ffffff',
-                    borderRadius: '0.75rem',
-                    border: '1px solid var(--admin-slate-200, #e2e8f0)',
-                    boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.1)',
-                    zIndex: 100,
-                    padding: '0.75rem',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '0.5rem'
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '0.5rem', borderBottom: '1px solid #cbd5e1' }}>
-                    <span style={{ fontWeight: 700, fontSize: '0.875rem', color: '#0f172a' }}>
-                      Notifications
-                    </span>
-                    {unreadNotifCount > 0 && (
+              {showNotifDropdown && (() => {
+                const INITIAL_DROPDOWN_NOTIFS = 5;
+                const activeNotifs = notifications.filter(n => !n.is_archived);
+                const displayedNotifs = notifTab === 'unread'
+                  ? activeNotifs.filter(n => !n.is_read)
+                  : activeNotifs;
+                const visibleDropdownNotifs = showAllNotifsInDropdown
+                  ? displayedNotifs
+                  : displayedNotifs.slice(0, INITIAL_DROPDOWN_NOTIFS);
+                const hasMoreNotifs = !showAllNotifsInDropdown && displayedNotifs.length > INITIAL_DROPDOWN_NOTIFS;
+
+                return (
+                <div className="admin-notif-dropdown fb-notif-dropdown">
+                  <div className="fb-notif-dropdown-top">
+                    <div className="fb-notif-dropdown-header">
+                      <span className="fb-notif-dropdown-title">
+                        Notifications
+                      </span>
+                      <div className="fb-notif-menu-wrap" ref={notifMenuRef}>
+                        <button
+                          type="button"
+                          className={`fb-notif-menu-trigger ${showNotifMenu ? 'is-open' : ''}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setShowNotifMenu((prev) => !prev);
+                          }}
+                          aria-label="Notification options"
+                          aria-expanded={showNotifMenu}
+                          aria-haspopup="menu"
+                        >
+                          <i className="fa-solid fa-ellipsis" aria-hidden="true"></i>
+                        </button>
+
+                        {showNotifMenu && (
+                          <div className="fb-notif-options-popover" role="menu" aria-label="Notification options">
+                            <button
+                              type="button"
+                              role="menuitem"
+                              className="fb-notif-option-item"
+                              disabled={unreadNotifCount === 0}
+                              onClick={() => {
+                                setShowNotifMenu(false);
+                                handleMarkAllAdminRead();
+                              }}
+                            >
+                              <i className="fa-solid fa-check" aria-hidden="true"></i>
+                              <span>Mark all as read</span>
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              className="fb-notif-option-item"
+                              onClick={() => {
+                                setShowNotifMenu(false);
+                                setShowNotifDropdown(false);
+                                navigate('/admin/settings');
+                              }}
+                            >
+                              <i className="fa-solid fa-gear" aria-hidden="true"></i>
+                              <span>Notification settings</span>
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              className="fb-notif-option-item"
+                              onClick={() => {
+                                setShowNotifMenu(false);
+                                setShowNotifDropdown(false);
+                                navigate('/admin/post-approval?tab=pending');
+                              }}
+                            >
+                              <i className="fa-solid fa-display" aria-hidden="true"></i>
+                              <span>Open Post Approvals</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="fb-notif-filter-row" role="tablist" aria-label="Filter notifications">
                       <button
                         type="button"
-                        onClick={handleMarkAllAdminRead}
-                        style={{ background: 'none', border: 'none', color: '#881337', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}
+                        role="tab"
+                        aria-selected={notifTab === 'all'}
+                        className={`fb-notif-filter-pill ${notifTab === 'all' ? 'active' : ''}`}
+                        onClick={() => {
+                          setNotifTab('all');
+                          setShowAllNotifsInDropdown(false);
+                        }}
                       >
-                        Mark all as read
+                        All
                       </button>
-                    )}
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={notifTab === 'unread'}
+                        className={`fb-notif-filter-pill ${notifTab === 'unread' ? 'active' : ''}`}
+                        onClick={() => {
+                          setNotifTab('unread');
+                          setShowAllNotifsInDropdown(false);
+                        }}
+                      >
+                        <span>Unread</span>
+                        {unreadNotifCount > 0 && (
+                          <span className="fb-notif-pill-count">{unreadNotifCount > 99 ? '99+' : unreadNotifCount}</span>
+                        )}
+                      </button>
+                    </div>
                   </div>
-                  <div style={{ maxHeight: '300px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.375rem' }}>
+
+                  <div className="fb-notif-list">
                     {loadingNotifs ? (
-                      <div style={{ padding: '1rem', fontSize: '0.8125rem', color: '#94a3b8', textAlign: 'center' }}>
+                      <div className="fb-notif-empty">
                         Loading notifications...
                       </div>
-                    ) : notifications.filter(n => !n.is_archived).length === 0 ? (
-                      <div style={{ padding: '1rem', fontSize: '0.8125rem', color: '#94a3b8', textAlign: 'center' }}>
-                        No pending notifications
+                    ) : displayedNotifs.length === 0 ? (
+                      <div className="fb-notif-empty">
+                        {notifTab === 'unread' ? 'No unread notifications' : 'No pending notifications'}
                       </div>
                     ) : (
-                      notifications.filter(n => !n.is_archived).map(notif => {
-                        const { pageName, title: displayTitle, summary, reason } = formatNotificationDisplay(notif);
-                        return (
-                        <div
-                          key={notif.id}
-                          onClick={() => handleAdminNotifClick(notif)}
-                          style={{
-                            padding: '0.625rem 0.75rem',
-                            borderRadius: '0.5rem',
-                            borderBottom: '1px solid #e2e8f0',
-                            ...getNotificationToneStyle(notif),
-                            cursor: 'pointer',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '0.2rem'
-                          }}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.625rem' }}>
-                            <PostPageAvatar
-                              avatarUrl={notif.page_avatar_url}
-                              label={pageName}
-                              fallbackCode={notif.page_code}
-                              size="2rem"
-                            />
-                            <div style={{ minWidth: 0, flex: 1 }}>
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                                <span style={{ fontWeight: !notif.is_read ? 700 : 600, fontSize: '0.8125rem', color: '#1e293b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                  {pageName}
+                      <>
+                        {visibleDropdownNotifs.map(notif => {
+                          const { pageName, title: displayTitle, summary, reason } = formatNotificationDisplay(notif);
+                          const badge = getNotificationBadgeMeta(notif);
+                          return (
+                            <div
+                              key={notif.id}
+                              className={`fb-notif-row ${notif.is_read ? 'read' : 'unread'} ${openRowMenuId === notif.id ? 'menu-open' : ''}`}
+                              onClick={() => handleAdminNotifClick(notif)}
+                            >
+                              <div className="fb-notif-avatar-wrap">
+                                <PostPageAvatar
+                                  avatarUrl={notif.page_avatar_url}
+                                  label={pageName}
+                                  fallbackCode={notif.page_code}
+                                  size="2.75rem"
+                                />
+                                <span
+                                  className="fb-notif-avatar-badge"
+                                  style={{ backgroundColor: badge.bg }}
+                                  aria-hidden="true"
+                                >
+                                  <i className={badge.icon}></i>
                                 </span>
-                                <span style={{ fontSize: '10px', color: '#94a3b8', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                              </div>
+
+                              <div className="fb-notif-content">
+                                <p className="fb-notif-copy">
+                                  <strong className="fb-notif-actor">{pageName}</strong>
+                                  {displayTitle && (
+                                    <span className="fb-notif-headline"> — {displayTitle}</span>
+                                  )}
+                                </p>
+                                {summary && (
+                                  <p className="fb-notif-summary">{summary}</p>
+                                )}
+                                {reason && (
+                                  <p className="fb-notif-reason">
+                                    <strong>Reason:</strong> {reason}
+                                  </p>
+                                )}
+                                <span className="fb-notif-time">
                                   {formatPostTimestamp(notif.created_at)}
                                 </span>
                               </div>
-                              {displayTitle && (
-                                <div style={{ fontWeight: 700, fontSize: '0.78rem', color: '#0f172a', marginTop: '0.1rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                  {displayTitle}
-                                </div>
-                              )}
-                              {summary && (
-                                <p style={{ fontSize: '0.725rem', color: '#475569', margin: '0.1rem 0 0 0', lineHeight: 1.35 }}>
-                                  {summary}
-                                </p>
-                              )}
-                              {reason && (
-                                <p style={{ fontSize: '0.725rem', color: '#475569', margin: '0.2rem 0 0 0', lineHeight: 1.35 }}>
-                                  <strong>Reason:</strong> {reason}
-                                </p>
-                              )}
+
+                              <NotificationRowActions
+                                notif={notif}
+                                isOpen={openRowMenuId === notif.id}
+                                onToggle={toggleRowMenu}
+                                onClose={closeRowMenu}
+                                onToggleRead={handleToggleAdminNotifRead}
+                                onDelete={handleDeleteAdminNotif}
+                              />
                             </div>
-                          </div>
-                        </div>
-                        );
-                      })
+                          );
+                        })}
+
+                        {hasMoreNotifs && (
+                          <button
+                            type="button"
+                            className="fb-notif-load-more-btn"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setShowAllNotifsInDropdown(true);
+                            }}
+                          >
+                            See previous notifications
+                          </button>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>
-              )}
+                );
+              })()}
             </div>
 
             {/* Profile Dropdown Component */}

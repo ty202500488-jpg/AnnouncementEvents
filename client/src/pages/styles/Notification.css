@@ -6,289 +6,590 @@
     padding: 0;
 }
 
-.notif-feed-shell {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-    padding-bottom: 2.5rem;
-}
-
-.notif-item-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.875rem;
-}
-
-/* Header Card */
-.notif-header-card {
+/* ============================================================
+   Notification Dropdown & Shared Row Primitives
+   ============================================================ */
+.fb-notif-dropdown {
+    position: absolute;
+    top: calc(100% + 0.6rem);
+    right: 0;
+    width: clamp(320px, 92vw, 392px);
     background-color: #ffffff;
-    border: 1px solid var(--slate-200, #e2e8f0);
-    border-radius: 1rem;
-    padding: 1rem 1.25rem;
+    border-radius: 16px;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 18px 40px -8px rgba(15, 23, 42, 0.16), 0 4px 12px rgba(15, 23, 42, 0.06);
+    z-index: 100;
+    padding: 0;
+    overflow: hidden;
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    color: #0f172a;
+}
+
+.fb-notif-dropdown-top {
+    padding: 0.875rem 1rem 0.65rem;
+    border-bottom: 1px solid #f1f5f9;
+    background-color: #ffffff;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.fb-notif-dropdown-header {
+    display: flex;
     justify-content: space-between;
-    gap: 1rem;
-    flex-wrap: wrap;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-}
-
-.notif-header-left {
-    display: flex;
     align-items: center;
-    gap: 0.75rem;
+    padding: 0;
+    gap: 0.5rem;
 }
 
-.notif-header-title {
-    margin: 0;
-    font-size: 1.0625rem;
+.fb-notif-dropdown-title {
     font-weight: 800;
-    color: var(--slate-900, #0f172a);
+    font-size: 1.125rem;
+    color: #0f172a;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
 }
 
-.notif-header-actions {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-/* Notification Item Card Styles */
-.notif-item-card {
-    padding: 1rem 1.25rem;
-    border-radius: 1rem;
-    border: 1px solid var(--slate-300, #cbd5e1);
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 1rem;
-    transition: box-shadow 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-}
-
-.notif-item-card.unread {
-    background-color: #fdf6f7;
-    border-color: #f3c6d0;
-    box-shadow: 0 2px 8px rgba(136, 19, 55, 0.05);
-}
-
-.notif-item-card.read {
-    background-color: #ffffff;
-}
-
-/* Color indicators: red = admin removal/rejection, green = approval, blue = general/post updates */
-.notif-item-card.tone-red { border-color: #fecaca; }
-.notif-item-card.tone-red.unread { background-color: #fee2e2; }
-.notif-item-card.tone-red.read { background-color: #fef2f2; }
-
-.notif-item-card.tone-green { border-color: #bbf7d0; }
-.notif-item-card.tone-green.unread { background-color: #dcfce7; }
-.notif-item-card.tone-green.read { background-color: #f0fdf4; }
-
-.notif-item-card.tone-blue { border-color: #bfdbfe; }
-.notif-item-card.tone-blue.unread { background-color: #dbeafe; }
-.notif-item-card.tone-blue.read { background-color: #eff6ff; }
-
-.notif-item-card:hover {
-    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.07);
-    transform: translateY(-1px);
-}
-
-.notif-item-main {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.875rem;
-    min-width: 0;
-    flex: 1;
-}
-
-.notif-item-body {
-    min-width: 0;
-    flex: 1;
-}
-
-.notif-item-meta {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-}
-
-.notif-item-title {
-    font-weight: 700;
-    color: var(--slate-900, #0f172a);
-    font-size: 0.875rem;
-    margin-top: 0.25rem;
-    line-height: 1.35;
-}
-
-.notif-item-actions {
-    display: flex;
-    align-items: center;
-    gap: 0.375rem;
+.fb-notif-menu-wrap {
+    position: relative;
     flex-shrink: 0;
 }
 
-.notif-action-btn {
-    width: 2rem;
-    height: 2rem;
+.fb-notif-menu-trigger {
+    width: 32px;
+    height: 32px;
     border-radius: 9999px;
-    border: 1px solid transparent;
+    border: none;
     background: transparent;
-    color: var(--slate-400, #94a3b8);
+    color: #475569;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    font-size: 1rem;
     cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.fb-notif-menu-trigger:hover,
+.fb-notif-menu-trigger.is-open {
+    background-color: #f1f5f9;
+    color: #0f172a;
+}
+
+.fb-notif-menu-trigger.is-open {
+    background-color: #fff1f2;
+    color: #881337;
+}
+
+.fb-notif-options-popover {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: -4px;
+    width: 240px;
+    background-color: #ffffff;
+    border-radius: 12px;
+    border: 1px solid rgba(15, 23, 42, 0.09);
+    box-shadow: 0 14px 32px -6px rgba(15, 23, 42, 0.18), 0 4px 10px rgba(15, 23, 42, 0.08);
+    padding: 0.4rem;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.fb-notif-options-popover::before {
+    content: '';
+    position: absolute;
+    top: -6px;
+    right: 14px;
+    width: 11px;
+    height: 11px;
+    background-color: #ffffff;
+    border-left: 1px solid rgba(15, 23, 42, 0.09);
+    border-top: 1px solid rgba(15, 23, 42, 0.09);
+    transform: rotate(45deg);
+}
+
+.fb-notif-option-item {
+    width: 100%;
+    border: none;
+    background: transparent;
+    color: #0f172a;
+    font-size: 0.84rem;
+    font-weight: 600;
+    padding: 0.55rem 0.65rem;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    text-align: left;
+    transition: background-color 0.15s ease, color 0.15s ease;
+    position: relative;
+    z-index: 1;
+}
+
+.fb-notif-option-item i {
+    width: 1.15rem;
+    text-align: center;
+    font-size: 0.92rem;
+    color: #475569;
+    flex-shrink: 0;
+    transition: color 0.15s ease;
+}
+
+.fb-notif-option-item:hover:not(:disabled) {
+    background-color: #fff1f2;
+    color: #881337;
+}
+
+.fb-notif-option-item:hover:not(:disabled) i {
+    color: #881337;
+}
+
+.fb-notif-option-item:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.fb-notif-mark-all-link {
+    background: transparent;
+    border: none;
+    color: #881337;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0.3rem 0.6rem;
+    border-radius: 8px;
+    transition: background-color 0.15s ease, color 0.15s ease;
+    white-space: nowrap;
+}
+
+.fb-notif-mark-all-link:hover {
+    background-color: #fff1f2;
+    color: #70102d;
+}
+
+.fb-notif-filter-row {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0;
+}
+
+.fb-notif-filter-pill {
+    border: 1px solid transparent;
+    background: transparent;
+    color: #475569;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    padding: 0.35rem 0.85rem;
+    border-radius: 9999px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
     transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
-.notif-action-btn.read-btn:hover {
-    background-color: #ffe4e6;
+.fb-notif-filter-pill:hover {
+    background-color: #f1f5f9;
+    color: #0f172a;
+}
+
+.fb-notif-filter-pill.active {
+    background-color: #fff1f2;
     color: #881337;
     border-color: #fecdd3;
 }
 
-.notif-action-btn.delete-btn {
-    color: #e11d48;
-}
-
-.notif-action-btn.delete-btn:hover {
+.fb-notif-filter-pill.active:hover {
     background-color: #ffe4e6;
-    color: #be123c;
-    border-color: #fecdd3;
 }
 
-/* Icon Box */
-.notif-icon-box {
-    width: 2.5rem;
-    height: 2.5rem;
-    border-radius: 9999px;
-    display: flex;
+.fb-notif-pill-count {
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.9375rem;
+    min-width: 1.15rem;
+    height: 1.15rem;
+    padding: 0 0.32rem;
+    border-radius: 9999px;
+    background-color: #881337;
+    color: #ffffff;
+    font-size: 0.675rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.fb-notif-list {
+    max-height: 430px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.45rem 0.5rem 0.6rem;
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+}
+
+.fb-notif-list::-webkit-scrollbar {
+    width: 6px;
+}
+
+.fb-notif-list::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.fb-notif-list::-webkit-scrollbar-thumb {
+    background-color: #cbd5e1;
+    border-radius: 9999px;
+}
+
+.fb-notif-list::-webkit-scrollbar-thumb:hover {
+    background-color: #94a3b8;
+}
+
+.fb-notif-load-more-btn {
+    width: 100%;
+    margin-top: 0.35rem;
+    padding: 0.55rem 0.75rem;
+    border: none;
+    border-radius: 10px;
+    background-color: #f1f5f9;
+    color: #0f172a;
+    font-size: 0.825rem;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+    transition: background-color 0.15s ease, color 0.15s ease;
     flex-shrink: 0;
 }
 
-.notif-icon-box.announcement {
-    background-color: #fef3c7;
-    color: #b45309;
-    border: 1px solid #fde68a;
-}
-
-.notif-icon-box.event {
-    background: linear-gradient(135deg, #9f1239 0%, #881337 100%);
-    color: #ffffff;
-}
-
-/* Text & Badges */
-.notif-page-name {
-    font-weight: 700;
-    color: var(--slate-900, #0f172a);
-    font-size: 0.875rem;
-}
-
-.notif-type-tag {
-    font-size: 0.65rem;
-    font-weight: 700;
-    background-color: #f1f5f9;
-    color: #475569;
-    padding: 0.125rem 0.55rem;
-    border-radius: 9999px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    border: 1px solid #e2e8f0;
-}
-
-.notif-item-card.unread .notif-type-tag {
+.fb-notif-load-more-btn:hover {
     background-color: #ffe4e6;
+    color: #881337;
+}
+
+.fb-notif-empty {
+    padding: 2.25rem 1rem;
+    font-size: 0.84rem;
+    color: #64748b;
+    text-align: center;
+    margin: 0;
+}
+
+/* Individual notification row */
+.fb-notif-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.8rem;
+    padding: 0.7rem 0.75rem;
+    border-radius: 12px;
+    background-color: transparent;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+    text-align: left;
+    position: relative;
+}
+
+.fb-notif-row:hover {
+    background-color: #f8fafc;
+}
+
+.fb-notif-row.unread {
+    background-color: #fff5f6;
+    border-color: rgba(136, 19, 55, 0.08);
+}
+
+.fb-notif-row.unread:hover {
+    background-color: #ffecef;
+}
+
+.fb-notif-row.selected {
+    background-color: #fff1f2;
+    border-color: #fecdd3;
+}
+
+.fb-notif-avatar-wrap {
+    position: relative;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 0.05rem;
+}
+
+.fb-notif-avatar-badge {
+    position: absolute;
+    right: -3px;
+    bottom: -3px;
+    width: 19px;
+    height: 19px;
+    border-radius: 9999px;
+    border: 2px solid #ffffff;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 8.5px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.22);
+}
+
+.fb-notif-content {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.fb-notif-copy {
+    margin: 0;
+    font-size: 0.86rem;
+    line-height: 1.4;
+    color: #0f172a;
+    word-break: break-word;
+}
+
+.fb-notif-dropdown .fb-notif-copy {
+    font-size: 0.83rem;
+    line-height: 1.38;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.fb-notif-row.read .fb-notif-copy {
+    color: #334155;
+}
+
+.fb-notif-actor {
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.fb-notif-row.read .fb-notif-actor {
+    font-weight: 600;
+    color: #1e293b;
+}
+
+.fb-notif-headline {
+    font-weight: 500;
+    color: #334155;
+}
+
+.fb-notif-row.read .fb-notif-headline {
+    font-weight: 400;
+    color: #475569;
+}
+
+.fb-notif-summary {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.42;
+    color: #64748b;
+    word-break: break-word;
+}
+
+.fb-notif-dropdown .fb-notif-summary {
+    font-size: 0.78rem;
+    line-height: 1.38;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.fb-notif-reason {
+    margin: 0.15rem 0 0;
+    font-size: 0.775rem;
+    line-height: 1.4;
+    color: #64748b;
+    background-color: #f8fafc;
+    border-left: 2px solid #cbd5e1;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0 6px 6px 0;
+}
+
+.fb-notif-time {
+    font-size: 0.72rem;
+    line-height: 1.25;
+    color: #94a3b8;
+    font-weight: 500;
+    margin-top: 0.15rem;
+}
+
+.fb-notif-row.unread .fb-notif-time {
+    color: #881337;
+    font-weight: 600;
+}
+
+.fb-notif-row-right {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+    align-self: center;
+    padding-left: 0.25rem;
+}
+
+.fb-notif-dot-slot {
+    width: 10px;
+    height: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.fb-notif-unread-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 9999px;
+    background-color: #881337;
+    flex-shrink: 0;
+}
+
+.fb-notif-row-menu-trigger {
+    width: 34px;
+    height: 34px;
+    border-radius: 9999px;
+    border: 1px solid rgba(15, 23, 42, 0.1);
+    background-color: #ffffff;
+    color: #475569;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.1);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease, background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    flex-shrink: 0;
+}
+
+.fb-notif-row:hover .fb-notif-row-menu-trigger,
+.fb-notif-row:focus-within .fb-notif-row-menu-trigger,
+.fb-notif-row.menu-open .fb-notif-row-menu-trigger,
+.fb-notif-row-menu-trigger.is-open {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.fb-notif-row-menu-trigger:hover {
+    background-color: #f1f5f9;
+    color: #0f172a;
+    border-color: rgba(15, 23, 42, 0.16);
+}
+
+.fb-notif-row-menu-trigger.is-open {
+    background-color: #fff1f2;
     color: #881337;
     border-color: #fecdd3;
 }
 
-.notif-message-text {
-    color: var(--slate-700, #334155);
-    font-size: 0.85rem;
-    margin: 0.25rem 0 0 0;
-    line-height: 1.5;
-}
-
-.notif-reason-text {
-    margin-top: 0.35rem;
-}
-
-.notif-time-stamp {
-    font-size: 0.725rem;
-    color: var(--slate-400, #94a3b8);
-    margin-top: 0.375rem;
-    display: inline-block;
-}
-
-/* Buttons & Badges Headers */
-.notif-badge-count {
-    background: linear-gradient(135deg, #9f1239 0%, #881337 100%);
-    color: #ffffff;
-    font-size: 0.725rem;
-    font-weight: 700;
-    padding: 0.2rem 0.65rem;
-    border-radius: 9999px;
-}
-
-.notif-mark-read-btn {
-    background: #fff1f2;
-    border: 1px solid #fecdd3;
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: #881337;
-    cursor: pointer;
-    white-space: nowrap;
-    padding: 0.4rem 0.85rem;
-    border-radius: 0.6rem;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    transition: background-color 0.2s ease, border-color 0.2s ease;
-}
-
-.notif-mark-read-btn:hover {
-    background-color: #ffe4e6;
-    border-color: #fda4af;
-}
-
-/* Empty State */
-.notif-empty-state {
-    text-align: center;
-    padding: 3rem 1rem;
-    color: var(--slate-500, #64748b);
+.fb-notif-row-popover {
+    position: fixed;
+    z-index: 1400;
     background-color: #ffffff;
-    border-radius: 1rem;
-    border: 1px solid var(--slate-200, #e2e8f0);
+    border-radius: 12px;
+    border: 1px solid rgba(15, 23, 42, 0.09);
+    box-shadow: 0 14px 32px -6px rgba(15, 23, 42, 0.2), 0 4px 12px rgba(15, 23, 42, 0.08);
+    padding: 0.4rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    color: #0f172a;
 }
 
-.notif-empty-state i {
-    font-size: 2.25rem;
-    margin-bottom: 0.75rem;
-    color: var(--slate-300, #cbd5e1);
+.fb-notif-row-popover.placement-top {
+    transform: translateY(-100%);
 }
 
-.notif-empty-state p {
-    font-size: 0.875rem;
-    font-weight: 500;
-    margin: 0;
+.fb-notif-row-popover::before {
+    content: '';
+    position: absolute;
+    left: var(--caret-left, calc(100% - 26px));
+    width: 11px;
+    height: 11px;
+    background-color: #ffffff;
+    transform: translateX(-50%) rotate(45deg);
 }
 
-/* Edit & Multi-Select Toolbar */
+.fb-notif-row-popover.placement-bottom::before {
+    top: -6px;
+    border-left: 1px solid rgba(15, 23, 42, 0.09);
+    border-top: 1px solid rgba(15, 23, 42, 0.09);
+}
+
+.fb-notif-row-popover.placement-top::before {
+    bottom: -6px;
+    border-right: 1px solid rgba(15, 23, 42, 0.09);
+    border-bottom: 1px solid rgba(15, 23, 42, 0.09);
+}
+
+.fb-notif-option-item.is-danger:hover:not(:disabled) {
+    background-color: #fff1f2;
+    color: #be123c;
+}
+
+.fb-notif-option-item.is-danger:hover:not(:disabled) i {
+    color: #be123c;
+}
+
+@media (hover: none) {
+    .fb-notif-row-menu-trigger {
+        opacity: 1;
+        pointer-events: auto;
+    }
+}
+
+/* ============================================================
+   Full Notifications Page (NotificationFeedView)
+   ============================================================ */
+.notif-feed-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding-bottom: 2.5rem;
+    flex-shrink: 0;
+    overflow: visible !important;
+    height: auto !important;
+}
+
+.notif-fb-card {
+    background-color: #ffffff;
+    border-radius: 16px;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+    padding: 0;
+    overflow: visible;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+}
+
+.notif-card-header {
+    padding: 1.125rem 1.25rem 0.85rem;
+    border-bottom: 1px solid #f1f5f9;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
 .notif-toolbar-card {
-    background-color: #ffffff;
-    border: 1px solid var(--slate-200, #e2e8f0);
-    border-radius: 1rem;
-    padding: 0.75rem 1.125rem;
+    padding: 0;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
     flex-wrap: wrap;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
 .notif-toolbar-left {
@@ -299,35 +600,68 @@
 
 .notif-toolbar-title {
     margin: 0;
-    font-size: 0.9375rem;
-    font-weight: 700;
-    color: var(--slate-900, #0f172a);
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: #0f172a;
+    letter-spacing: -0.025em;
 }
 
 .notif-toolbar-actions {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.45rem;
     flex-wrap: wrap;
+}
+
+.notif-badge-count {
+    background-color: #fff1f2;
+    color: #881337;
+    border: 1px solid #fecdd3;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 0.2rem 0.625rem;
+    border-radius: 9999px;
+}
+
+.notif-mark-read-btn {
+    background-color: #fff1f2;
+    border: 1px solid #fecdd3;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: #881337;
+    cursor: pointer;
+    white-space: nowrap;
+    padding: 0.4rem 0.85rem;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.notif-mark-read-btn:hover:not(:disabled) {
+    background-color: #ffe4e6;
+    border-color: #fda4af;
+    box-shadow: 0 2px 6px rgba(136, 19, 55, 0.1);
 }
 
 .notif-toolbar-btn {
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
-    padding: 0.4375rem 0.875rem;
-    border-radius: 0.5rem;
+    padding: 0.4rem 0.85rem;
+    border-radius: 8px;
     font-size: 0.8125rem;
     font-weight: 600;
     cursor: pointer;
     border: 1px solid #e2e8f0;
-    background-color: #ffffff;
-    color: #334155;
-    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+    background-color: #f8fafc;
+    color: #1e293b;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
 }
 
 .notif-toolbar-btn:hover:not(:disabled) {
-    background-color: #f8fafc;
+    background-color: #f1f5f9;
     border-color: #cbd5e1;
 }
 
@@ -342,18 +676,120 @@
     border-color: #be123c;
 }
 
-.notif-toolbar-btn:disabled {
+.notif-toolbar-btn:disabled,
+.notif-mark-read-btn:disabled {
     opacity: 0.5;
     cursor: not-allowed;
 }
 
+.notif-item-list {
+    display: flex;
+    flex-direction: column;
+    padding: 0.5rem 0.75rem 0.75rem;
+    gap: 0.25rem;
+}
+
+.notif-item-card.fb-notif-row {
+    padding: 0.85rem 0.875rem;
+}
+
+.notif-item-card.fb-notif-row + .notif-item-card.fb-notif-row::before {
+    content: '';
+    position: absolute;
+    top: -2px;
+    left: 4.5rem;
+    right: 0.875rem;
+    height: 1px;
+    background-color: #f1f5f9;
+    pointer-events: none;
+}
+
+.notif-item-card.fb-notif-row:hover::before,
+.notif-item-card.fb-notif-row:hover + .notif-item-card.fb-notif-row::before,
+.notif-item-card.fb-notif-row.unread::before,
+.notif-item-card.fb-notif-row.unread + .notif-item-card.fb-notif-row::before {
+    background-color: transparent;
+}
+
+.notif-item-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    flex-shrink: 0;
+    opacity: 0.55;
+    transition: opacity 0.15s ease;
+}
+
+.notif-item-card.fb-notif-row:hover .notif-item-actions,
+.notif-item-card.fb-notif-row:focus-within .notif-item-actions {
+    opacity: 1;
+}
+
+.notif-action-btn {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 9999px;
+    border: none;
+    background: transparent;
+    color: #64748b;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.notif-action-btn:hover {
+    background-color: #e2e8f0;
+    color: #0f172a;
+}
+
+.notif-action-btn.read-btn:hover {
+    background-color: #ffe4e6;
+    color: #881337;
+}
+
+.notif-action-btn.delete-btn:hover {
+    background-color: #ffe4e6;
+    color: #be123c;
+}
+
+/* Empty State */
+.notif-empty-state {
+    text-align: center;
+    padding: 3rem 1rem;
+    color: #65676b;
+    background-color: #ffffff;
+    border-radius: 14px;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.notif-fb-card .notif-empty-state {
+    border: none;
+    border-radius: 0;
+    padding: 2.5rem 1rem;
+}
+
+.notif-empty-state i {
+    font-size: 2.25rem;
+    margin-bottom: 0.75rem;
+    color: #cbd5e1;
+}
+
+.notif-empty-state p {
+    font-size: 0.875rem;
+    font-weight: 500;
+    margin: 0;
+}
+
+/* Multi-Select Controls */
 .notif-select-all-label {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    font-size: 0.8125rem;
+    font-size: 0.875rem;
     font-weight: 600;
-    color: #334155;
+    color: #050505;
     cursor: pointer;
     user-select: none;
 }
@@ -369,13 +805,7 @@
 .notif-card-checkbox-wrap {
     display: flex;
     align-items: center;
-    padding-top: 0.625rem;
-}
-
-.notif-item-card.selected {
-    border-color: #9f1239;
-    background-color: #fff1f2;
-    box-shadow: 0 0 0 2px rgba(159, 18, 57, 0.14);
+    flex-shrink: 0;
 }
 
 /* Delete Confirmation Modal */
@@ -481,15 +911,35 @@
         padding-bottom: calc(68px + env(safe-area-inset-bottom));
     }
 
-    .notif-item-list {
-        gap: 0.45rem;
+    .notif-fb-card {
+        padding: 0;
+        border-radius: 12px;
     }
 
-    /* Single compact 1-row toolbar on mobile */
+    .notif-card-header {
+        padding: 0.875rem 0.875rem 0.65rem;
+        gap: 0.55rem;
+    }
+
+    .notif-item-list {
+        padding: 0.375rem 0.45rem 0.5rem;
+    }
+
+    .notif-item-actions {
+        opacity: 1;
+    }
+
+    .fb-notif-row-menu-trigger {
+        width: 30px;
+        height: 30px;
+        font-size: 0.85rem;
+        opacity: 1;
+        pointer-events: auto;
+    }
+
     .notif-toolbar-card {
         flex-wrap: nowrap;
-        padding: 0.45rem 0.65rem;
-        border-radius: 0.75rem;
+        padding: 0;
         gap: 0.4rem;
     }
 
@@ -499,7 +949,7 @@
     }
 
     .notif-toolbar-title {
-        font-size: 0.8125rem;
+        font-size: 1.125rem;
         white-space: nowrap;
     }
 
@@ -529,85 +979,33 @@
 
     .notif-mark-read-btn,
     .notif-toolbar-btn {
-        padding: 0.3rem 0.5rem;
-        font-size: 0.7rem;
-        border-radius: 0.45rem;
+        padding: 0.32rem 0.55rem;
+        font-size: 0.72rem;
+        border-radius: 6px;
         gap: 0.25rem;
         white-space: nowrap;
     }
 
-    /* Shrunk, compact notification item cards */
-    .notif-item-card {
-        padding: 0.55rem 0.65rem;
-        border-radius: 0.75rem;
-        gap: 0.5rem;
+    .notif-item-card.fb-notif-row {
+        padding: 0.6rem 0.5rem;
+        gap: 0.6rem;
     }
 
-    .notif-item-main {
-        gap: 0.55rem;
-        min-width: 0;
+    .fb-notif-copy {
+        font-size: 0.8125rem;
     }
 
-    .notif-item-main .post-page-avatar,
-    .notif-item-main > div:not(.notif-item-body):not(.notif-card-checkbox-wrap) {
-        width: 2rem !important;
-        height: 2rem !important;
-        font-size: 0.68rem !important;
-        flex-shrink: 0;
-    }
-
-    .notif-item-body {
-        min-width: 0;
-    }
-
-    .notif-item-meta {
-        flex-wrap: nowrap;
-        gap: 0.3rem;
-    }
-
-    .notif-page-name {
+    .fb-notif-summary {
         font-size: 0.76rem;
-        line-height: 1.25;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
     }
 
-    .notif-reason-text {
-    margin-top: 0.35rem;
-}
-
-.notif-time-stamp {
-        font-size: 0.68rem;
-        line-height: 1.25;
-        white-space: nowrap;
-        flex-shrink: 0;
-    }
-
-    .notif-item-title {
-        font-size: 0.78rem;
-        line-height: 1.3;
-        margin-top: 0.15rem;
-    }
-
-    .notif-message-text {
-        display: -webkit-box;
-        overflow: hidden;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
-        font-size: 0.72rem;
-        line-height: 1.35;
-        margin-top: 0.15rem;
-        overflow-wrap: anywhere;
-    }
-
-    .notif-item-actions {
-        gap: 0.2rem;
+    .fb-notif-time {
+        font-size: 0.7rem;
     }
 
     .notif-action-btn {
-        width: 1.65rem;
-        height: 1.65rem;
+        width: 1.75rem;
+        height: 1.75rem;
         font-size: 0.75rem;
     }
 }

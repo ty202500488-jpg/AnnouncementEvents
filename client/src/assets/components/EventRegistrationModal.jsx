@@ -492,14 +492,14 @@ export default function EventRegistrationModal({ event, onClose, onSuccess }) {
         aria-modal="true"
         style={{
           backgroundColor: '#ffffff',
-          borderRadius: '1rem',
+          borderRadius: '1.125rem',
           width: '100%',
-          maxWidth: '660px',
+          maxWidth: '640px',
           maxHeight: '90vh',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
-          boxShadow: '0 24px 48px rgba(15, 23, 42, 0.24)',
+          boxShadow: '0 28px 60px rgba(15, 23, 42, 0.28)',
           border: '1px solid #e2e8f0',
         }}
         onClick={(e) => e.stopPropagation()}
@@ -507,27 +507,60 @@ export default function EventRegistrationModal({ event, onClose, onSuccess }) {
         {/* Header */}
         <div
           style={{
-            padding: '1rem 1.25rem',
+            padding: '1rem 1.35rem',
             borderBottom: '1px solid #e2e8f0',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '0.75rem',
-            backgroundColor: '#fafafa',
+            backgroundColor: '#ffffff',
           }}
         >
-          <div style={{ minWidth: 0 }}>
-            <h3 style={{ margin: 0, fontSize: '1.0625rem', fontWeight: 800, color: '#0f172a' }}>
-              Register for {event.title || event.event_title}
-            </h3>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
+            <span
+              style={{
+                width: '40px',
+                height: '40px',
+                borderRadius: '11px',
+                backgroundColor: '#ffe4e6',
+                color: '#881337',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '1.05rem',
+                flexShrink: 0,
+              }}
+              aria-hidden="true"
+            >
+              <i className="fa-solid fa-clipboard-check"></i>
+            </span>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {event.title || event.event_title}
+                </h3>
+                <span style={{ fontSize: '0.66rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0.14rem 0.5rem', borderRadius: '9999px', backgroundColor: '#ffe4e6', color: '#881337', flexShrink: 0 }}>
+                  Registration
+                </span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.18rem', fontSize: '0.75rem', color: '#64748b' }}>
+                <span style={{ fontWeight: 600, color: '#881337' }}>
+                  {registrationMode === 'manual_approval' ? 'Requires Organizer Approval' : 'Instant Registration'}
+                </span>
+                <span>•</span>
+                <span>
+                  {capacity ? `${registeredCount} / ${capacity} Slots` : `${registeredCount} Registered`}
+                </span>
+              </div>
+            </div>
           </div>
           <button
             type="button"
             disabled={submitting}
             onClick={onClose}
             style={{
-              width: '2rem',
-              height: '2rem',
+              width: '34px',
+              height: '34px',
               borderRadius: '9999px',
               border: '1px solid #e2e8f0',
               backgroundColor: '#ffffff',
@@ -537,6 +570,7 @@ export default function EventRegistrationModal({ event, onClose, onSuccess }) {
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0,
+              boxShadow: '0 1px 2px rgba(15, 23, 42, 0.06)',
             }}
             aria-label="Close registration modal"
           >
@@ -544,8 +578,9 @@ export default function EventRegistrationModal({ event, onClose, onSuccess }) {
           </button>
         </div>
 
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} style={{ overflowY: 'auto', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        {/* Form Body + Pinned Footer */}
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+          <div style={{ overflowY: 'auto', flex: 1, padding: '1.25rem 1.35rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           {event.registration_status === 'Rejected' && event.rejection_reason && (
             <div style={{ padding: '0.75rem 0.875rem', borderRadius: '0.625rem', backgroundColor: '#fff1f2', border: '1px solid #fecdd3', color: '#9f1239', fontSize: '0.8125rem' }}>
               <strong>Previous Decline Reason:</strong> {event.rejection_reason}
@@ -707,15 +742,28 @@ export default function EventRegistrationModal({ event, onClose, onSuccess }) {
             })
           )}
 
-          {/* Footer Buttons */}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.625rem', paddingTop: '0.5rem', borderTop: '1px solid #e2e8f0' }}>
+          </div>
+
+          {/* Pinned Footer Buttons */}
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'flex-end',
+              alignItems: 'center',
+              gap: '0.65rem',
+              padding: '0.9rem 1.35rem',
+              borderTop: '1px solid #e2e8f0',
+              backgroundColor: '#f8fafc',
+              flexShrink: 0,
+            }}
+          >
             <button
               type="button"
               disabled={submitting}
               onClick={onClose}
               style={{
-                padding: '0.55rem 1rem',
-                borderRadius: '0.5rem',
+                padding: '0.55rem 1.05rem',
+                borderRadius: '0.55rem',
                 border: '1px solid #cbd5e1',
                 backgroundColor: '#ffffff',
                 color: '#334155',
@@ -730,22 +778,29 @@ export default function EventRegistrationModal({ event, onClose, onSuccess }) {
               type="submit"
               disabled={submitting || loadingPrefill}
               style={{
-                padding: '0.55rem 1.25rem',
-                borderRadius: '0.5rem',
+                padding: '0.55rem 1.3rem',
+                borderRadius: '0.55rem',
                 border: 'none',
-                backgroundColor: '#881337',
+                background: 'linear-gradient(135deg, #9f1239 0%, #7B0D1E 100%)',
                 color: '#ffffff',
                 fontWeight: 700,
                 fontSize: '0.8125rem',
                 cursor: submitting || loadingPrefill ? 'not-allowed' : 'pointer',
                 opacity: submitting || loadingPrefill ? 0.65 : 1,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.45rem',
+                boxShadow: '0 4px 10px rgba(123, 13, 30, 0.22)',
               }}
             >
-              {submitting
-                ? 'Submitting...'
-                : registrationMode === 'manual_approval'
-                  ? 'Submit for Approval'
-                  : 'Confirm Registration'}
+              <i className={`fa-solid ${submitting ? 'fa-spinner fa-spin' : 'fa-check'}`} aria-hidden="true"></i>
+              <span>
+                {submitting
+                  ? 'Submitting...'
+                  : registrationMode === 'manual_approval'
+                    ? 'Submit for Approval'
+                    : 'Confirm Registration'}
+              </span>
             </button>
           </div>
         </form>

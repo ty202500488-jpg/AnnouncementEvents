@@ -419,9 +419,33 @@ function requireRole(...allowedRoles) {
 }
 
 /**
- * Verify whether an authenticated user (Admin or assigned Staff) has permission to manage a specific pageId.
+ * Fetch all active/approved page IDs assigned to a staff user (via page_members or created_by).
  */
-async function canManagePage(db, user, pageId) {
+async function getAssignedActivePages(db, userId) {
+    if (!userId || !Number.isInteger(Number(userId)) || Number(userId) <= 0) {
+        return [];
+    }
+    const res = await (db || pool).query(
+        `SELECT DISTINCT p.page_id, p.page_name, p.page_code, p.status
+         FROM pages p
+         LEFT JOIN page_members pm
+           ON p.page_id = pm.page_id
+          AND pm.user_id = $1
+          AND LOWER(pm.status) = 'active'
+         WHERE (p.created_by = $1 OR pm.user_id = $1)
+           AND LOWER(COALESCE(p.status, 'pending')) IN ('approved', 'active')
+         ORDER BY p.page_id DESC`,
+        [Number(userId)]
+    );
+    return res.rows || [];
+}
+
+/**
+ * Verify whether an authenticated user (Admin or assigned Staff) has permission to manage a specific pageId.
+ * For non-Admin staff, requires active page assignment (page_members or created_by) and, by default,
+ * an approved/active page status.
+ */
+async function canManagePage(db, user, pageId, options = {}) {
     if (!user || !pageId || !Number.isInteger(Number(pageId)) || Number(pageId) <= 0) {
         return false;
     }
@@ -433,8 +457,9 @@ async function canManagePage(db, user, pageId) {
         return false;
     }
 
+    const requireApproved = options.requireApproved !== false;
     const check = await (db || pool).query(
-        `SELECT p.page_id
+        `SELECT p.page_id, p.status
          FROM pages p
          LEFT JOIN page_members pm
            ON p.page_id = pm.page_id
@@ -442,10 +467,77 @@ async function canManagePage(db, user, pageId) {
           AND LOWER(pm.status) = 'active'
          WHERE p.page_id = $1
            AND (p.created_by = $2 OR pm.user_id = $2)
+           ${requireApproved ? "AND LOWER(COALESCE(p.status, 'pending')) IN ('approved', 'active')" : ''}
          LIMIT 1`,
         [Number(pageId), Number(user.user_id)]
     );
     return check.rows.length > 0;
+}
+
+/**
+ * Enforce MyPage workspace authorization:
+ * - Authenticates user and verifies Staff or Admin role.
+ * - For Staff, verifies at least one active/approved assigned page (and specific pageId if supplied).
+ * - Never trusts frontend-supplied userId/pageId without database verification.
+ */
+async function assertMyPageAccess(req, res, options = {}) {
+    const db = options.db || pool;
+    const user = await assertStaffOrAdmin(req, res, { db, allowQueryToken: options.allowQueryToken });
+    if (!user) return null;
+
+    const roleName = String(user.role_name || user.role || '').toLowerCase();
+    const isAdmin = roleName === 'admin' || Number(user.role_id) === 1;
+    if (isAdmin) {
+        return { user, isAdmin: true, managedPages: null, managedPageIds: null };
+    }
+
+    const managedPages = await getAssignedActivePages(db, user.user_id);
+    const managedPageIds = managedPages.map((p) => Number(p.page_id));
+
+    if (managedPageIds.length === 0) {
+        await logAudit(req, {
+            action: 'Unauthorized MyPage Access Attempt (No Assigned Active Page)',
+            module: 'pages',
+            actorUserId: user.user_id,
+            actorRole: user.role_name,
+            outcome: 'FAILURE',
+            isSecurityEvent: true,
+            details: { path: req?.originalUrl, method: req?.method }
+        }, db);
+        res.status(403).json({
+            code: 'NO_ASSIGNED_PAGE',
+            message: 'Access denied. You do not have an active assigned page to manage.'
+        });
+        return null;
+    }
+
+    if (options.pageId !== undefined && options.pageId !== null && options.pageId !== '') {
+        const targetPageId = Number(options.pageId);
+        if (!Number.isSafeInteger(targetPageId) || targetPageId <= 0) {
+            res.status(400).json({ message: 'Invalid page ID.' });
+            return null;
+        }
+        if (!managedPageIds.includes(targetPageId)) {
+            await logAudit(req, {
+                action: 'Unauthorized Cross-Page MyPage Access Attempt',
+                module: 'pages',
+                actorUserId: user.user_id,
+                actorRole: user.role_name,
+                targetType: 'page',
+                targetId: targetPageId,
+                outcome: 'FAILURE',
+                isSecurityEvent: true,
+                details: { path: req?.originalUrl, method: req?.method, targetPageId }
+            }, db);
+            res.status(403).json({
+                code: 'PAGE_ACCESS_DENIED',
+                message: 'Forbidden: You are not authorized to manage this page.'
+            });
+            return null;
+        }
+    }
+
+    return { user, isAdmin: false, managedPages, managedPageIds };
 }
 
 /**
@@ -499,7 +591,9 @@ module.exports = {
     assertStaffOrAdmin,
     requireStaffOrAdmin,
     requireRole,
+    getAssignedActivePages,
     canManagePage,
+    assertMyPageAccess,
     revokeToken,
     isTokenRevoked,
     sanitizeAuditDetails,
