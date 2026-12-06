@@ -411,6 +411,16 @@ export default function StaffDashboardLayout({ children, activePage }) {
                     <span>My Page</span>
                   </div>
                 </a>
+                <a
+                  href="/staff/mypage/activities"
+                  className={`nav-item ${activePage === 'activities' ? 'active btn-nav' : ''} ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
+                  style={shouldReveal ? { '--dr-stagger-index': 3 } : undefined}
+                >
+                  <div className="nav-item-content">
+                    <i className="fa-solid fa-clock-rotate-left nav-icon"></i>
+                    <span>Activities</span>
+                  </div>
+                </a>
               </nav>
             </div>
 

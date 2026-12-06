@@ -538,8 +538,9 @@ export default function Auth() {
     if (!email) return;
 
     const pollStatus = async () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       try {
-        const res = await fetch(`http://localhost:5000/api/users/verification-status?email=${encodeURIComponent(email)}`);
+        const res = await fetch(`/users/verification-status?email=${encodeURIComponent(email)}`);
         if (!res.ok) return;
         const data = await res.json();
         if (
@@ -565,7 +566,7 @@ export default function Auth() {
       }
     };
 
-    const intervalId = setInterval(pollStatus, 4000);
+    const intervalId = setInterval(pollStatus, 10000);
     return () => clearInterval(intervalId);
   }, [activeTab, regStep, regData.email, resetRegistrationFlow]);
 
@@ -577,7 +578,7 @@ export default function Auth() {
         return;
       }
       try {
-        const res = await fetch(`http://localhost:5000/api/users/check-availability?student_id=${encodeURIComponent(trimmedId)}`);
+        const res = await fetch(`/users/check-availability?student_id=${encodeURIComponent(trimmedId)}`);
         if (res.status === 409) {
           const data = await res.json();
           showAlert('Student ID Already Registered', data.message || 'This Student ID is already registered to a verified account.', 'warning');
@@ -623,7 +624,7 @@ export default function Auth() {
     if (!email) return;
     setResendingEmail(true);
     try {
-      const response = await fetch('http://localhost:5000/api/users/resend-confirmation', {
+      const response = await fetch('/users/resend-confirmation', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email })
@@ -671,7 +672,7 @@ export default function Auth() {
     const submitStart = performance.now();
 
     try {
-      const response = await fetch('http://localhost:5000/api/users/login', {
+      const response = await fetch('/users/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(loginData),
@@ -747,7 +748,7 @@ export default function Auth() {
     } catch (err) {
       setLoginPhase('idle');
       console.error('Backend connection error:', err);
-      showAlert('Connection Error', 'Could not connect to the backend server. Make sure localhost:5000 is running.', 'error');
+      showAlert('Connection Error', 'Could not connect to the backend server. Please try again shortly.', 'error');
     }
   };
 
@@ -776,7 +777,7 @@ export default function Auth() {
     stopCameraStream();
     setResubmitModal((prev) => ({ ...prev, submitting: true }));
     try {
-      const response = await fetch('http://localhost:5000/api/users/resubmit-verification', {
+      const response = await fetch('/users/resubmit-verification', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -949,7 +950,7 @@ export default function Auth() {
     setSubmittingReg(true);
     let response;
     try {
-      response = await fetch('http://localhost:5000/api/users/', {
+      response = await fetch('/users/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -957,7 +958,7 @@ export default function Auth() {
     } catch (err) {
       console.error('Backend connection error:', err);
       setSubmittingReg(false);
-      showAlert('Network Error', 'Could not reach the backend server at http://localhost:5000.', 'error');
+      showAlert('Network Error', 'Could not reach the backend server. Please check your connection and try again.', 'error');
       return;
     }
 
@@ -993,7 +994,7 @@ export default function Auth() {
     setVerifyingOtp(true);
     try {
       const targetEmail = regData.email.trim().toLowerCase();
-      const response = await fetch('http://localhost:5000/api/users/verify-otp', {
+      const response = await fetch('/users/verify-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: targetEmail, otp: cleanOtp })

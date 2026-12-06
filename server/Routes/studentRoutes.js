@@ -96,6 +96,7 @@ const handleStudentDashboard = async (req, res) => {
                AND p.is_archived = FALSE
                AND LOWER(p.moderation_status) = 'approved'
                AND ($2::int IS NULL OR p.academic_year_id = $2)
+               AND (pg.page_id IS NULL OR LOWER(COALESCE(pg.status, 'approved')) IN ('approved', 'active'))
                AND (
                    TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) NOT IN ('followers', 'followers only', 'only followers', 'private')
                    OR (
@@ -144,12 +145,12 @@ const handleStudentDashboard = async (req, res) => {
                     pg.page_name AS department_name,
                     pg.avatar_url AS page_avatar_url,
                     COALESCE(pg.page_code, 'WMSU') AS code,
-                    COUNT(er.registration_id) FILTER (WHERE LOWER(er.status) = 'registered')::int AS registered_count,
+                    COUNT(er.registration_id) FILTER (WHERE LOWER(er.status) IN ('registered', 'attended'))::int AS registered_count,
                     COUNT(er.registration_id) FILTER (WHERE LOWER(er.status) = 'pending')::int AS pending_registration_count,
                     CASE WHEN $1::int IS NOT NULL AND pf.follow_id IS NOT NULL THEN TRUE ELSE FALSE END AS is_followed,
                     CASE WHEN $1::int IS NOT NULL AND EXISTS(
                         SELECT 1 FROM event_registrations er2
-                        WHERE er2.event_post_id = p.post_id AND er2.registrant_user_id = $1 AND LOWER(er2.status) = 'registered'
+                        WHERE er2.event_post_id = p.post_id AND er2.registrant_user_id = $1 AND LOWER(er2.status) IN ('registered', 'attended')
                     ) THEN TRUE ELSE FALSE END AS is_registered,
                     (SELECT er_me.status FROM event_registrations er_me
                      WHERE $1::int IS NOT NULL AND er_me.event_post_id = p.post_id AND er_me.registrant_user_id = $1 AND LOWER(er_me.status) != 'cancelled'
@@ -166,6 +167,7 @@ const handleStudentDashboard = async (req, res) => {
                AND p.is_archived = FALSE
                AND LOWER(p.moderation_status) = 'approved'
                AND ($2::int IS NULL OR p.academic_year_id = $2)
+               AND (pg.page_id IS NULL OR LOWER(COALESCE(pg.status, 'approved')) IN ('approved', 'active'))
                AND (
                    TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) NOT IN ('followers', 'followers only', 'only followers', 'private')
                    OR (
@@ -232,7 +234,7 @@ router.get('/events-data', async (req, res) => {
                     pg.page_name,
                     pg.page_name AS department_name,
                     pg.avatar_url AS page_avatar_url,
-                    COUNT(er.registration_id) FILTER (WHERE LOWER(er.status) = 'registered')::int AS registered_count,
+                    COUNT(er.registration_id) FILTER (WHERE LOWER(er.status) IN ('registered', 'attended'))::int AS registered_count,
                     COUNT(er.registration_id) FILTER (WHERE LOWER(er.status) = 'pending')::int AS pending_registration_count,
                     CASE WHEN $1::int IS NOT NULL AND EXISTS(
                         SELECT 1 FROM page_follows pf
@@ -240,7 +242,7 @@ router.get('/events-data', async (req, res) => {
                     ) THEN TRUE ELSE FALSE END AS is_followed,
                     CASE WHEN $1::int IS NOT NULL AND EXISTS(
                         SELECT 1 FROM event_registrations er2
-                        WHERE er2.event_post_id = p.post_id AND er2.registrant_user_id = $1 AND LOWER(er2.status) = 'registered'
+                        WHERE er2.event_post_id = p.post_id AND er2.registrant_user_id = $1 AND LOWER(er2.status) IN ('registered', 'attended')
                     ) THEN TRUE ELSE FALSE END AS is_registered,
                     (SELECT er_me.status FROM event_registrations er_me
                      WHERE $1::int IS NOT NULL AND er_me.event_post_id = p.post_id AND er_me.registrant_user_id = $1 AND LOWER(er_me.status) != 'cancelled'
@@ -261,6 +263,7 @@ router.get('/events-data', async (req, res) => {
                AND p.is_archived = FALSE
                AND LOWER(p.moderation_status) = 'approved'
                AND ($2::int IS NULL OR p.academic_year_id = $2)
+               AND (pg.page_id IS NULL OR LOWER(COALESCE(pg.status, 'approved')) IN ('approved', 'active'))
                AND (
                    LOWER(COALESCE(p.audience, 'All Campus')) NOT IN ('followers', 'followers only', 'only followers', 'private')
                    OR (

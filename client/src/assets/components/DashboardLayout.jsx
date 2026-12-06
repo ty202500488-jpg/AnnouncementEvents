@@ -1,3 +1,4 @@
+import { ensureNotificationPostAvailable } from '../../utils/notificationUtils';
 import { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import '../../pages/styles/StudentDashboard.css';
@@ -190,6 +191,7 @@ export default function DashboardLayout({ children, activePage }) {
       }
     }
     setShowNotifDropdown(false);
+    if (!(await ensureNotificationPostAvailable(notif))) return;
     if (notif.url) {
       navigate(notif.url);
     } else {

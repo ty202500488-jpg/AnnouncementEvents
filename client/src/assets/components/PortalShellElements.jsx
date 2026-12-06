@@ -5,7 +5,7 @@ import '../../pages/styles/PortalShell.css';
 import logo from '../images/wmsu-logo.png';
 import QRCheckInScanner from './QRCheckInScanner';
 import { formatPostTimestamp } from '../../utils/dateUtils';
-import { formatNotificationDisplay } from '../../utils/notificationUtils';
+import { formatNotificationDisplay, getNotificationToneStyle } from '../../utils/notificationUtils';
 import { getAttendanceButtonState } from '../../utils/attendanceUtils';
 
 const MAX_COLLAPSED_DEPTS = 5;
@@ -539,7 +539,7 @@ export function PortalNavbar({
                     notifications
                       .filter((n) => !n.is_archived)
                       .map((notif) => {
-                        const { pageName, title: displayTitle, summary } = formatNotificationDisplay(notif);
+                        const { pageName, title: displayTitle, summary, reason } = formatNotificationDisplay(notif);
                         return (
                         <div
                           key={notif.id}
@@ -548,18 +548,12 @@ export function PortalNavbar({
                             padding: '0.625rem 0.75rem',
                             borderRadius: '0.5rem',
                             borderBottom: '1px solid #e2e8f0',
-                            backgroundColor: !notif.is_read ? '#fff5f6' : 'transparent',
+                            ...getNotificationToneStyle(notif),
                             cursor: 'pointer',
                             transition: 'background-color 0.15s ease',
                             display: 'flex',
                             flexDirection: 'column',
                             gap: '0.2rem',
-                          }}
-                          onMouseEnter={(e) => {
-                            if (notif.is_read) e.currentTarget.style.backgroundColor = 'var(--slate-50, #f8fafc)';
-                          }}
-                          onMouseLeave={(e) => {
-                            if (notif.is_read) e.currentTarget.style.backgroundColor = 'transparent';
                           }}
                         >
                           <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.625rem' }}>
@@ -586,6 +580,11 @@ export function PortalNavbar({
                               {summary && (
                                 <p style={{ fontSize: '0.725rem', color: 'var(--slate-600, #475569)', margin: '0.1rem 0 0 0', lineHeight: 1.3 }}>
                                   {summary}
+                                </p>
+                              )}
+                              {reason && (
+                                <p style={{ fontSize: '0.725rem', color: '#475569', margin: '0.2rem 0 0 0', lineHeight: 1.35 }}>
+                                  <strong>Reason:</strong> {reason}
                                 </p>
                               )}
                             </div>
@@ -752,33 +751,35 @@ export function PortalNavbar({
                   );
                 })}
 
-                <div style={{ marginTop: '0.15rem' }}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (onCloseProfileDropdown) onCloseProfileDropdown();
-                      if (onLogout) onLogout();
-                    }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.5rem',
-                      padding: '0.5rem 0.75rem',
-                      borderRadius: '0.375rem',
-                      fontSize: '0.8125rem',
-                      color: 'var(--rose-600)',
-                      background: 'none',
-                      border: 'none',
-                      width: '100%',
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--rose-50)')}
-                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
-                  >
-                    <i className="fa-solid fa-right-from-bracket" style={{ width: '16px' }}></i> Logout
-                  </button>
-                </div>
+                {typeof onLogout === 'function' && (
+                  <div style={{ marginTop: '0.15rem' }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (onCloseProfileDropdown) onCloseProfileDropdown();
+                        onLogout();
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.5rem',
+                        padding: '0.5rem 0.75rem',
+                        borderRadius: '0.375rem',
+                        fontSize: '0.8125rem',
+                        color: 'var(--rose-600)',
+                        background: 'none',
+                        border: 'none',
+                        width: '100%',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                      }}
+                      onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--rose-50)')}
+                      onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+                    >
+                      <i className="fa-solid fa-right-from-bracket" style={{ width: '16px' }}></i> Logout
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -1307,8 +1308,8 @@ export async function toggleEventRegistrationRequest(eventId, isAlreadyRegistere
 
   const method = isAlreadyRegistered ? 'DELETE' : 'POST';
   const endpoint = isAlreadyRegistered
-    ? `http://localhost:5000/api/users/events/${eventId}/cancel`
-    : `http://localhost:5000/api/users/events/${eventId}/register`;
+    ? `/users/events/${eventId}/cancel`
+    : `/users/events/${eventId}/register`;
 
   const response = await fetch(endpoint, {
     method,
@@ -2254,8 +2255,8 @@ export async function updatePostRequest(post, { title, content, audience }) {
   }
   const { isEvent, id } = resolvePostKindAndId(post);
   const endpoint = isEvent
-    ? `http://localhost:5000/api/events/${id}`
-    : `http://localhost:5000/api/announcements/${id}`;
+    ? `/events/${id}`
+    : `/announcements/${id}`;
   const body = isEvent
     ? { event_title: title, event_description: content, ...(audience ? { audience } : {}) }
     : { title, content, ...(audience ? { audience } : {}) };
@@ -2282,8 +2283,8 @@ export async function deletePostRequest(post) {
   }
   const { isEvent, id } = resolvePostKindAndId(post);
   const endpoint = isEvent
-    ? `http://localhost:5000/api/events/${id}`
-    : `http://localhost:5000/api/announcements/${id}`;
+    ? `/events/${id}`
+    : `/announcements/${id}`;
 
   const res = await fetch(endpoint, {
     method: 'DELETE',
@@ -2967,5 +2968,76 @@ export function CancelRegistrationModal({
       </div>
     </div>,
     document.body
+  );
+}
+
+/**
+ * Approval state of a post for its owner. Returns null when the post is approved
+ * (or has no moderation info), otherwise { key, label, hint }.
+ */
+export function getPostApprovalState(post) {
+  const raw = String(post?.moderation_status || '').trim().toLowerCase();
+  if (!raw || raw === 'approved') return null;
+  if (raw === 'rejected') {
+    return { key: 'rejected', label: 'Rejected', hint: 'An admin rejected this post. It stays hidden and has no activity.' };
+  }
+  if (raw === 'correction' || raw === 'needs_correction') {
+    return { key: 'correction', label: 'Needs Correction', hint: 'An admin requested changes. It stays hidden and has no activity until approved.' };
+  }
+  return {
+    key: 'pending',
+    label: 'Pending',
+    hint: 'Waiting for admin approval. Only your page team can see this. Registration and attendance are locked until it is approved.',
+  };
+}
+
+/** Status banner shown on a staff-side post card that is not yet approved. */
+export function PostApprovalNotice({ post }) {
+  const state = getPostApprovalState(post);
+  if (!state) return null;
+  const tones = {
+    pending: { bg: '#fffbeb', border: '#fde68a', text: '#92400e', icon: 'fa-hourglass-half' },
+    correction: { bg: '#fff7ed', border: '#fed7aa', text: '#9a3412', icon: 'fa-pen-to-square' },
+    rejected: { bg: '#fef2f2', border: '#fecaca', text: '#991b1b', icon: 'fa-circle-xmark' },
+  };
+  const tone = tones[state.key] || tones.pending;
+  return (
+    <div
+      role="status"
+      style={{
+        display: 'flex',
+        alignItems: 'flex-start',
+        gap: '0.6rem',
+        margin: '0 1rem 0.5rem 1rem',
+        padding: '0.55rem 0.75rem',
+        borderRadius: '0.6rem',
+        backgroundColor: tone.bg,
+        border: `1px solid ${tone.border}`,
+        color: tone.text,
+        fontSize: '0.78rem',
+        lineHeight: 1.4,
+      }}
+    >
+      <i className={`fa-solid ${tone.icon}`} aria-hidden="true" style={{ marginTop: '0.15rem' }}></i>
+      <div>
+        <span
+          style={{
+            display: 'inline-block',
+            fontWeight: 800,
+            fontSize: '0.7rem',
+            textTransform: 'uppercase',
+            letterSpacing: '0.04em',
+            padding: '0.05rem 0.5rem',
+            marginRight: '0.4rem',
+            borderRadius: '9999px',
+            border: `1px solid ${tone.border}`,
+            backgroundColor: '#ffffff',
+          }}
+        >
+          {state.label}
+        </span>
+        {state.hint}
+      </div>
+    </div>
   );
 }

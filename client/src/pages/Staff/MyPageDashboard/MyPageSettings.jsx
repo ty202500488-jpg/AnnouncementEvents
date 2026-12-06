@@ -98,15 +98,33 @@ export default function MyPageSettings() {
     }
   };
 
-  const handleDeactivateSubmit = (e) => {
+  const handleDeactivateSubmit = async (e) => {
     e.preventDefault();
     if (!deactivationReason.trim()) {
       showToast('', 'Please provide a reason for the archiving request.');
       return;
     }
-    setShowDeactivateModal(false);
-    setDeactivationReason('');
-    showToast('Page deactivation request sent to administration.');
+    const token = localStorage.getItem('token');
+    try {
+      const res = await fetch('/api/my-page/deactivation-request', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ reason: deactivationReason.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast('', data.message || 'Failed to submit page deactivation request.');
+        return;
+      }
+      setShowDeactivateModal(false);
+      setDeactivationReason('');
+      showToast(data.message || 'Page deactivation request sent to administration.');
+    } catch {
+      showToast('', 'Network error submitting deactivation request.');
+    }
   };
 
   return (

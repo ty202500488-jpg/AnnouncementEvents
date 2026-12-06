@@ -192,18 +192,38 @@ export default function Settings() {
     }
   };
 
-  const handleSupportSubmit = (e) => {
+  const handleSupportSubmit = async (e) => {
     e.preventDefault();
     if (!supportForm.subject.trim() || !supportForm.description.trim()) {
       showToast('', 'Please complete all required fields.');
       return;
     }
     setIsSubmittingSupport(true);
-    setTimeout(() => {
-      setIsSubmittingSupport(false);
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch('/api/users/support-request', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          category: supportForm.category,
+          description: `[${supportForm.subject.trim()}] ${supportForm.description.trim()}`,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast('', data.message || 'Failed to submit technical issue.');
+        return;
+      }
       setSupportForm({ category: 'Technical Bug', subject: '', description: '' });
-      showToast('Technical issue submitted. Campus IT will review your ticket.');
-    }, 600);
+      showToast(data.message || 'Technical issue submitted. Campus IT will review your ticket.');
+    } catch {
+      showToast('', 'Network error submitting technical issue.');
+    } finally {
+      setIsSubmittingSupport(false);
+    }
   };
 
   const handleLogout = async () => {
@@ -213,19 +233,36 @@ export default function Settings() {
     }
   };
 
-  const handleDeactivateSubmit = (e) => {
+  const handleDeactivateSubmit = async (e) => {
     e.preventDefault();
     if (!deactivationReason.trim()) {
       showToast('', 'Please state a reason for deactivation.');
       return;
     }
     setIsSubmittingDeactivation(true);
-    setTimeout(() => {
-      setIsSubmittingDeactivation(false);
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch('/api/users/deactivation-request', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ reason: deactivationReason.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast('', data.message || 'Failed to submit deactivation request.');
+        return;
+      }
       setShowDeactivateModal(false);
       setDeactivationReason('');
-      showToast('Deactivation request submitted for administrative review.');
-    }, 700);
+      showToast(data.message || 'Deactivation request submitted for administrative review.');
+    } catch {
+      showToast('', 'Network error submitting deactivation request.');
+    } finally {
+      setIsSubmittingDeactivation(false);
+    }
   };
 
   const faqs = [
@@ -511,9 +548,19 @@ export default function Settings() {
               <div className="lp-sub-section">
                 <h3>Account Recovery</h3>
                 <p className="lp-muted-desc">Forgot your credentials or need to reset access?</p>
-                <a href="/forgot-password" className="lp-maroon-link">
+                <button
+                  type="button"
+                  className="lp-maroon-link"
+                  style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit' }}
+                  onClick={async () => {
+                    if (window.confirm('Sign out and open the Forgot Password recovery screen?')) {
+                      await performSecureLogout();
+                      window.location.href = '/auth';
+                    }
+                  }}
+                >
                   Go to Forgot Password Recovery <i className="fa-solid fa-arrow-up-right-from-square"></i>
-                </a>
+                </button>
               </div>
             </div>
           )}

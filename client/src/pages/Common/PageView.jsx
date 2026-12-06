@@ -162,12 +162,16 @@ export default function PageView({ role = 'guest' }) {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const notifEndpointBase = isAdmin
+    ? '/api/admin/notifications'
+    : (isStaff ? '/api/staff/notifications' : '/api/student/notifications');
+
   useEffect(() => {
     if (!token) return;
     const fetchNotifications = async () => {
       try {
         setLoadingNotifs(true);
-        const res = await fetch('http://localhost:5000/api/notifications', {
+        const res = await fetch(notifEndpointBase, {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (res.ok) {
@@ -181,13 +185,13 @@ export default function PageView({ role = 'guest' }) {
       }
     };
     fetchNotifications();
-  }, [token]);
+  }, [token, notifEndpointBase]);
 
   const handleMarkAllAsRead = async () => {
     if (!token) return;
     setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
     try {
-      await fetch('http://localhost:5000/api/notifications/read-all', {
+      await fetch(`${notifEndpointBase}/read-all`, {
         method: 'PUT',
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -201,7 +205,7 @@ export default function PageView({ role = 'guest' }) {
     if (!notif.is_read && token) {
       setNotifications((prev) => prev.map((n) => (n.id === notif.id ? { ...n, is_read: true } : n)));
       try {
-        await fetch(`http://localhost:5000/api/notifications/${notif.id}/read`, {
+        await fetch(`${notifEndpointBase}/${notif.id}/read`, {
           method: 'PUT',
           headers: { Authorization: `Bearer ${token}` },
         });
@@ -209,7 +213,8 @@ export default function PageView({ role = 'guest' }) {
         // Ignore silent failure
       }
     }
-    if (notif.link) navigate(notif.link);
+    const targetUrl = notif.url || notif.link;
+    if (targetUrl) navigate(targetUrl);
   };
 
   const handleLogout = async () => {
@@ -217,38 +222,30 @@ export default function PageView({ role = 'guest' }) {
     navigate('/auth');
   };
 
-  const unreadNotifCount = notifications.filter((n) => !n.is_read).length;
+  const unreadNotifCount = notifications.filter((n) => !n.is_read && !n.is_archived).length;
+  const resolvedProfileHref = token
+    ? (isAdmin ? '/admin/profile' : (isStaff ? '/staff/profile' : '/student/profile'))
+    : '/auth';
   const profileMenuItems = token
-    ? isAdmin
-      ? [
-          {
-            label: 'Admin Dashboard',
-            href: '/admin/dashboard',
-            icon: 'fa-solid fa-gauge-high',
-          },
-          {
-            label: 'My Profile',
-            href: '/admin/profile',
-            icon: 'fa-solid fa-user',
-          },
-          {
-            label: 'System Settings',
-            href: '/admin/settings',
-            icon: 'fa-solid fa-gear',
-          },
-        ]
-      : buildPortalProfileMenuItems({
-          role: isStaff ? 'staff' : 'student',
-          hasApprovedPage: isStaff && hasApprovedPage,
-          swapDashboardHref: '/staff/mypage/dashboard',
-          extraItems: [
-            {
-              label: 'Dashboard',
-              href: homeHref,
-              icon: 'fa-solid fa-house',
-            },
-          ],
-        })
+    ? (isAdmin
+        ? [
+            { label: 'Admin Dashboard', href: '/admin/dashboard', icon: 'fa-solid fa-gauge-high' },
+            { label: 'Admin Profile', href: '/admin/profile', icon: 'fa-solid fa-user-shield' },
+            { label: 'Campus Feed', href: '/admin/content-feed', icon: 'fa-solid fa-newspaper' },
+            { label: 'System Settings', href: '/admin/settings', icon: 'fa-solid fa-gear' },
+          ]
+        : buildPortalProfileMenuItems({
+            role: isStaff ? 'staff' : 'student',
+            hasApprovedPage: isStaff && hasApprovedPage,
+            swapDashboardHref: '/staff/mypage/dashboard',
+            extraItems: [
+              {
+                label: 'Dashboard',
+                href: homeHref,
+                icon: 'fa-solid fa-house',
+              },
+            ],
+          }))
     : [
         {
           label: 'Sign In',
@@ -275,7 +272,7 @@ export default function PageView({ role = 'guest' }) {
       };
 
       // 1. Fetch Page Details
-      const pageRes = await fetch(`http://localhost:5000/api/pages/${pageId}`, { headers });
+      const pageRes = await fetch(`/pages/${pageId}`, { headers });
       const pageData = await pageRes.json();
 
       if (!pageRes.ok) {
@@ -285,7 +282,7 @@ export default function PageView({ role = 'guest' }) {
       setPage(pageData.page);
 
       // 2. Fetch Page Posts
-      const postsRes = await fetch(`http://localhost:5000/api/pages/${pageId}/posts`, { headers });
+      const postsRes = await fetch(`/pages/${pageId}/posts`, { headers });
       const postsData = await postsRes.json();
 
       if (postsRes.ok && postsData.posts) {
@@ -317,7 +314,7 @@ export default function PageView({ role = 'guest' }) {
 
     const isCurrentlyFollowed = !!page.is_followed;
     const method = isCurrentlyFollowed ? 'DELETE' : 'POST';
-    const endpoint = `http://localhost:5000/api/pages/${pageId}/follow`;
+    const endpoint = `/pages/${pageId}/follow`;
 
     try {
       const response = await fetch(endpoint, {
@@ -380,8 +377,8 @@ export default function PageView({ role = 'guest' }) {
     const isEvent = editingPost.post_type === 'event';
     const targetId = editingPost.id || editingPost.post_id;
     const editEndpoint = isEvent
-      ? `http://localhost:5000/api/events/${targetId}`
-      : `http://localhost:5000/api/announcements/${targetId}`;
+      ? `/events/${targetId}`
+      : `/announcements/${targetId}`;
 
     try {
       const bodyData = isEvent
@@ -440,8 +437,8 @@ export default function PageView({ role = 'guest' }) {
     const isEvent = deletingPost.post_type === 'event';
     const deleteId = deletingPost.id || deletingPost.post_id;
     const deleteEndpoint = isEvent
-      ? `http://localhost:5000/api/events/${deleteId}`
-      : `http://localhost:5000/api/announcements/${deleteId}`;
+      ? `/events/${deleteId}`
+      : `/announcements/${deleteId}`;
 
     try {
       const res = await fetch(deleteEndpoint, {
@@ -481,7 +478,7 @@ export default function PageView({ role = 'guest' }) {
 
     setRegisteringEventId(eventId);
     try {
-      const response = await fetch(`http://localhost:5000/api/users/events/${eventId}/cancel`, {
+      const response = await fetch(`/users/events/${eventId}/cancel`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
@@ -598,12 +595,13 @@ export default function PageView({ role = 'guest' }) {
           profileTitle={profileTitle}
           profileSubtitle={profileSubtitle}
           profileInitials={profileInitials}
+          profileHref={resolvedProfileHref}
           showProfileDropdown={showProfileDropdown}
           onToggleProfileDropdown={() => setShowProfileDropdown((prev) => !prev)}
           onCloseProfileDropdown={() => setShowProfileDropdown(false)}
           profileDropdownRef={profileDropdownRef}
           profileMenuItems={profileMenuItems}
-          onLogout={token ? handleLogout : () => navigate('/auth')}
+          onLogout={token ? handleLogout : undefined}
         />
       </div>
 
@@ -947,7 +945,6 @@ export default function PageView({ role = 'guest' }) {
                         onToggleRegister={!(page.is_owner || item.is_owner) ? () => handleEventRegister(item) : null}
                         onViewRegistrations={() => setViewingRegistrationsEvent(item)}
                         hideRegisterAction
-                        hideViewRegistrations
                       />
                     )}
                   </article>

@@ -6,6 +6,7 @@ import {
   PostOwnerActionMenu,
   ExpandablePostText,
   PostEditDeleteModals,
+  PostApprovalNotice,
   updatePostRequest,
   deletePostRequest,
 } from '../../../assets/components/PortalShellElements';
@@ -83,7 +84,7 @@ export default function MyPageAnnouncements() {
           ...(token ? { Authorization: `Bearer ${token}` } : {})
         };
 
-        const statusRes = await fetch('http://localhost:5000/api/my-page-status', { headers });
+        const statusRes = await fetch('/my-page-status', { headers });
         if (!statusRes.ok) {
           setError('Could not load page status.');
           return;
@@ -95,7 +96,7 @@ export default function MyPageAnnouncements() {
         }
 
         const res = await fetch(
-          `http://localhost:5000/api/mypage/posts?pageId=${statusData.pageId}`,
+          `/mypage/posts?pageId=${statusData.pageId}`,
           { headers }
         );
         if (!res.ok) {
@@ -236,6 +237,8 @@ export default function MyPageAnnouncements() {
                       />
                     </div>
                   )}
+
+                  <PostApprovalNotice post={item} />
                 </article>
               );
             })}

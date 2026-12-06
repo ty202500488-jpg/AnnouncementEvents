@@ -128,6 +128,15 @@ const availabilityLimiter = rateLimit({
     message: { message: 'Too many availability checks. Please slow down.' }
 });
 
+const verificationStatusLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 120,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: skipRateLimit,
+    message: { message: 'Too many verification status checks. Please slow down.' }
+});
+
 // Helper: extract user ID strictly from verified Bearer JWT (NEVER from query/body)
 async function resolveUserId(req) {
     const user = await optionalAuthenticateUser(req);
@@ -320,9 +329,8 @@ router.post('/', registerLimiter, async (req, res) => {
         await client.query('BEGIN');
         tx = true;
 
-        // Purge expired staging rows & any legacy unverified Pending user rows
+        // Purge only expired staging rows (never delete unverified users globally)
         await client.query(`DELETE FROM pending_registrations WHERE expires_at < NOW()`);
-        await client.query(`DELETE FROM users WHERE is_email_verified = FALSE AND account_status = 'Pending'`);
 
         // Check duplicate email or student_number against verified/active (non-rejected) accounts only
         const dupRes = await client.query(
@@ -368,12 +376,46 @@ router.post('/', registerLimiter, async (req, res) => {
 
         const hashedPassword = await bcrypt.hash(password, 12);
 
-        // Overwrite any prior unverified staging entry for the same email or student_number
-        await client.query(
-            `DELETE FROM pending_registrations
-             WHERE LOWER(email) = $1 OR student_number = $2`,
+        // Prevent unauthenticated overwrite of another student's active staging row
+        const existingPendingRes = await client.query(
+            `SELECT pending_id, LOWER(email) AS email, student_number, last_sent_at, created_at
+             FROM pending_registrations
+             WHERE LOWER(email) = $1 OR student_number = $2
+             FOR UPDATE`,
             [normalizedEmail, student_id.trim()]
         );
+
+        if (existingPendingRes.rowCount > 0) {
+            const conflictingRow = existingPendingRes.rows.find(
+                (r) => r.email !== normalizedEmail || String(r.student_number || '').trim() !== student_id.trim()
+            );
+            if (conflictingRow) {
+                await client.query('ROLLBACK');
+                tx = false;
+                return res.status(409).json({
+                    message: 'A registration with this email or Student ID is already in progress. Please wait for it to expire or complete verification.'
+                });
+            }
+
+            const sameRow = existingPendingRes.rows[0];
+            const lastSentMs = new Date(sameRow.last_sent_at || sameRow.created_at).getTime();
+            const elapsed = Date.now() - lastSentMs;
+            if (elapsed < OTP_RESEND_COOLDOWN_MS) {
+                const retryAfterSeconds = Math.ceil((OTP_RESEND_COOLDOWN_MS - elapsed) / 1000);
+                await client.query('ROLLBACK');
+                tx = false;
+                return res.status(429).json({
+                    code: 'OTP_COOLDOWN',
+                    message: `A verification code was already sent. Please wait ${retryAfterSeconds} seconds before trying again.`,
+                    retryAfterSeconds
+                });
+            }
+
+            await client.query(
+                `DELETE FROM pending_registrations WHERE pending_id = $1`,
+                [sameRow.pending_id]
+            );
+        }
 
         const otpCode = String(crypto.randomInt(100000, 1000000));
         const tokenHash = crypto.createHash('sha256').update(`${normalizedEmail}:${otpCode}`).digest('hex');
@@ -476,6 +518,73 @@ router.post('/verify-otp', otpVerifyLimiter, async (req, res) => {
         );
 
         if (pendingRes.rowCount === 0) {
+            // Fallback: check legacy unverified users with an active email_verification_otp token
+            const legacyRes = await client.query(
+                `SELECT at.token_id, at.expires_at, u.user_id, u.email, u.first_name, u.last_name,
+                        r.role_name, sp.verification_status
+                 FROM auth_tokens at
+                 JOIN users u ON at.user_id = u.user_id
+                 LEFT JOIN roles r ON u.role_id = r.role_id
+                 LEFT JOIN student_profiles sp ON u.user_id = sp.user_id
+                 WHERE LOWER(u.email) = $1
+                   AND u.is_email_verified = FALSE
+                   AND at.token_type = 'email_verification_otp'
+                   AND at.token_hash = $2
+                 ORDER BY at.created_at DESC
+                 LIMIT 1
+                 FOR UPDATE OF at`,
+                [normalizedEmail, tokenHash]
+            );
+
+            if (legacyRes.rowCount > 0) {
+                const legacyRow = legacyRes.rows[0];
+                if (new Date() > new Date(legacyRow.expires_at)) {
+                    await client.query('ROLLBACK');
+                    tx = false;
+                    return res.status(400).json({
+                        code: 'OTP_EXPIRED',
+                        message: 'Your OTP code has expired. Click Resend Code to get a new one.'
+                    });
+                }
+
+                const requireAdminVerification = await getRequireStudentVerification(client);
+                const isStudent = String(legacyRow.role_name || '').toLowerCase() === 'student';
+                const alreadyVerifiedByAdmin = String(legacyRow.verification_status || '').toLowerCase() === 'verified';
+                const needsAdminVerif = isStudent && requireAdminVerification && !alreadyVerifiedByAdmin;
+                const nextAccountStatus = needsAdminVerif ? 'Pending' : 'Active';
+
+                await client.query(
+                    `UPDATE users
+                     SET is_email_verified = TRUE,
+                         account_status = $1
+                     WHERE user_id = $2`,
+                    [nextAccountStatus, legacyRow.user_id]
+                );
+                await client.query(
+                    `DELETE FROM auth_tokens WHERE user_id = $1 AND token_type IN ('email_verification', 'email_verification_otp')`,
+                    [legacyRow.user_id]
+                );
+                await client.query('COMMIT');
+                tx = false;
+
+                await logAudit(req, {
+                    action: 'Email Verified via OTP',
+                    module: 'auth',
+                    actorUserId: legacyRow.user_id,
+                    actorRole: legacyRow.role_name || 'student',
+                    targetType: 'user',
+                    targetId: legacyRow.user_id,
+                    outcome: 'SUCCESS',
+                    details: { email: normalizedEmail, requiresAdminVerification: needsAdminVerif }
+                });
+
+                return res.status(200).json({
+                    message: needsAdminVerificationMessage(needsAdminVerif),
+                    requiresAdminVerification: needsAdminVerif,
+                    account_status: nextAccountStatus
+                });
+            }
+
             await client.query('ROLLBACK');
             tx = false;
             await logAudit(req, {
@@ -972,7 +1081,7 @@ function needsAdminVerificationMessage(needsAdminVerif) {
 }
 
 // -------- CHECK EMAIL VERIFICATION STATUS -------- //
-router.get('/verification-status', availabilityLimiter, async (req, res) => {
+router.get('/verification-status', verificationStatusLimiter, async (req, res) => {
     try {
         const email = String(req.query.email || '').trim().toLowerCase();
         if (!email) {
@@ -1062,7 +1171,7 @@ router.post('/resend-confirmation', otpResendLimiter, async (req, res) => {
                 const prevTok = await client.query(
                     `SELECT last_sent_at, created_at
                      FROM auth_tokens
-                     WHERE user_id = $1 AND token_type = 'email_verification'
+                     WHERE user_id = $1 AND token_type IN ('email_verification', 'email_verification_otp')
                      ORDER BY created_at DESC LIMIT 1`,
                     [user.user_id]
                 );
@@ -1090,24 +1199,22 @@ router.post('/resend-confirmation', otpResendLimiter, async (req, res) => {
                 }
 
                 await client.query(
-                    `DELETE FROM auth_tokens WHERE user_id = $1 AND token_type = 'email_verification'`,
+                    `DELETE FROM auth_tokens WHERE user_id = $1 AND token_type IN ('email_verification', 'email_verification_otp')`,
                     [user.user_id]
                 );
 
-                const rawToken = crypto.randomBytes(32).toString('hex');
-                const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
-                const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+                const otpCode = String(crypto.randomInt(100000, 1000000));
+                const tokenHash = crypto.createHash('sha256').update(`${email}:${otpCode}`).digest('hex');
+                const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
                 await client.query(
                     `INSERT INTO auth_tokens (user_id, token_type, token_hash, expires_at, last_sent_at)
-                     VALUES ($1, 'email_verification', $2, $3, NOW())`,
+                     VALUES ($1, 'email_verification_otp', $2, $3, NOW())`,
                     [user.user_id, tokenHash, expiresAt]
                 );
 
-                const confirmUrl = `${process.env.CLIENT_URL || 'http://localhost:5173'}/confirm-email?token=${rawToken}`;
-
                 try {
-                    const emailRes = await sendVerificationEmail(user.email, user.first_name, confirmUrl);
+                    const emailRes = await sendVerificationEmail(user.email, user.first_name, otpCode);
                     if (!emailRes || !emailRes.sent) {
                         throw new Error('Verification email transport did not confirm delivery.');
                     }
@@ -1121,7 +1228,8 @@ router.post('/resend-confirmation', otpResendLimiter, async (req, res) => {
                 tx = false;
 
                 return res.status(200).json({
-                    message: 'Confirmation email resent! Please check your Gmail inbox.'
+                    message: 'Verification code resent! Please check your Gmail inbox.',
+                    otpExpiresInSeconds: 600
                 });
             }
         }
@@ -1394,6 +1502,34 @@ router.post('/login', loginLimiter, async (req, res) => {
                 );
             }
             return res.status(postGate.httpStatus).json(responsePayload);
+        }
+
+        const rawAccountStatus = user.status ?? user.account_status ?? '';
+        const normalizedAccountStatus = String(rawAccountStatus).trim().toLowerCase();
+        if (normalizedAccountStatus !== 'active') {
+            const isStudentRole = String(user.role_name || '').trim().toLowerCase() === 'student';
+            if (isStudentRole && normalizedAccountStatus === 'pending') {
+                await pool.query(
+                    `UPDATE users SET account_status = 'Active' WHERE user_id = $1`,
+                    [user.user_id]
+                );
+                user.status = 'Active';
+            } else {
+                await logAudit(req, {
+                    action: `Failed Login Attempt (Account ${rawAccountStatus || 'Inactive'})`,
+                    module: 'auth',
+                    actorUserId: user.user_id,
+                    actorRole: user.role_name,
+                    targetType: 'user',
+                    targetId: user.user_id,
+                    outcome: 'FAILURE',
+                    isSecurityEvent: true,
+                    details: { email: trimmedEmail, status: rawAccountStatus }
+                });
+                return res.status(403).json({
+                    message: `Your account is currently ${rawAccountStatus || 'inactive'} and awaiting activation.`
+                });
+            }
         }
 
         if (Number(user.failed_login_attempts || 0) > 0 || user.locked_until) {
@@ -2208,12 +2344,19 @@ const handleDashboardData = async (req, res) => {
              WHERE p.post_type = 'announcement'
                AND p.is_archived = FALSE
                AND LOWER(p.moderation_status) = 'approved'
+               AND (pg.page_id IS NULL OR LOWER(COALESCE(pg.status, 'approved')) IN ('approved', 'active'))
                AND (
                    TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) NOT IN ('followers', 'followers only', 'only followers', 'private')
                    OR (
-                       $1::int IS NOT NULL
-                       AND pf.follow_id IS NOT NULL
-                       AND TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) IN ('followers', 'followers only', 'only followers')
+                       $1::int IS NOT NULL AND (
+                           pg.created_by = $1
+                           OR p.creator_user_id = $1
+                           OR EXISTS(SELECT 1 FROM page_members pm WHERE pm.page_id = p.page_id AND pm.user_id = $1 AND LOWER(pm.status) = 'active')
+                           OR (
+                               pf.follow_id IS NOT NULL
+                               AND TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) IN ('followers', 'followers only', 'only followers')
+                           )
+                       )
                    )
                )
                AND ($1::int IS NULL OR NOT EXISTS (
@@ -2270,12 +2413,12 @@ const handleDashboardData = async (req, res) => {
                     pg.page_name AS department_name,
                     pg.avatar_url AS page_avatar_url,
                     COALESCE(pg.page_code, d.department_code, o.org_code, 'WMSU') AS code,
-                    COUNT(er.registration_id) FILTER (WHERE LOWER(er.status) = 'registered')::int AS registered_count,
+                    COUNT(er.registration_id) FILTER (WHERE LOWER(er.status) IN ('registered', 'attended'))::int AS registered_count,
                     COUNT(er.registration_id) FILTER (WHERE LOWER(er.status) = 'pending')::int AS pending_registration_count,
                     CASE WHEN $1::int IS NOT NULL AND pf.follow_id IS NOT NULL THEN TRUE ELSE FALSE END AS is_followed,
                     CASE WHEN $1::int IS NOT NULL AND EXISTS(
                         SELECT 1 FROM event_registrations er2
-                        WHERE er2.event_post_id = p.post_id AND er2.registrant_user_id = $1 AND LOWER(er2.status) = 'registered'
+                        WHERE er2.event_post_id = p.post_id AND er2.registrant_user_id = $1 AND LOWER(er2.status) IN ('registered', 'attended')
                     ) THEN TRUE ELSE FALSE END AS is_registered,
                     (SELECT er_me.status FROM event_registrations er_me
                      WHERE $1::int IS NOT NULL AND er_me.event_post_id = p.post_id AND er_me.registrant_user_id = $1 AND LOWER(er_me.status) != 'cancelled'
@@ -2299,12 +2442,19 @@ const handleDashboardData = async (req, res) => {
              WHERE p.post_type = 'event'
                AND p.is_archived = FALSE
                AND LOWER(p.moderation_status) = 'approved'
+               AND (pg.page_id IS NULL OR LOWER(COALESCE(pg.status, 'approved')) IN ('approved', 'active'))
                AND (
                    TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) NOT IN ('followers', 'followers only', 'only followers', 'private')
                    OR (
-                       $1::int IS NOT NULL
-                       AND pf.follow_id IS NOT NULL
-                       AND TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) IN ('followers', 'followers only', 'only followers')
+                       $1::int IS NOT NULL AND (
+                           pg.created_by = $1
+                           OR p.creator_user_id = $1
+                           OR EXISTS(SELECT 1 FROM page_members pm WHERE pm.page_id = p.page_id AND pm.user_id = $1 AND LOWER(pm.status) = 'active')
+                           OR (
+                               pf.follow_id IS NOT NULL
+                               AND TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) IN ('followers', 'followers only', 'only followers')
+                           )
+                       )
                    )
                )
                AND ($1::int IS NULL OR NOT EXISTS (
@@ -2440,12 +2590,12 @@ router.get('/events-data', async (req, res) => {
                     pg.page_name,
                     pg.page_name AS department_name,
                     pg.avatar_url AS page_avatar_url,
-                    COUNT(er.registration_id) FILTER (WHERE LOWER(er.status) = 'registered')::int AS registered_count,
+                    COUNT(er.registration_id) FILTER (WHERE LOWER(er.status) IN ('registered', 'attended'))::int AS registered_count,
                     COUNT(er.registration_id) FILTER (WHERE LOWER(er.status) = 'pending')::int AS pending_registration_count,
                     CASE WHEN $1::int IS NOT NULL AND pf.follow_id IS NOT NULL THEN TRUE ELSE FALSE END AS is_followed,
                     CASE WHEN $1::int IS NOT NULL AND EXISTS(
                         SELECT 1 FROM event_registrations er2
-                        WHERE er2.event_post_id = p.post_id AND er2.registrant_user_id = $1 AND LOWER(er2.status) = 'registered'
+                        WHERE er2.event_post_id = p.post_id AND er2.registrant_user_id = $1 AND LOWER(er2.status) IN ('registered', 'attended')
                     ) THEN TRUE ELSE FALSE END AS is_registered,
                     (SELECT er_me.status FROM event_registrations er_me
                      WHERE $1::int IS NOT NULL AND er_me.event_post_id = p.post_id AND er_me.registrant_user_id = $1 AND LOWER(er_me.status) != 'cancelled'
@@ -2466,6 +2616,7 @@ router.get('/events-data', async (req, res) => {
              WHERE p.post_type = 'event'
                AND p.is_archived = FALSE
                AND LOWER(p.moderation_status) = 'approved'
+               AND (pg.page_id IS NULL OR LOWER(COALESCE(pg.status, 'approved')) IN ('approved', 'active'))
                AND (
                    LOWER(COALESCE(p.audience, 'All Campus')) NOT IN ('followers', 'followers only', 'only followers', 'private')
                    OR (
@@ -2626,7 +2777,7 @@ router.post('/events/:id/register', async (req, res) => {
                     COALESCE(ed.registration_mode, 'first_come') AS registration_mode,
                     COALESCE(ed.registration_requirements, '[]'::jsonb) AS registration_requirements,
                     (SELECT COUNT(*)::int FROM event_registrations er
-                     WHERE er.event_post_id = p.post_id AND LOWER(er.status) = 'registered') AS registered_count
+                     WHERE er.event_post_id = p.post_id AND LOWER(er.status) IN ('registered', 'attended')) AS registered_count
              FROM posts p
              JOIN event_details ed ON p.post_id = ed.post_id
              WHERE p.post_id = $1 AND p.post_type = 'event'
@@ -2636,7 +2787,7 @@ router.post('/events/:id/register', async (req, res) => {
 
         const ev = evRes.rows[0];
         if (!ev || ev.is_archived || String(ev.moderation_status || '').toLowerCase() !== 'approved') {
-            return res.status(404).json({ message: 'Event not found or unavailable.' });
+            return res.status(404).json({ message: 'Post unavailable' });
         }
 
         if (!ev.requires_registration) {
@@ -2645,16 +2796,6 @@ router.post('/events/:id/register', async (req, res) => {
 
         if (ev.registration_deadline && new Date(ev.registration_deadline) < new Date()) {
             return res.status(400).json({ message: 'The registration deadline for this event has passed.' });
-        }
-
-        const existingRes = await pool.query(
-            `SELECT status FROM event_registrations WHERE event_post_id = $1 AND registrant_user_id = $2 LIMIT 1`,
-            [eventId, userId]
-        );
-        const alreadyRegistered = existingRes.rows[0] && String(existingRes.rows[0].status || '').toLowerCase() === 'registered';
-
-        if (!alreadyRegistered && ev.capacity && Number(ev.registered_count) >= Number(ev.capacity)) {
-            return res.status(400).json({ message: 'This event has reached its maximum capacity.' });
         }
 
         const studentProfile = await fetchUserRegistrationPrefill(pool, userId);
@@ -2670,20 +2811,64 @@ router.post('/events/:id/register', async (req, res) => {
         const regMode = normalizeRegistrationMode(ev.registration_mode);
         const initialStatus = regMode === 'manual_approval' ? 'Pending' : 'Registered';
 
-        const regRes = await pool.query(
-            `INSERT INTO event_registrations (event_post_id, registrant_user_id, status, submission_data)
-             VALUES ($1, $2, $3, $4::jsonb)
-             ON CONFLICT (event_post_id, registrant_user_id)
-             DO UPDATE SET status = $3,
-                           submission_data = $4::jsonb,
-                           rejection_reason = NULL,
-                           reviewed_at = NULL,
-                           reviewed_by = NULL,
-                           cancelled_at = NULL,
-                           registered_at = NOW()
-             RETURNING *`,
-            [eventId, userId, initialStatus, JSON.stringify(validation.normalizedSubmission)]
-        );
+        const client = await pool.connect();
+        let registrationRow;
+        try {
+            await client.query('BEGIN');
+            await client.query(`SELECT post_id FROM posts WHERE post_id = $1 FOR UPDATE`, [eventId]);
+
+            const existingRes = await client.query(
+                `SELECT status FROM event_registrations WHERE event_post_id = $1 AND registrant_user_id = $2 LIMIT 1`,
+                [eventId, userId]
+            );
+            const existingStatus = String(existingRes.rows[0]?.status || '').toLowerCase();
+            if (existingStatus === 'attended') {
+                await client.query('ROLLBACK');
+                return res.status(400).json({ message: 'You have already attended this event.' });
+            }
+            if (existingStatus === 'registered') {
+                await client.query('ROLLBACK');
+                return res.status(400).json({ message: 'You are already registered for this event.' });
+            }
+            if (existingStatus === 'pending') {
+                await client.query('ROLLBACK');
+                return res.status(400).json({ message: 'Your registration is already pending organizer approval.' });
+            }
+
+            if (ev.capacity) {
+                const countRes = await client.query(
+                    `SELECT COUNT(*)::int AS cnt FROM event_registrations
+                     WHERE event_post_id = $1 AND LOWER(status) IN ('registered', 'attended')`,
+                    [eventId]
+                );
+                if (countRes.rows[0].cnt >= Number(ev.capacity)) {
+                    await client.query('ROLLBACK');
+                    return res.status(400).json({ message: 'This event has reached its maximum capacity.' });
+                }
+            }
+
+            const regRes = await client.query(
+                `INSERT INTO event_registrations (event_post_id, registrant_user_id, status, submission_data)
+                 VALUES ($1, $2, $3, $4::jsonb)
+                 ON CONFLICT (event_post_id, registrant_user_id)
+                 DO UPDATE SET status = $3,
+                               submission_data = $4::jsonb,
+                               rejection_reason = NULL,
+                               reviewed_at = NULL,
+                               reviewed_by = NULL,
+                               cancelled_at = NULL,
+                               registered_at = NOW()
+                 RETURNING *`,
+                [eventId, userId, initialStatus, JSON.stringify(validation.normalizedSubmission)]
+            );
+            registrationRow = regRes.rows[0];
+            await client.query('COMMIT');
+        } catch (txErr) {
+            await client.query('ROLLBACK').catch(() => {});
+            throw txErr;
+        } finally {
+            client.release();
+        }
 
         const regUser = await pool.query(
             `SELECT first_name, last_name FROM users WHERE user_id = $1 LIMIT 1`,
@@ -2706,7 +2891,7 @@ router.post('/events/:id/register', async (req, res) => {
                 ? 'Registration submitted! Awaiting organizer approval.'
                 : 'Successfully registered for the event!',
             status: initialStatus,
-            registration: regRes.rows[0]
+            registration: registrationRow
         });
     } catch (error) {
         console.error('Error registering for event:', error);
@@ -2727,8 +2912,16 @@ const handleCancelRegistration = async (req, res) => {
             return res.status(400).json({ message: 'User ID and Event ID are required.' });
         }
 
+        const existingReg = await pool.query(
+            `SELECT registration_id, status FROM event_registrations WHERE event_post_id = $1 AND registrant_user_id = $2 LIMIT 1`,
+            [eventId, userId]
+        );
+        if (existingReg.rows[0] && String(existingReg.rows[0].status || '').toLowerCase() === 'attended') {
+            return res.status(400).json({ message: 'Cannot cancel registration after attendance has been recorded.' });
+        }
+
         const delRes = await pool.query(
-            `DELETE FROM event_registrations WHERE event_post_id = $1 AND registrant_user_id = $2 RETURNING registration_id`,
+            `DELETE FROM event_registrations WHERE event_post_id = $1 AND registrant_user_id = $2 AND LOWER(status) <> 'attended' RETURNING registration_id`,
             [eventId, userId]
         );
 
@@ -2935,6 +3128,79 @@ router.delete('/notifications/:id', async (req, res) => {
         return res.status(200).json({ message: 'Notification deleted.' });
     } catch (error) {
         return res.status(500).json({ message: 'Error deleting notification.' });
+    }
+});
+
+router.post('/support-request', async (req, res) => {
+    try {
+        const authUser = await authenticateUser(req, res);
+        if (!authUser) return;
+        const category = String(req.body?.category || 'General').trim();
+        const description = String(req.body?.description || '').trim();
+        if (!description) {
+            return res.status(400).json({ message: 'Please provide a description of the issue.' });
+        }
+        await logAudit(req, {
+            action: 'Technical Support Ticket Submitted',
+            module: 'users',
+            actorUserId: authUser.user_id,
+            actorRole: authUser.role_name,
+            targetType: 'user',
+            targetId: authUser.user_id,
+            outcome: 'SUCCESS',
+            details: { category, description }
+        });
+        await pool.query(
+            `INSERT INTO notifications (recipient_user_id, title, message, type, target_url, scope)
+             SELECT u.user_id, $1, $2, 'system', '/admin/audit-logs', 'admin'
+             FROM users u
+             JOIN roles r ON u.role_id = r.role_id
+             WHERE LOWER(r.role_name) = 'admin' AND LOWER(u.account_status) = 'active'`,
+            [
+                `Support Ticket (${category})`,
+                `From ${authUser.email}: ${description.slice(0, 240)}`
+            ]
+        ).catch(() => {});
+        return res.status(201).json({ message: 'Technical issue submitted. Campus IT will review your ticket.' });
+    } catch (error) {
+        console.error('Support request error:', error);
+        return res.status(500).json({ message: 'Failed to submit technical issue.' });
+    }
+});
+
+router.post('/deactivation-request', async (req, res) => {
+    try {
+        const authUser = await authenticateUser(req, res);
+        if (!authUser) return;
+        const reason = String(req.body?.reason || '').trim();
+        if (!reason) {
+            return res.status(400).json({ message: 'Please provide a reason for account deactivation.' });
+        }
+        await logAudit(req, {
+            action: 'Account Deactivation Requested',
+            module: 'users',
+            actorUserId: authUser.user_id,
+            actorRole: authUser.role_name,
+            targetType: 'user',
+            targetId: authUser.user_id,
+            outcome: 'SUCCESS',
+            details: { email: authUser.email, reason }
+        });
+        await pool.query(
+            `INSERT INTO notifications (recipient_user_id, title, message, type, target_url, scope)
+             SELECT u.user_id, $1, $2, 'system', '/admin/users', 'admin'
+             FROM users u
+             JOIN roles r ON u.role_id = r.role_id
+             WHERE LOWER(r.role_name) = 'admin' AND LOWER(u.account_status) = 'active'`,
+            [
+                `Account Deactivation Request`,
+                `${authUser.email} requested account deactivation. Reason: ${reason.slice(0, 240)}`
+            ]
+        ).catch(() => {});
+        return res.status(201).json({ message: 'Deactivation request submitted for administrative review.' });
+    } catch (error) {
+        console.error('Account deactivation request error:', error);
+        return res.status(500).json({ message: 'Failed to submit deactivation request.' });
     }
 });
 

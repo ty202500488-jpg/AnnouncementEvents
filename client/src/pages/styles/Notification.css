@@ -75,6 +75,19 @@
     background-color: #ffffff;
 }
 
+/* Color indicators: red = admin removal/rejection, green = approval, blue = general/post updates */
+.notif-item-card.tone-red { border-color: #fecaca; }
+.notif-item-card.tone-red.unread { background-color: #fee2e2; }
+.notif-item-card.tone-red.read { background-color: #fef2f2; }
+
+.notif-item-card.tone-green { border-color: #bbf7d0; }
+.notif-item-card.tone-green.unread { background-color: #dcfce7; }
+.notif-item-card.tone-green.read { background-color: #f0fdf4; }
+
+.notif-item-card.tone-blue { border-color: #bfdbfe; }
+.notif-item-card.tone-blue.unread { background-color: #dbeafe; }
+.notif-item-card.tone-blue.read { background-color: #eff6ff; }
+
 .notif-item-card:hover {
     box-shadow: 0 6px 16px rgba(15, 23, 42, 0.07);
     transform: translateY(-1px);
@@ -198,6 +211,10 @@
     font-size: 0.85rem;
     margin: 0.25rem 0 0 0;
     line-height: 1.5;
+}
+
+.notif-reason-text {
+    margin-top: 0.35rem;
 }
 
 .notif-time-stamp {
@@ -556,7 +573,11 @@
         text-overflow: ellipsis;
     }
 
-    .notif-time-stamp {
+    .notif-reason-text {
+    margin-top: 0.35rem;
+}
+
+.notif-time-stamp {
         font-size: 0.68rem;
         line-height: 1.25;
         white-space: nowrap;

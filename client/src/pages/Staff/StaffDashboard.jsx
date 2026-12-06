@@ -48,6 +48,10 @@ export default function StaffDashboard() {
   const handleEventRegister = async (eventItem) => {
     const eventId = eventItem.id || eventItem.post_id;
     const statusLower = String(eventItem.registration_status || '').toLowerCase();
+    if (statusLower === 'attended') {
+      alert('Attendance has already been recorded for this event.');
+      return;
+    }
     const isAlreadySubmitted = Boolean(eventItem.is_registered) || statusLower === 'registered' || statusLower === 'pending';
 
     if (!isAlreadySubmitted) {
@@ -82,7 +86,7 @@ export default function StaffDashboard() {
 
   const fetchDashboardContent = async () => {
     try {
-      const response = await fetch('http://localhost:5000/users/dashboard-data', {
+      const response = await fetch('/dashboard-data', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -118,7 +122,7 @@ export default function StaffDashboard() {
     const method = currentFollowState ? 'DELETE' : 'POST';
 
     try {
-      const response = await fetch(`http://localhost:5000/api/pages/${pageId}/follow`, {
+      const response = await fetch(`/pages/${pageId}/follow`, {
         method,
         headers: {
           'Content-Type': 'application/json',
@@ -187,8 +191,8 @@ export default function StaffDashboard() {
     const isEvent = editingPost._type === 'Event';
     const targetId = editingPost.id || editingPost.post_id;
     const editEndpoint = isEvent
-      ? `http://localhost:5000/api/events/${targetId}`
-      : `http://localhost:5000/api/announcements/${targetId}`;
+      ? `/events/${targetId}`
+      : `/announcements/${targetId}`;
     try {
       const bodyData = isEvent
         ? { event_title: postTitle, event_description: postContent }
@@ -224,8 +228,8 @@ export default function StaffDashboard() {
     const isEvent = deletingPost._type === 'Event';
     const deleteId = deletingPost.id || deletingPost.post_id;
     const deleteEndpoint = isEvent
-      ? `http://localhost:5000/api/events/${deleteId}`
-      : `http://localhost:5000/api/announcements/${deleteId}`;
+      ? `/events/${deleteId}`
+      : `/announcements/${deleteId}`;
     try {
       const res = await fetch(deleteEndpoint, {
         method: 'DELETE',
@@ -254,8 +258,8 @@ export default function StaffDashboard() {
     if (hiddenPosts[key]?.dismissed) return false;
 
     const audienceKind = normalizePostAudience(item.audience);
-    if (audienceKind === 'private') return false;
-    if (audienceKind === 'followers') return !!item.is_followed;
+    if (audienceKind === 'private') return !!item.is_owner;
+    if (audienceKind === 'followers') return !!item.is_followed || !!item.is_owner;
     return true;
   });
 
@@ -491,7 +495,6 @@ export default function StaffDashboard() {
                     onToggleRegister={!item.is_owner ? () => handleEventRegister(item) : null}
                     onViewRegistrations={() => setViewingRegistrationsEvent(item)}
                     hideRegisterAction
-                    hideViewRegistrations
                   />
                 )}
               </article>

@@ -76,7 +76,7 @@ export default function Announcements() {
   useEffect(() => {
     const fetchAnnouncements = async () => {
       try {
-        const response = await fetch('http://localhost:5000/users/dashboard-data', {
+        const response = await fetch('/dashboard-data', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -85,7 +85,7 @@ export default function Announcements() {
         });
         const data = await response.json();
         if (response.ok && data.announcements) {
-          setAnnouncements(data.announcements.filter((item) => item.is_followed || item.is_owner));
+          setAnnouncements(data.announcements);
         }
       } catch (err) {
         console.error('Failed to fetch announcements:', err);
@@ -101,7 +101,7 @@ export default function Announcements() {
     if (!pageId || !token) return;
     const method = currentFollowState ? 'DELETE' : 'POST';
     try {
-      const response = await fetch(`http://localhost:5000/api/pages/${pageId}/follow`, {
+      const response = await fetch(`/pages/${pageId}/follow`, {
         method,
         headers: {
           'Content-Type': 'application/json',
@@ -120,7 +120,7 @@ export default function Announcements() {
     }
   };
 
-  const filteredAnnouncements = announcements.filter(item => !!item.is_followed);
+  const filteredAnnouncements = announcements;
 
   return (
     <DashboardLayout activePage="announcements">

@@ -122,13 +122,10 @@ export default function AdminProfile() {
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
-    setUser(formData);
-    setIsEditing(false);
-
     const token = localStorage.getItem('token');
     if (token) {
       try {
-        await fetch('/api/admin/official-page', {
+        const res = await fetch('/api/admin/official-page', {
           method: 'PUT',
           headers: {
             'Content-Type': 'application/json',
@@ -140,10 +137,22 @@ export default function AdminProfile() {
             avatar_url: formData.avatarUrl || '',
           }),
         });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          setSaveMessage(errData.message || 'Failed to update official page profile.');
+          setTimeout(() => setSaveMessage(''), 4000);
+          return;
+        }
       } catch (err) {
         console.warn('Failed to update official page on server:', err);
+        setSaveMessage('Network error updating official page profile.');
+        setTimeout(() => setSaveMessage(''), 4000);
+        return;
       }
     }
+
+    setUser(formData);
+    setIsEditing(false);
 
     try {
       const storedUser = JSON.parse(localStorage.getItem('user') || '{}');
@@ -154,6 +163,7 @@ export default function AdminProfile() {
         email: formData.email,
         employee_id: formData.employeeId,
         bio: formData.bio,
+        avatar_url: formData.avatarUrl || '',
       };
       localStorage.setItem('user', JSON.stringify(updatedUser));
       window.dispatchEvent(new Event('storage'));
@@ -392,8 +402,8 @@ export default function AdminProfile() {
                           isMenuOpen={activePostMenuKey === postKey}
                           onToggleMenu={() => setActivePostMenuKey((prev) => (prev === postKey ? null : postKey))}
                           onCloseMenu={() => setActivePostMenuKey(null)}
-                          onViewDetails={() => navigate('/admin/content-feed')}
-                          onEdit={() => navigate('/admin/content-feed')}
+                          onViewDetails={() => navigate('/admin/content-feed', { state: { openPostId: item.id, openAction: 'details' } })}
+                          onEdit={() => navigate('/admin/content-feed', { state: { openPostId: item.id, openAction: 'edit' } })}
                           onArchive={(target) => setConfirmAction({ action: 'archive', item: target })}
                           onTakeDown={(target) => setConfirmAction({ action: 'takedown', item: target })}
                           failedImages={failedImages}

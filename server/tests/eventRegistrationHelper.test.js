@@ -192,3 +192,33 @@ test('fetchUserRegistrationPrefill combines student name, course and year, and s
   assert.equal(prefill.has_saved_cor_image, true);
   assert.equal(prefill.has_saved_student_id_image, false);
 });
+
+test('validateRegistrationSubmission allows Staff users without student_profiles to satisfy locked course_and_year', () => {
+  const requirements = normalizeRegistrationRequirements(['full_name', 'course_and_year']);
+
+  const staffProfile = {
+    full_name: 'Elena Reyes',
+    email: 'elena.reyes@wmsu.edu.ph',
+    role_name: 'Staff',
+    department_name: 'College of Computing Studies',
+    course_and_year: '',
+  };
+
+  // Explicit submitted value is accepted when profile course_and_year is empty
+  const withInput = validateRegistrationSubmission(
+    requirements,
+    { full_name: 'Elena Reyes', course_and_year: 'College of Computing Studies' },
+    staffProfile
+  );
+  assert.equal(withInput.valid, true);
+  assert.equal(withInput.normalizedSubmission.course_and_year.value, 'College of Computing Studies');
+
+  // Empty submitted value falls back to department_name / Staff label for non-students
+  const withoutInput = validateRegistrationSubmission(
+    requirements,
+    { full_name: 'Elena Reyes' },
+    staffProfile
+  );
+  assert.equal(withoutInput.valid, true);
+  assert.equal(withoutInput.normalizedSubmission.course_and_year.value, 'College of Computing Studies');
+});

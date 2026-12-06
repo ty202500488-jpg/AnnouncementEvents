@@ -85,6 +85,10 @@ export default function Events() {
   const handleEventRegister = async (eventItem) => {
     const eventId = eventItem.id || eventItem.post_id;
     const statusLower = String(eventItem.registration_status || '').toLowerCase();
+    if (statusLower === 'attended') {
+      alert('Attendance has already been recorded for this event.');
+      return;
+    }
     const isAlreadySubmitted = Boolean(eventItem.is_registered) || statusLower === 'registered' || statusLower === 'pending';
 
     if (!isAlreadySubmitted) {
@@ -118,7 +122,7 @@ export default function Events() {
   useEffect(() => {
     const fetchEvents = async () => {
       try {
-        const response = await fetch('http://localhost:5000/users/events-data', {
+        const response = await fetch('/events-data', {
           method: 'GET',
           headers: {
             'Content-Type': 'application/json',
@@ -127,7 +131,7 @@ export default function Events() {
         });
         const data = await response.json();
         if (response.ok && data.events) {
-          setEvents(data.events.filter((item) => item.is_followed || item.is_owner));
+          setEvents(data.events);
         }
       } catch (err) {
         console.error('Failed to fetch events:', err);
@@ -143,7 +147,7 @@ export default function Events() {
     if (!pageId || !token) return;
     const method = currentFollowState ? 'DELETE' : 'POST';
     try {
-      const response = await fetch(`http://localhost:5000/api/pages/${pageId}/follow`, {
+      const response = await fetch(`/pages/${pageId}/follow`, {
         method,
         headers: {
           'Content-Type': 'application/json',
@@ -162,7 +166,7 @@ export default function Events() {
     }
   };
 
-  const filteredEvents = events.filter(item => !!item.is_followed);
+  const filteredEvents = events;
 
   return (
     <DashboardLayout activePage="events">

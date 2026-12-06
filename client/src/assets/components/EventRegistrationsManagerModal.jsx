@@ -150,9 +150,9 @@ export default function EventRegistrationsManagerModal({ event, onClose, onUpdat
       const params = new URLSearchParams({
         status: statusTab,
         search: search.trim(),
-        limit: '100',
+        limit: '500',
       });
-      const res = await fetch(`http://localhost:5000/api/mypage/registrations/events/${eventId}/students?${params}`, {
+      const res = await fetch(`/mypage/registrations/events/${eventId}/students?${params}`, {
         headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -205,7 +205,7 @@ export default function EventRegistrationsManagerModal({ event, onClose, onUpdat
     try {
       const token = localStorage.getItem('token');
       const res = await fetch(
-        `http://localhost:5000/api/mypage/registrations/events/${eventId}/students/${reg.id}/status`,
+        `/mypage/registrations/events/${eventId}/students/${reg.id}/status`,
         {
           method: 'PUT',
           headers: {

@@ -15,8 +15,10 @@ import {
 } from './PortalShellElements';
 
 /**
- * Dedicated Manage Page workspace layout (Manage Page left sidebar + full-width
- * content area, no right spotlight rail) for Staff MyPage management views.
+ * Reconstructed Staff MyPage Management layout — visually and structurally
+ * consistent with the MyPage Home UI (floating left sidebar card, identical
+ * Main / Management / System nav groups, active styles, and top PortalNavbar),
+ * with a full-width management canvas (no right spotlight rail) for wide tables.
  */
 export default function MyPageManagementLayout({ children, activeTab, onSwitchToStaffDashboard }) {
   const navigate = useNavigate();
@@ -98,7 +100,7 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
 
     const token = localStorage.getItem('token');
     if (token) {
-      fetch('http://localhost:5000/api/my-page-status', {
+      fetch('/api/my-page-status', {
         headers: { Authorization: `Bearer ${token}` },
       })
         .then((res) => (res.ok ? res.json() : null))
@@ -146,13 +148,13 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
         setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
       }
     } catch (err) {
-      console.error('Failed to mark all notifications read:', err);
+      console.error('Failed to mark all as read:', err);
     }
   };
 
   const handleNotifClick = async (notif) => {
     const token = localStorage.getItem('token');
-    if (!notif.is_read && token) {
+    if (token && !notif.is_read) {
       try {
         const response = await fetch(`/api/staff/notifications/${notif.id}/read`, {
           method: 'PUT',
@@ -167,11 +169,56 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
           );
         }
       } catch (err) {
-        console.error('Failed to mark notification read:', err);
+        console.error('Failed to mark notification as read:', err);
       }
     }
     setShowNotifDropdown(false);
-    navigate('/staff/mypage/notifications');
+    if (notif.link) {
+      navigate(notif.link);
+    } else {
+      navigate('/staff/mypage/notifications');
+    }
+  };
+
+  const handleNavigation = (tab) => {
+    setIsMobileMenuOpen(false);
+    switch (tab) {
+      case 'overview':
+        navigate('/staff/mypage/dashboard');
+        break;
+      case 'announcements':
+        navigate('/staff/mypage/announcements');
+        break;
+      case 'events':
+        navigate('/staff/mypage/events');
+        break;
+      case 'registrations':
+        navigate('/staff/mypage/registrations');
+        break;
+      case 'attendance':
+        navigate('/staff/mypage/attendance');
+        break;
+      case 'activities':
+        navigate('/staff/mypage/activities');
+        break;
+      case 'reports':
+        navigate('/staff/mypage/reports');
+        break;
+      case 'notifications':
+        navigate('/staff/mypage/notifications');
+        break;
+      case 'profile':
+        navigate('/staff/mypage/profile');
+        break;
+      case 'following':
+        navigate('/staff/mypage/following');
+        break;
+      case 'settings':
+        navigate('/staff/mypage/settings');
+        break;
+      default:
+        break;
+    }
   };
 
   const handleLogout = async () => {
@@ -179,170 +226,100 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
     window.location.href = '/auth';
   };
 
-  const handleSwitchToStaff = () => {
-    if (onSwitchToStaffDashboard) onSwitchToStaffDashboard();
-    else navigate('/staff/dashboard');
-  };
-
-  const pageInitials = pageInfo.code || getInitials(pageInfo.name, 'MP');
-  const staffDisplayName = `${user.firstName} ${user.lastName}`.trim() || 'Staff Dashboard';
+  const pageInitials = getInitials(pageInfo.name, 'MP');
 
   const myPageProfileMenuItems = buildPortalProfileMenuItems({
     role: 'mypage',
     hasApprovedPage: true,
     swapDashboardHref: '/staff/dashboard',
-    swapTargetName: staffDisplayName,
-    swapTargetInitials: getInitials(staffDisplayName, 'ST'),
-    onSwapDashboard: handleSwitchToStaff,
+    swapTargetName: `${user.firstName} ${user.lastName}`.trim() || 'Staff Dashboard',
+    swapTargetInitials: getInitials(`${user.firstName} ${user.lastName}`, 'ST'),
+    onSwapDashboard: () => {
+      if (onSwitchToStaffDashboard) onSwitchToStaffDashboard();
+      else navigate('/staff/dashboard');
+    },
   });
 
-  const managePageItems = [
-    {
-      key: 'registrations',
-      label: 'Registrations',
-      to: '/staff/mypage/registrations',
-      icon: 'fa-solid fa-users-rectangle',
-      iconColor: '#0284c7',
-    },
-    {
-      key: 'attendance',
-      label: 'Attendance',
-      to: '/staff/mypage/attendance',
-      icon: 'fa-solid fa-clipboard-user',
-      iconColor: '#4f46e5',
-    },
-    {
-      key: 'reports',
-      label: 'Reports',
-      to: '/staff/mypage/reports',
-      icon: 'fa-solid fa-chart-column',
-      iconColor: '#059669',
-    },
+  const mobileManageTabs = [
+    { key: 'registrations', label: 'Registrations', icon: 'fa-solid fa-users-rectangle', to: '/staff/mypage/registrations' },
+    { key: 'attendance', label: 'Attendance', icon: 'fa-solid fa-clipboard-user', to: '/staff/mypage/attendance' },
+    { key: 'activities', label: 'Activities', icon: 'fa-solid fa-clock-rotate-left', to: '/staff/mypage/activities' },
+    { key: 'reports', label: 'Reports', icon: 'fa-solid fa-chart-column', to: '/staff/mypage/reports' },
   ];
 
   return (
-    <div
-      className="staff-dashboard staff-dashboard-wrapper student-dashboard-wrapper fb-shell-layout mypage-shell mp-manage-root"
-      style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: '#f3f5f9' }}
-    >
+    <div className="staff-dashboard staff-dashboard-wrapper student-dashboard-wrapper fb-shell-layout mypage-shell mypage-manage-shell">
       <style>{`
-        .student-dashboard-wrapper.fb-shell-layout.mp-manage-root {
-          height: auto !important;
-          min-height: 100vh;
-          overflow-y: visible !important;
-          overflow-x: clip !important;
-        }
-        .mp-manage-shell {
-          display: flex;
-          flex: 1;
+        .mypage-manage-shell .mp-manage-grid {
+          max-width: none;
           width: 100%;
-          min-height: calc(100vh - 64px);
-        }
-        .mp-manage-sidebar {
-          width: 280px;
-          flex-shrink: 0;
-          background-color: #ffffff;
-          border-right: 1px solid #e2e8f0;
-          padding: 1.15rem 0.9rem;
-          display: flex;
-          flex-direction: column;
-          justify-content: space-between;
-          gap: 1rem;
-          position: sticky;
-          top: 64px;
-          height: calc(100vh - 64px);
-          overflow-y: auto;
-          z-index: 30;
-          transition: width 0.2s ease, padding 0.2s ease, opacity 0.2s ease;
-        }
-        .mp-manage-sidebar.is-hidden {
-          display: none;
-        }
-        .mp-show-menu-btn {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.45rem;
-          padding: 0.42rem 0.8rem;
-          margin-bottom: 0.85rem;
-          border-radius: 9999px;
-          border: 1px solid #cbd5e1;
-          background-color: #ffffff;
-          color: #0f172a;
-          font-size: 0.8rem;
-          font-weight: 700;
-          cursor: pointer;
-          box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
-          transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-        }
-        .mp-show-menu-btn:hover {
-          background-color: #fff1f2;
-          border-color: #fda4af;
-          color: #881337;
-        }
-        @media (max-width: 1023px) {
-          .mp-show-menu-btn {
-            display: none;
-          }
-        }
-        .mp-manage-main {
-          flex: 1;
-          min-width: 0;
-          padding: 1.5rem 2rem 2.5rem;
-          max-width: 1280px;
-          margin: 0 auto;
-          width: 100%;
+          margin: 0;
+          padding: 0.875rem 1rem 5rem;
+          display: grid;
+          grid-template-columns: 1fr;
+          gap: 0;
           box-sizing: border-box;
         }
-        .mp-manage-nav-link {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 0.75rem;
-          padding: 0.625rem 0.75rem;
-          border-radius: 0.625rem;
-          text-decoration: none;
-          font-size: 0.875rem;
-          font-weight: 600;
-          color: #334155;
-          border: 1px solid transparent;
-          transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        .mypage-manage-shell #leftSidebar .nav-item[href$="/activities"] .nav-icon {
+          color: #d97706;
         }
-        .mp-manage-nav-link:hover {
-          background-color: #f8fafc;
-          color: #0f172a;
+        .mypage-manage-shell #leftSidebar .nav-item[href$="/reports"] .nav-icon {
+          color: #059669;
         }
-        .mp-manage-nav-link.is-active {
-          background-color: #fff1f2;
+        .mypage-manage-shell #leftSidebar .nav-item.active.btn-nav .nav-icon {
           color: #881337;
-          border-color: #fecdd3;
-          font-weight: 700;
-        }
-        .mp-manage-mobile-tabs {
-          display: none;
         }
         @media (min-width: 1024px) {
+          .mypage-manage-shell {
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+          }
+          .mypage-manage-shell .mp-manage-grid {
+            flex: 1 1 auto;
+            min-height: 0;
+            height: calc(100vh - 72px);
+            padding: 1rem 0 0 0;
+            grid-template-columns: clamp(248px, 19.5vw, 310px) minmax(0, 1fr);
+            overflow: hidden;
+            align-items: stretch;
+          }
+          .mypage-manage-shell #leftSidebar {
+            grid-column: auto;
+            position: static;
+            height: 100%;
+            max-height: 100%;
+            padding: 12px 12px 24px 36px;
+            overflow-y: auto;
+            overflow-x: hidden;
+          }
+          .mypage-manage-shell .mp-manage-main-col {
+            height: 100%;
+            min-height: 0;
+            min-width: 0;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 1.25rem clamp(1.25rem, 2.5vw, 2.5rem) 2.5rem;
+            box-sizing: border-box;
+          }
           .mobile-bottom-nav {
             display: none !important;
           }
         }
+        @media (max-width: 640px) {
+          .profile-details-text {
+            display: none !important;
+          }
+        }
+        .mypage-manage-shell .mp-manage-main-col {
+          min-width: 0;
+          width: 100%;
+        }
+        .mp-manage-mobile-tabs {
+          display: none;
+        }
         @media (max-width: 1023px) {
-          .mp-manage-sidebar {
-            position: fixed;
-            top: 0;
-            left: 0;
-            bottom: 0;
-            height: 100vh;
-            transform: translateX(-100%);
-            transition: transform 0.25s ease;
-            z-index: 50;
-            box-shadow: 10px 0 25px rgba(15, 23, 42, 0.16);
-          }
-          .mp-manage-sidebar.is-open {
-            transform: translateX(0);
-          }
-          .mp-manage-main {
-            padding: 0.875rem 1rem 5rem;
-          }
           .mp-manage-mobile-tabs {
             display: flex;
             align-items: center;
@@ -352,6 +329,7 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
             border-radius: 14px;
             padding: 0.25rem;
             margin-bottom: 1rem;
+            overflow-x: auto;
           }
           .mp-manage-mobile-tab {
             flex: 1 1 auto;
@@ -388,6 +366,7 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
         }
       `}</style>
 
+      {/* TOP NAVBAR (Identical to Home UI) */}
       <PortalNavbar
         homeHref="/staff/mypage/dashboard"
         homeAriaLabel="CRIMSON MyPage Home"
@@ -429,8 +408,10 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
         onLogout={handleLogout}
       />
 
+      {/* MOBILE BACKDROP OVERLAY */}
       {isMobileMenuOpen && (
         <div
+          className="mobile-overlay"
           onClick={() => setIsMobileMenuOpen(false)}
           style={{
             position: 'fixed',
@@ -442,140 +423,255 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
         />
       )}
 
-      <div className="mp-manage-shell">
-        {/* MANAGE PAGE SIDEBAR (Facebook Manage Page inspired) */}
-        <aside className={`mp-manage-sidebar ${isMobileMenuOpen ? 'is-open' : ''}`} aria-label="Event Management Navigation">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            {/* Event Management Header */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 0.25rem' }}>
-              <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>
-                Event Management
-              </h2>
-            </div>
-
-            {/* Active Page Identity */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.75rem',
-                padding: '0.65rem 0.75rem',
-                borderRadius: '0.75rem',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0',
-              }}
-            >
-              <span
-                style={{
-                  width: '2.35rem',
-                  height: '2.35rem',
-                  borderRadius: '9999px',
-                  background: 'linear-gradient(135deg, #9f1239 0%, #881337 100%)',
-                  color: '#ffffff',
-                  fontWeight: 800,
-                  fontSize: '0.78rem',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                  overflow: 'hidden',
-                }}
-              >
-                {pageInfo.avatarUrl ? (
-                  <img
-                    src={pageInfo.avatarUrl}
-                    alt={pageInfo.name}
-                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                  />
-                ) : (
-                  pageInitials
-                )}
-              </span>
-              <div style={{ minWidth: 0 }}>
-                <div
-                  style={{
-                    fontWeight: 700,
-                    fontSize: '0.85rem',
-                    color: '#0f172a',
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                  }}
-                >
-                  {pageInfo.name}
-                </div>
-                <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                  {pageInfo.subtitle}
+      {/* MAIN CONTAINER (Home UI Left Sidebar Card + Full-Width Management Canvas) */}
+      <div className="mp-manage-grid">
+        {/* LEFT SIDEBAR — 100% consistent with MyPageDashboardLayout Home UI */}
+        <aside
+          id="leftSidebar"
+          className={`lg-col-3 space-y-6 ${isMobileMenuOpen ? 'mobile-sidebar-active' : 'hidden lg-block'}`}
+          aria-label="MyPage Navigation"
+          style={
+            isMobileMenuOpen
+              ? {
+                  display: 'block',
+                  position: 'fixed',
+                  top: 0,
+                  left: 0,
+                  width: '280px',
+                  height: '100vh',
+                  zIndex: 50,
+                  backgroundColor: '#ffffff',
+                  boxShadow: '10px 0 25px rgba(0, 0, 0, 0.15)',
+                  overflowY: 'auto',
+                  padding: '1rem',
+                  transition: 'transform 0.3s ease-in-out',
+                }
+              : {}
+          }
+        >
+          <div className="card space-y-4">
+            <div className="fb-sidebar-profile">
+              <div className="fb-sidebar-profile-inner">
+                <span className="fb-avatar-badge" aria-hidden="true" style={{ overflow: 'hidden' }}>
+                  {pageInfo.avatarUrl ? (
+                    <img
+                      src={pageInfo.avatarUrl}
+                      alt={pageInfo.name}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    />
+                  ) : (
+                    pageInitials
+                  )}
+                </span>
+                <div style={{ minWidth: 0, textAlign: 'left' }}>
+                  <span
+                    style={{
+                      fontWeight: 600,
+                      color: 'var(--slate-900)',
+                      fontSize: '0.875rem',
+                      display: 'block',
+                      lineHeight: 1.2,
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {pageInfo.name}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      color: 'var(--slate-600)',
+                      display: 'block',
+                      marginTop: '2px',
+                      lineHeight: 1.2,
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {pageInfo.subtitle}
+                  </span>
                 </div>
               </div>
+              {isMobileMenuOpen && (
+                <button
+                  type="button"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  style={{
+                    color: 'var(--slate-600)',
+                    background: 'none',
+                    border: 'none',
+                    padding: '0.5rem',
+                    cursor: 'pointer',
+                  }}
+                  aria-label="Close navigation menu"
+                >
+                  <i className="fa-solid fa-xmark" style={{ fontSize: '1.2rem' }}></i>
+                </button>
+              )}
             </div>
 
-            {/* Registration & Attendance Management Links */}
-            <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-              {managePageItems.map((item) => {
-                const isActive = activeTab === item.key;
-                return (
-                  <Link
-                    key={item.key}
-                    to={item.to}
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className={`mp-manage-nav-link ${isActive ? 'is-active' : ''}`}
-                  >
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.7rem' }}>
-                      <i
-                        className={item.icon}
-                        style={{
-                          width: '18px',
-                          textAlign: 'center',
-                          color: isActive ? '#881337' : item.iconColor,
-                          fontSize: '0.95rem',
-                        }}
-                        aria-hidden="true"
-                      ></i>
-                      <span>{item.label}</span>
-                    </span>
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
+            <div className="fb-nav-section">
+              <div className="nav-group-title">Main</div>
+              <nav className="space-y-1">
+                <a
+                  href="/staff/mypage/dashboard"
+                  onClick={(e) => { e.preventDefault(); handleNavigation('overview'); }}
+                  className={`nav-item ${activeTab === 'overview' ? 'active btn-nav' : ''}`}
+                >
+                  <div className="nav-item-content">
+                    <i className="fa-solid fa-house nav-icon"></i>
+                    <span>Home</span>
+                  </div>
+                </a>
+                <a
+                  href="/staff/mypage/announcements"
+                  onClick={(e) => { e.preventDefault(); handleNavigation('announcements'); }}
+                  className={`nav-item ${activeTab === 'announcements' ? 'active btn-nav' : ''}`}
+                >
+                  <div className="nav-item-content">
+                    <svg className="nav-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ width: '20px', height: '20px' }}>
+                      <path d="M20.2 3.2c.5-.2 1.1.2 1.1.8v14c0 .6-.6 1-1.1.8l-7.7-3.1H9v3.6c0 .8-.7 1.5-1.5 1.5h-1c-.8 0-1.5-.7-1.5-1.5v-3.6H4.5C3.1 15.7 2 14.6 2 13.2V9.8C2 8.4 3.1 7.3 4.5 7.3h8l7.7-4.1z" />
+                    </svg>
+                    <span>Announcements</span>
+                  </div>
+                </a>
+                <a
+                  href="/staff/mypage/events"
+                  onClick={(e) => { e.preventDefault(); handleNavigation('events'); }}
+                  className={`nav-item ${activeTab === 'events' ? 'active btn-nav' : ''}`}
+                >
+                  <div className="nav-item-content">
+                    <i className="fa-solid fa-calendar-days nav-icon"></i>
+                    <span>Events</span>
+                  </div>
+                </a>
+              </nav>
+            </div>
 
-          {/* Bottom Logout Button */}
-          <div
-            style={{
-              paddingTop: '0.75rem',
-              borderTop: '1px solid #e2e8f0',
-            }}
-          >
-            <button
-              type="button"
-              onClick={handleLogout}
-              style={{
-                width: '100%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.5rem',
-                padding: '0.6rem 0.85rem',
-                borderRadius: '0.5rem',
-                border: '1px solid #fecdd3',
-                backgroundColor: '#fff1f2',
-                color: '#881337',
-                fontSize: '0.825rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              <i className="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
-              <span>Logout</span>
-            </button>
+            <div className="fb-nav-section">
+              <div className="nav-group-title">Management</div>
+              <nav className="space-y-1">
+                <a
+                  href="/staff/mypage/registrations"
+                  onClick={(e) => { e.preventDefault(); handleNavigation('registrations'); }}
+                  className={`nav-item ${activeTab === 'registrations' ? 'active btn-nav' : ''}`}
+                >
+                  <div className="nav-item-content">
+                    <i className="fa-solid fa-users-rectangle nav-icon"></i>
+                    <span>Registrations</span>
+                  </div>
+                </a>
+                <a
+                  href="/staff/mypage/attendance"
+                  onClick={(e) => { e.preventDefault(); handleNavigation('attendance'); }}
+                  className={`nav-item ${activeTab === 'attendance' ? 'active btn-nav' : ''}`}
+                >
+                  <div className="nav-item-content">
+                    <i className="fa-solid fa-clipboard-user nav-icon"></i>
+                    <span>Attendance</span>
+                  </div>
+                </a>
+                <a
+                  href="/staff/mypage/activities"
+                  onClick={(e) => { e.preventDefault(); handleNavigation('activities'); }}
+                  className={`nav-item ${activeTab === 'activities' ? 'active btn-nav' : ''}`}
+                >
+                  <div className="nav-item-content">
+                    <i className="fa-solid fa-clock-rotate-left nav-icon"></i>
+                    <span>Activities</span>
+                  </div>
+                </a>
+                <a
+                  href="/staff/mypage/reports"
+                  onClick={(e) => { e.preventDefault(); handleNavigation('reports'); }}
+                  className={`nav-item ${activeTab === 'reports' ? 'active btn-nav' : ''}`}
+                >
+                  <div className="nav-item-content">
+                    <i className="fa-solid fa-chart-column nav-icon"></i>
+                    <span>Reports</span>
+                  </div>
+                </a>
+                <a
+                  href="/staff/mypage/notifications"
+                  onClick={(e) => { e.preventDefault(); handleNavigation('notifications'); }}
+                  className={`nav-item ${activeTab === 'notifications' ? 'active btn-nav' : ''}`}
+                >
+                  <div className="nav-item-content">
+                    <i className="fa-solid fa-bell nav-icon"></i>
+                    <span>Notifications</span>
+                  </div>
+                  {unreadNotifCount > 0 && (
+                    <span
+                      style={{
+                        backgroundColor: '#881337',
+                        color: '#ffffff',
+                        fontSize: '10px',
+                        fontWeight: 700,
+                        padding: '2px 6px',
+                        borderRadius: '9999px',
+                      }}
+                    >
+                      {unreadNotifCount}
+                    </span>
+                  )}
+                </a>
+                <a
+                  href="/staff/mypage/profile"
+                  onClick={(e) => { e.preventDefault(); handleNavigation('profile'); }}
+                  className={`nav-item ${activeTab === 'profile' ? 'active btn-nav' : ''}`}
+                >
+                  <div className="nav-item-content">
+                    <i className="fa-solid fa-id-badge nav-icon"></i>
+                    <span>Page Profile</span>
+                  </div>
+                </a>
+                <a
+                  href="/staff/mypage/following"
+                  onClick={(e) => { e.preventDefault(); handleNavigation('following'); }}
+                  className={`nav-item ${activeTab === 'following' ? 'active btn-nav' : ''}`}
+                >
+                  <div className="nav-item-content">
+                    <i className="fa-solid fa-building-columns nav-icon"></i>
+                    <span>Following</span>
+                  </div>
+                </a>
+              </nav>
+            </div>
+
+            <div className="fb-nav-section">
+              <div className="nav-group-title">System</div>
+              <nav className="space-y-1">
+                <a
+                  href="/staff/mypage/settings"
+                  onClick={(e) => { e.preventDefault(); handleNavigation('settings'); }}
+                  className={`nav-item ${activeTab === 'settings' ? 'active btn-nav' : ''}`}
+                >
+                  <div className="nav-item-content">
+                    <i className="fa-solid fa-gear nav-icon"></i>
+                    <span>Settings</span>
+                  </div>
+                </a>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="nav-item nav-item-logout"
+                >
+                  <div className="nav-item-content">
+                    <i className="fa-solid fa-right-from-bracket nav-icon"></i>
+                    <span>Logout</span>
+                  </div>
+                </button>
+              </nav>
+            </div>
           </div>
         </aside>
 
-        {/* FULL-WIDTH MANAGEMENT CONTENT (Admin Overview style) */}
-        <main className="mp-manage-main">
+        {/* FULL-WIDTH MANAGEMENT CONTENT */}
+        <main className="mp-manage-main-col">
           <nav className="mp-manage-mobile-tabs" aria-label="Event Management Sections">
-            {managePageItems.map((item) => {
+            {mobileManageTabs.map((item) => {
               const isActive = activeTab === item.key;
               return (
                 <Link

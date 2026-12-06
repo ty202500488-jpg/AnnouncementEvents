@@ -4,7 +4,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import StaffDashboardLayout from '../../assets/components/StaffDashboardLayout';
 import MyPageProfile from './MyPageDashboard/MyPageProfile';
 import { formatPostTimestamp } from '../../utils/dateUtils';
-import { EventPostMeta, EventPostActionBar, EventViewRegistrationsButton, PostAudienceBadge, ExpandablePostText } from '../../assets/components/PortalShellElements';
+import { EventPostMeta, EventPostActionBar, EventViewRegistrationsButton, PostAudienceBadge, ExpandablePostText, PostApprovalNotice, getPostApprovalState } from '../../assets/components/PortalShellElements';
 import EventRegistrationsManagerModal from '../../assets/components/EventRegistrationsManagerModal';
 import '../styles/StaffDashboard.css';
 import '../styles/MyPage.css';
@@ -70,7 +70,7 @@ export default function StaffMyPage() {
         return;
       }
 
-      const response = await fetch('http://localhost:5000/api/my-page-status', {
+      const response = await fetch('/my-page-status', {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -109,7 +109,7 @@ export default function StaffMyPage() {
 
   const fetchPagePosts = async (pageId, token) => {
     try {
-      const res = await fetch(`http://localhost:5000/api/mypage/posts?pageId=${pageId}`, {
+      const res = await fetch(`/mypage/posts?pageId=${pageId}`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (res.ok) {
@@ -153,7 +153,7 @@ export default function StaffMyPage() {
         payload.departmentId = Number(departmentId);
       }
 
-      const response = await fetch('http://localhost:5000/api/create-page', {
+      const response = await fetch('/create-page', {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
@@ -184,7 +184,7 @@ export default function StaffMyPage() {
 
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:5000/api/mypage/update', {
+      const response = await fetch('/mypage/update', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -273,8 +273,8 @@ export default function StaffMyPage() {
       ? (editingPost.event_id || editingPost.id)
       : (editingPost.announcement_id || editingPost.id);
     const editEndpoint = isEvent
-      ? `http://localhost:5000/api/events/${targetId}`
-      : `http://localhost:5000/api/announcements/${targetId}`;
+      ? `/events/${targetId}`
+      : `/announcements/${targetId}`;
     const token = localStorage.getItem('token');
 
     try {
@@ -330,8 +330,8 @@ export default function StaffMyPage() {
       ? (deletingPost.event_id || deletingPost.id)
       : (deletingPost.announcement_id || deletingPost.id);
     const deleteEndpoint = isEventPost
-      ? `http://localhost:5000/api/events/${deleteId}`
-      : `http://localhost:5000/api/announcements/${deleteId}`;
+      ? `/events/${deleteId}`
+      : `/announcements/${deleteId}`;
 
     try {
       const res = await fetch(deleteEndpoint, {
@@ -628,7 +628,9 @@ export default function StaffMyPage() {
                       </div>
                     )}
 
-                    {isEvent && (
+                    <PostApprovalNotice post={post} />
+
+                    {isEvent && !getPostApprovalState(post) && (
                       <EventPostActionBar
                         requiresRegistration={post.requires_registration !== false}
                         registeredCount={currentRegistered}
