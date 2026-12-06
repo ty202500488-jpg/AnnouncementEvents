@@ -98,7 +98,7 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
 
     const token = localStorage.getItem('token');
     if (token) {
-      fetch('/my-page-status', {
+      fetch('/api/my-page-status', {
         headers: { Authorization: `Bearer ${token}` },
       })
         .then((res) => (res.ok ? res.json() : null))

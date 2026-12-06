@@ -97,7 +97,7 @@ export default function MyEvents() {
       const parsedUser = storedUser ? JSON.parse(storedUser) : {};
       const studentId = parsedUser.id || parsedUser.student_id;
 
-      const response = await fetch(`/my-events?student_id=${studentId}`, {
+      const response = await fetch(`/users/my-events?student_id=${studentId}`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -149,7 +149,7 @@ export default function MyEvents() {
       const parsedUser = storedUser ? JSON.parse(storedUser) : {};
       const studentId = parsedUser.id || parsedUser.student_id;
 
-      const response = await fetch(`/events/${eventId}/cancel`, {
+      const response = await fetch(`/users/events/${eventId}/cancel`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -180,7 +180,7 @@ export default function MyEvents() {
     setTogglingPageId(pageId);
     const method = currentFollowState ? 'DELETE' : 'POST';
     try {
-      const response = await fetch(`/pages/${pageId}/follow`, {
+      const response = await fetch(`/api/pages/${pageId}/follow`, {
         method,
         headers: {
           'Content-Type': 'application/json',

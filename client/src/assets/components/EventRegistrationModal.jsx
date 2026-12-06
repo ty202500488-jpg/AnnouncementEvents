@@ -284,7 +284,7 @@ export default function EventRegistrationModal({ event, onClose, onSuccess }) {
 
     (async () => {
       try {
-        const res = await fetch(`/users/events/${eventId}/registration-prefill`, {
+        const res = await fetch(`/api/users/events/${eventId}/registration-prefill`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         const data = await res.json().catch(() => ({}));
@@ -451,7 +451,7 @@ export default function EventRegistrationModal({ event, onClose, onSuccess }) {
 
     setSubmitting(true);
     try {
-      const res = await fetch(`/users/events/${eventId}/register`, {
+      const res = await fetch(`/api/users/events/${eventId}/register`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -7,7 +7,7 @@ import ConfirmationModal from '../../../assets/components/ConfirmationModal';
 import { toLocalDateTimeInputValue } from '../../../utils/attendanceUtils';
 import '../../styles/MyPageAttendance.css';
 
-const API_BASE = '/mypage/attendance';
+const API_BASE = '/api/mypage/attendance';
 
 function formatDisplayDateTime(value) {
   if (!value) return 'Not set';

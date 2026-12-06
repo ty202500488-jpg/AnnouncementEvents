@@ -227,7 +227,7 @@ export default function PageView({ role = 'guest' }) {
       };
 
       // 1. Fetch Page Details
-      const pageRes = await fetch(`/pages/${pageId}`, { headers });
+      const pageRes = await fetch(`/api/pages/${pageId}`, { headers });
       const pageData = await pageRes.json();
 
       if (!pageRes.ok) {
@@ -237,7 +237,7 @@ export default function PageView({ role = 'guest' }) {
       setPage(pageData.page);
 
       // 2. Fetch Page Posts
-      const postsRes = await fetch(`/pages/${pageId}/posts`, { headers });
+      const postsRes = await fetch(`/api/pages/${pageId}/posts`, { headers });
       const postsData = await postsRes.json();
 
       if (postsRes.ok && postsData.posts) {
@@ -269,7 +269,7 @@ export default function PageView({ role = 'guest' }) {
 
     const isCurrentlyFollowed = !!page.is_followed;
     const method = isCurrentlyFollowed ? 'DELETE' : 'POST';
-    const endpoint = `/pages/${pageId}/follow`;
+    const endpoint = `/api/pages/${pageId}/follow`;
 
     try {
       const response = await fetch(endpoint, {
@@ -332,8 +332,8 @@ export default function PageView({ role = 'guest' }) {
     const isEvent = editingPost.post_type === 'event';
     const targetId = editingPost.id || editingPost.post_id;
     const editEndpoint = isEvent
-      ? `/events/${targetId}`
-      : `/announcements/${targetId}`;
+      ? `/api/events/${targetId}`
+      : `/api/announcements/${targetId}`;
 
     try {
       const bodyData = isEvent
@@ -392,8 +392,8 @@ export default function PageView({ role = 'guest' }) {
     const isEvent = deletingPost.post_type === 'event';
     const deleteId = deletingPost.id || deletingPost.post_id;
     const deleteEndpoint = isEvent
-      ? `/events/${deleteId}`
-      : `/announcements/${deleteId}`;
+      ? `/api/events/${deleteId}`
+      : `/api/announcements/${deleteId}`;
 
     try {
       const res = await fetch(deleteEndpoint, {
@@ -433,7 +433,7 @@ export default function PageView({ role = 'guest' }) {
 
     setRegisteringEventId(eventId);
     try {
-      const response = await fetch(`/users/events/${eventId}/cancel`, {
+      const response = await fetch(`/api/users/events/${eventId}/cancel`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',

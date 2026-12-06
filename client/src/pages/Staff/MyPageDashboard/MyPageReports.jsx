@@ -96,7 +96,7 @@ export default function MyPageReports({ onSwitchToStaffDashboard }) {
     setLoading(true);
     setErrorMessage('');
     try {
-      const res = await fetch('/mypage/registrations/events', {
+      const res = await fetch('/api/mypage/registrations/events', {
         headers: getAuthHeaders(),
       });
       if (!res.ok) throw new Error('Failed to load page events.');
@@ -126,10 +126,10 @@ export default function MyPageReports({ onSwitchToStaffDashboard }) {
     try {
       const [regRes, attRes] = await Promise.all([
         fetch(
-          `/mypage/registrations/events/${eventId}/students?page=1&limit=500`,
+          `/api/mypage/registrations/events/${eventId}/students?page=1&limit=500`,
           { headers: getAuthHeaders() }
         ),
-        fetch(`/mypage/attendance/events/${eventId}`, {
+        fetch(`/api/mypage/attendance/events/${eventId}`, {
           headers: getAuthHeaders(),
         }),
       ]);
@@ -288,14 +288,14 @@ export default function MyPageReports({ onSwitchToStaffDashboard }) {
 
       if (reportId === 'registrations') {
         const res = await fetch(
-          `/mypage/registrations/events/${targetEventId}/students?page=1&limit=500`,
+          `/api/mypage/registrations/events/${targetEventId}/students?page=1&limit=500`,
           { headers: getAuthHeaders() }
         );
         const data = res.ok ? await res.json() : { registrations: [] };
         downloadCsvFromRows('registrations', data.registrations || [], ev?.title || '');
       } else {
         const res = await fetch(
-          `/mypage/attendance/events/${targetEventId}`,
+          `/api/mypage/attendance/events/${targetEventId}`,
           { headers: getAuthHeaders() }
         );
         const data = res.ok ? await res.json() : { records: [] };

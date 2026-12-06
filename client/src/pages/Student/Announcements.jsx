@@ -76,7 +76,7 @@ export default function Announcements() {
   useEffect(() => {
     const fetchAnnouncements = async () => {
       try {
-        const response = await fetch('/dashboard-data', {
+        const response = await fetch('/users/dashboard-data', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -101,7 +101,7 @@ export default function Announcements() {
     if (!pageId || !token) return;
     const method = currentFollowState ? 'DELETE' : 'POST';
     try {
-      const response = await fetch(`/pages/${pageId}/follow`, {
+      const response = await fetch(`/api/pages/${pageId}/follow`, {
         method,
         headers: {
           'Content-Type': 'application/json',

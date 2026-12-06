@@ -1308,8 +1308,8 @@ export async function toggleEventRegistrationRequest(eventId, isAlreadyRegistere
 
   const method = isAlreadyRegistered ? 'DELETE' : 'POST';
   const endpoint = isAlreadyRegistered
-    ? `/users/events/${eventId}/cancel`
-    : `/users/events/${eventId}/register`;
+    ? `/api/users/events/${eventId}/cancel`
+    : `/api/users/events/${eventId}/register`;
 
   const response = await fetch(endpoint, {
     method,
@@ -2255,8 +2255,8 @@ export async function updatePostRequest(post, { title, content, audience }) {
   }
   const { isEvent, id } = resolvePostKindAndId(post);
   const endpoint = isEvent
-    ? `/events/${id}`
-    : `/announcements/${id}`;
+    ? `/api/events/${id}`
+    : `/api/announcements/${id}`;
   const body = isEvent
     ? { event_title: title, event_description: content, ...(audience ? { audience } : {}) }
     : { title, content, ...(audience ? { audience } : {}) };
@@ -2283,8 +2283,8 @@ export async function deletePostRequest(post) {
   }
   const { isEvent, id } = resolvePostKindAndId(post);
   const endpoint = isEvent
-    ? `/events/${id}`
-    : `/announcements/${id}`;
+    ? `/api/events/${id}`
+    : `/api/announcements/${id}`;
 
   const res = await fetch(endpoint, {
     method: 'DELETE',

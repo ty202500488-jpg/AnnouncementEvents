@@ -27,7 +27,7 @@ export default function ConfirmEmail() {
     let redirectTimer;
     const verifyEmail = async () => {
       try {
-        const response = await fetch(`/users/confirm-email?token=${token}`);
+        const response = await fetch(`/api/users/confirm-email?token=${token}`);
         const data = await response.json();
 
         if (response.ok) {
