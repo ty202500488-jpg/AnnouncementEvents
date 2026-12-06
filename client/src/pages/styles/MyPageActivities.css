@@ -554,18 +554,19 @@
 }
 
 .mpa-detail-btn {
+  width: 34px;
+  height: 34px;
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.42rem 0.8rem;
+  justify-content: center;
+  padding: 0;
   border-radius: 8px;
   border: 1px solid #cbd5e1;
   background-color: #ffffff;
   color: #1e293b;
-  font-size: 0.78rem;
-  font-weight: 700;
+  font-size: 0.85rem;
   cursor: pointer;
-  white-space: nowrap;
+  flex-shrink: 0;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
@@ -861,12 +862,7 @@
   }
 
   .mpa-item-actions {
-    width: 100%;
-  }
-
-  .mpa-detail-btn {
-    width: 100%;
-    justify-content: center;
+    align-self: flex-end;
   }
 
   .mpa-detail-grid {
