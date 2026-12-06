@@ -193,7 +193,6 @@ export function getNotificationToneStyle(notif) {
   return {
     backgroundColor: notif?.is_read ? colors.read : colors.unread,
     border: `1px solid ${colors.border}`,
-    borderLeft: `4px solid ${colors.accent}`,
   };
 }
 

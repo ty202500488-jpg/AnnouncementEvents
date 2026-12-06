@@ -76,15 +76,15 @@
 }
 
 /* Color indicators: red = admin removal/rejection, green = approval, blue = general/post updates */
-.notif-item-card.tone-red { border-left: 4px solid #dc2626; border-color: #fecaca; border-left-color: #dc2626; }
+.notif-item-card.tone-red { border-color: #fecaca; }
 .notif-item-card.tone-red.unread { background-color: #fee2e2; }
 .notif-item-card.tone-red.read { background-color: #fef2f2; }
 
-.notif-item-card.tone-green { border-left: 4px solid #16a34a; border-color: #bbf7d0; border-left-color: #16a34a; }
+.notif-item-card.tone-green { border-color: #bbf7d0; }
 .notif-item-card.tone-green.unread { background-color: #dcfce7; }
 .notif-item-card.tone-green.read { background-color: #f0fdf4; }
 
-.notif-item-card.tone-blue { border-left: 4px solid #2563eb; border-color: #bfdbfe; border-left-color: #2563eb; }
+.notif-item-card.tone-blue { border-color: #bfdbfe; }
 .notif-item-card.tone-blue.unread { background-color: #dbeafe; }
 .notif-item-card.tone-blue.read { background-color: #eff6ff; }
 

@@ -270,9 +270,10 @@ export default function MyPageActivities({ onSwitchToStaffDashboard }) {
             type="button"
             className="mpa-detail-btn"
             onClick={() => setSelectedPost(item)}
+            title="View details"
+            aria-label="View details"
           >
             <i className="fa-solid fa-eye" aria-hidden="true"></i>
-            <span>View Details</span>
           </button>
         </div>
       </div>
