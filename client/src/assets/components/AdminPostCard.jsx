@@ -76,7 +76,7 @@ export default function AdminPostCard({
           onClick={(e) => {
             if (!item.page_id) return;
             e.stopPropagation();
-            navigate(`/page/${item.page_id}`);
+            navigate(`/admin/page/${item.page_id}`);
           }}
           title={item.page_id ? `View ${deptName} page` : undefined}
         >

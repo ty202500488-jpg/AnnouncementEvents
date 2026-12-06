@@ -257,6 +257,9 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
       case 'activities':
         navigate('/staff/mypage/activities');
         break;
+      case 'reports':
+        navigate('/staff/mypage/reports');
+        break;
       case 'following':
         navigate('/staff/mypage/following');
         break;
@@ -476,6 +479,16 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
                   <div className="nav-item-content">
                     <i className="fa-solid fa-clock-rotate-left nav-icon"></i>
                     <span>Activities</span>
+                  </div>
+                </a>
+                <a 
+                  href="/staff/mypage/reports" 
+                  onClick={(e) => { e.preventDefault(); handleNavigation('reports'); }}
+                  className={`nav-item ${activeTab === 'reports' ? 'active btn-nav' : ''}`}
+                >
+                  <div className="nav-item-content">
+                    <i className="fa-solid fa-chart-column nav-icon"></i>
+                    <span>Reports</span>
                   </div>
                 </a>
                 <a 

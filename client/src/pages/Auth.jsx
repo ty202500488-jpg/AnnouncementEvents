@@ -4,6 +4,7 @@ import { Calendar, Megaphone, Bell } from 'lucide-react';
 import wmsuLogo from '../assets/images/wmsu-logo.png';
 import campusPhoto from '../assets/images/wmsu-login-campus.jpg';
 import LegalModal from '../assets/components/LegalModal';
+import { getDashboardPathForRole } from '../utils/authRole';
 import '../pages/styles/Auth.css';
 import revealStyles from '../styles/DashboardReveal.module.css';
 
@@ -158,6 +159,8 @@ export default function Auth() {
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [showRegPassword, setShowRegPassword] = useState(false);
   const [showRegConfirmPassword, setShowRegConfirmPassword] = useState(false);
+  const [showForgotNewPassword, setShowForgotNewPassword] = useState(false);
+  const [showForgotConfirmPassword, setShowForgotConfirmPassword] = useState(false);
   const [legalModalDoc, setLegalModalDoc] = useState(null); // null | 'terms' | 'privacy'
 
   const [modalConfig, setModalConfig] = useState({
@@ -232,7 +235,7 @@ export default function Auth() {
 
   const [forgotModal, setForgotModal] = useState({
     isOpen: false,
-    step: 'request', // 'request' | 'verify'
+    step: 'request', // 'request' | 'otp' | 'password'
     email: '',
     otp: '',
     newPassword: '',
@@ -241,9 +244,11 @@ export default function Auth() {
     error: '',
     success: ''
   });
+  const forgotOtpInputRefs = useRef([]);
 
   const openForgotModal = (e) => {
     if (e) e.preventDefault();
+    setInlineNotice(null);
     setForgotModal({
       isOpen: true,
       step: 'request',
@@ -255,10 +260,12 @@ export default function Auth() {
       error: '',
       success: ''
     });
+    setActiveTab('forgot');
   };
 
   const closeForgotModal = () => {
     setForgotModal((prev) => ({ ...prev, isOpen: false, submitting: false, error: '', success: '' }));
+    setActiveTab('login');
   };
 
   const handleForgotRequestSubmit = async (e) => {
@@ -266,6 +273,13 @@ export default function Auth() {
     const email = forgotModal.email.trim().toLowerCase();
     if (!email) {
       setForgotModal((prev) => ({ ...prev, error: 'Please enter your WMSU email address.' }));
+      return;
+    }
+    if (!/^[^\s@]+@wmsu\.edu\.ph$/.test(email)) {
+      setForgotModal((prev) => ({
+        ...prev,
+        error: 'Please enter your official WMSU school email address (@wmsu.edu.ph).'
+      }));
       return;
     }
     setForgotModal((prev) => ({ ...prev, submitting: true, error: '', success: '' }));
@@ -280,7 +294,7 @@ export default function Auth() {
         setForgotModal((prev) => ({
           ...prev,
           submitting: false,
-          step: 'verify',
+          step: 'otp',
           success: data.message || 'If an account exists, a 6-digit recovery OTP has been sent to your email.'
         }));
       } else {
@@ -295,6 +309,47 @@ export default function Auth() {
         ...prev,
         submitting: false,
         error: 'Network error while requesting password reset.'
+      }));
+    }
+  };
+
+  const handleForgotVerifyOtp = async () => {
+    const cleanOtp = forgotModal.otp.replace(/\D/g, '').trim();
+    if (cleanOtp.length !== 6) {
+      setForgotModal((prev) => ({ ...prev, error: 'Please enter the 6-digit OTP code.' }));
+      return;
+    }
+    setForgotModal((prev) => ({ ...prev, submitting: true, error: '', success: '' }));
+    try {
+      const res = await fetch('/api/users/verify-reset-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: forgotModal.email.trim().toLowerCase(),
+          otp: cleanOtp
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.valid) {
+        setForgotModal((prev) => ({
+          ...prev,
+          submitting: false,
+          step: 'password',
+          error: '',
+          success: ''
+        }));
+      } else {
+        setForgotModal((prev) => ({
+          ...prev,
+          submitting: false,
+          error: data.message || 'Invalid or expired password reset code.'
+        }));
+      }
+    } catch (_) {
+      setForgotModal((prev) => ({
+        ...prev,
+        submitting: false,
+        error: 'Network error while verifying reset code.'
       }));
     }
   };
@@ -322,7 +377,8 @@ export default function Auth() {
         body: JSON.stringify({
           email: forgotModal.email.trim().toLowerCase(),
           otp: cleanOtp,
-          newPassword: forgotModal.newPassword
+          newPassword: forgotModal.newPassword,
+          confirmPassword: forgotModal.confirmPassword
         })
       });
       const data = await res.json().catch(() => ({}));
@@ -626,20 +682,10 @@ export default function Auth() {
         localStorage.setItem('token', data.token);
         localStorage.setItem('user', JSON.stringify(data.user));
         
-        const roleName = data.user?.role_name?.toLowerCase() || '';
-        const role = Number(
-          data.user?.role_id ?? 
-          data.user?.user_roles ?? 
-          data.user?.role ?? 
-          3
+        const targetPath = getDashboardPathForRole(
+          data.user?.role_name || data.user?.role,
+          data.user?.role_id ?? data.user?.user_roles ?? 3
         );
-
-        let targetPath = '/student/dashboard';
-        if (roleName === 'admin' || role === 1) {
-          targetPath = '/admin/dashboard';
-        } else if (roleName === 'staff' || role === 2) {
-          targetPath = '/staff/dashboard';
-        }
 
         const prefersReducedMotion =
           typeof window !== 'undefined' &&
@@ -1031,11 +1077,66 @@ export default function Auth() {
               <div className={`login-card ${loginPhase === 'exiting' ? revealStyles.loginCardExit : ''}`}>
                 <div className={`login-header ${activeTab === 'register' && regStep === 'awaiting_confirmation' ? 'is-otp-step' : ''}`}>
                   <h2 className="shimmer-glow-text">
-                    {activeTab === 'login' ? 'Welcome Back' : 'Create Account'}
+                    {activeTab === 'login'
+                      ? 'Welcome Back'
+                      : activeTab === 'forgot'
+                        ? 'Account Recovery'
+                        : 'Create Account'}
                   </h2>
                   {activeTab === 'login' && (
                     <p><span>Sign in to continue</span></p>
                   )}
+
+                  {activeTab === 'forgot' && (() => {
+                    const recoverySteps = [
+                      { step: 1, key: 'request', label: 'Verify Email' },
+                      { step: 2, key: 'otp', label: 'Enter OTP Code' },
+                      { step: 3, key: 'password', label: 'New Password' }
+                    ];
+                    const currentRecoveryNum =
+                      forgotModal.step === 'password' ? 3 : forgotModal.step === 'otp' ? 2 : 1;
+                    const currentRecoveryLabel =
+                      recoverySteps.find((s) => s.step === currentRecoveryNum)?.label || 'Verify Email';
+
+                    return (
+                      <div className="reg-stepper-wrap" aria-label="Account Recovery Progress">
+                        <div className="reg-stepper-track">
+                          {recoverySteps.map((s, idx) => {
+                            const isDone = s.step < currentRecoveryNum;
+                            const isActive = s.step === currentRecoveryNum;
+                            const connectorDone = s.step < currentRecoveryNum;
+                            const connectorPartial = s.step === currentRecoveryNum;
+
+                            return (
+                              <Fragment key={s.step}>
+                                <div
+                                  className={`reg-step-circle ${isDone ? 'is-done' : ''} ${isActive ? 'is-active' : ''}`}
+                                  aria-current={isActive ? 'step' : undefined}
+                                  title={s.label}
+                                >
+                                  {s.step === 3 ? (
+                                    <i className="fa-solid fa-check" aria-hidden="true"></i>
+                                  ) : (
+                                    s.step
+                                  )}
+                                </div>
+                                {idx < recoverySteps.length - 1 && (
+                                  <div className="reg-step-connector" aria-hidden="true">
+                                    <div
+                                      className={`reg-step-connector-fill ${connectorDone ? 'is-full' : connectorPartial ? 'is-half' : ''}`}
+                                    />
+                                  </div>
+                                )}
+                              </Fragment>
+                            );
+                          })}
+                        </div>
+                        <div className="reg-stepper-caption">
+                          <span>Step {currentRecoveryNum} of {recoverySteps.length} &middot; <strong>{currentRecoveryLabel}</strong></span>
+                        </div>
+                      </div>
+                    );
+                  })()}
 
               {activeTab === 'register' && regStep !== 'awaiting_confirmation' && (() => {
                 const steps = [
@@ -1515,6 +1616,194 @@ export default function Auth() {
               )}
             </form>
 
+            {/* Forgot Password Inline Flow (replaces modal) */}
+            {activeTab === 'forgot' && (
+              <div className="auth-form active">
+                {forgotModal.error && (
+                  <div className="auth-inline-notice is-error" role="alert">
+                    <i className="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+                    <div className="auth-inline-notice-copy">
+                      <span>{forgotModal.error}</span>
+                    </div>
+                  </div>
+                )}
+                {forgotModal.success && (
+                  <div className="auth-inline-notice is-success" role="status">
+                    <i className="fa-solid fa-circle-check" aria-hidden="true"></i>
+                    <div className="auth-inline-notice-copy">
+                      <span>{forgotModal.success}</span>
+                    </div>
+                  </div>
+                )}
+
+                {forgotModal.step === 'request' && (
+                  <form onSubmit={handleForgotRequestSubmit} className="auth-form active">
+                    <div className="form-group">
+                      <label className="form-label">WMSU Email <span className="required-star">*</span></label>
+                      <div className="input-container">
+                        <input
+                          type="email"
+                          placeholder="Enter your WMSU email"
+                          value={forgotModal.email}
+                          onChange={(e) => setForgotModal((prev) => ({ ...prev, email: e.target.value, error: '' }))}
+                          required
+                        />
+                      </div>
+                    </div>
+                    <button
+                      type="submit"
+                      className="btn-auth-submit btn-block"
+                      disabled={forgotModal.submitting}
+                    >
+                      {forgotModal.submitting ? 'Sending Recovery Code...' : 'Send Recovery OTP'}
+                    </button>
+                  </form>
+                )}
+
+                {forgotModal.step === 'otp' && (
+                  <div className="reg-step-panel">
+                    <p className="otp-subtitle" style={{ margin: '0 auto', textAlign: 'center' }}>
+                      Enter the 6-digit recovery code sent to{' '}
+                      <strong>{forgotModal.email.trim().toLowerCase()}</strong>
+                    </p>
+
+                    <div
+                      className="otp-boxes-row"
+                      style={{ margin: '0.25rem auto' }}
+                      role="group"
+                      aria-label="6-digit recovery OTP code"
+                      onPaste={(e) => {
+                        const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+                        if (pasted) {
+                          e.preventDefault();
+                          setForgotModal((prev) => ({ ...prev, otp: pasted, error: '' }));
+                          const focusIdx = Math.min(pasted.length, 5);
+                          forgotOtpInputRefs.current[focusIdx]?.focus();
+                        }
+                      }}
+                    >
+                      {Array.from({ length: 6 }).map((_, idx) => {
+                        const digit = forgotModal.otp[idx] || '';
+                        return (
+                          <input
+                            key={idx}
+                            ref={(el) => { forgotOtpInputRefs.current[idx] = el; }}
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={1}
+                            aria-label={`Recovery OTP digit ${idx + 1}`}
+                            className={`otp-digit-box ${digit ? 'is-filled' : ''}`}
+                            value={digit}
+                            onChange={(e) => {
+                              const val = e.target.value.replace(/\D/g, '').slice(-1);
+                              const chars = forgotModal.otp.padEnd(6, ' ').split('');
+                              chars[idx] = val || ' ';
+                              const nextOtp = chars.join('').replace(/\s+/g, '');
+                              setForgotModal((prev) => ({ ...prev, otp: nextOtp, error: '' }));
+                              if (val && idx < 5) {
+                                forgotOtpInputRefs.current[idx + 1]?.focus();
+                              }
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Backspace' && !digit && idx > 0) {
+                                e.preventDefault();
+                                const chars = forgotModal.otp.padEnd(6, ' ').split('');
+                                chars[idx - 1] = ' ';
+                                setForgotModal((prev) => ({ ...prev, otp: chars.join('').replace(/\s+/g, ''), error: '' }));
+                                forgotOtpInputRefs.current[idx - 1]?.focus();
+                              } else if (e.key === 'ArrowLeft' && idx > 0) {
+                                forgotOtpInputRefs.current[idx - 1]?.focus();
+                              } else if (e.key === 'ArrowRight' && idx < 5) {
+                                forgotOtpInputRefs.current[idx + 1]?.focus();
+                              }
+                            }}
+                          />
+                        );
+                      })}
+                    </div>
+
+                    <div className="step-actions-row">
+                      <button
+                        type="button"
+                        className="btn-auth-secondary"
+                        onClick={() => setForgotModal((prev) => ({ ...prev, step: 'request', error: '', success: '' }))}
+                      >
+                        Back
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-auth-submit"
+                        disabled={forgotModal.submitting}
+                        onClick={handleForgotVerifyOtp}
+                      >
+                        {forgotModal.submitting ? 'Verifying...' : 'Verify OTP'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {forgotModal.step === 'password' && (
+                  <form onSubmit={handleForgotResetSubmit} className="auth-form active">
+                    <div className="form-group">
+                      <label className="form-label">New Password <span className="required-star">*</span></label>
+                      <div className="input-container password-container">
+                        <input
+                          type={showForgotNewPassword ? 'text' : 'password'}
+                          placeholder="Min. 8 characters"
+                          value={forgotModal.newPassword}
+                          onChange={(e) => setForgotModal((prev) => ({ ...prev, newPassword: e.target.value, error: '' }))}
+                          required
+                        />
+                        <button
+                          type="button"
+                          className={`toggle-password-btn ${showForgotNewPassword ? 'visible' : ''}`}
+                          onClick={() => setShowForgotNewPassword(!showForgotNewPassword)}
+                          aria-label={showForgotNewPassword ? 'Hide password' : 'Show password'}
+                        >
+                          <svg className="eye-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                          <svg className="eye-off-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Confirm New Password <span className="required-star">*</span></label>
+                      <div className="input-container password-container">
+                        <input
+                          type={showForgotConfirmPassword ? 'text' : 'password'}
+                          placeholder="Confirm new password"
+                          value={forgotModal.confirmPassword}
+                          onChange={(e) => setForgotModal((prev) => ({ ...prev, confirmPassword: e.target.value, error: '' }))}
+                          required
+                        />
+                        <button
+                          type="button"
+                          className={`toggle-password-btn ${showForgotConfirmPassword ? 'visible' : ''}`}
+                          onClick={() => setShowForgotConfirmPassword(!showForgotConfirmPassword)}
+                          aria-label={showForgotConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                        >
+                          <svg className="eye-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                          <svg className="eye-off-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div className="step-actions-row">
+                      <button
+                        type="button"
+                        className="btn-auth-secondary"
+                        onClick={() => setForgotModal((prev) => ({ ...prev, step: 'otp', error: '', success: '' }))}
+                        disabled={forgotModal.submitting}
+                      >
+                        Back
+                      </button>
+                      <button type="submit" className="btn-auth-submit" disabled={forgotModal.submitting}>
+                        {forgotModal.submitting ? 'Resetting...' : 'Reset Password'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            )}
+
             <div className="login-footer">
               {activeTab === 'login' ? (
                 <>
@@ -1532,6 +1821,17 @@ export default function Auth() {
                     <a href="#forgot" className="auth-footer-link" onClick={openForgotModal}>Forgot Password?</a>
                   </div>
                 </>
+              ) : activeTab === 'forgot' ? (
+                <div className="auth-switch-divider">
+                  <button
+                    type="button"
+                    className="auth-switch-inline-btn"
+                    onClick={closeForgotModal}
+                  >
+                    <span>REMEMBERED YOUR PASSWORD?</span>
+                    <strong>SIGN IN</strong>
+                  </button>
+                </div>
               ) : regStep !== 'awaiting_confirmation' ? (
                 <div className="auth-switch-divider">
                   <button
@@ -1573,107 +1873,6 @@ export default function Auth() {
           </div>
         </main>
       </div>
-
-      {/* Forgot Password OTP Recovery Modal */}
-      {forgotModal.isOpen && (
-        <div className="auth-modal-backdrop" onClick={closeForgotModal}>
-          <div className="auth-modal-card auth-recovery-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '420px', textAlign: 'left' }}>
-            <h3 className="auth-modal-title" style={{ textAlign: 'center', marginBottom: '0.5rem' }}>
-              {forgotModal.step === 'request' ? 'Account Recovery' : 'Verify Recovery Code'}
-            </h3>
-            <p className="auth-modal-message" style={{ textAlign: 'center', marginBottom: '1rem' }}>
-              {forgotModal.step === 'request'
-                ? 'Enter your institutional WMSU email address to receive a 6-digit password reset code.'
-                : `Enter the 6-digit code sent to ${forgotModal.email} and choose a new password.`}
-            </p>
-
-            {forgotModal.error && (
-              <div className="auth-inline-notice is-error" style={{ marginBottom: '0.75rem' }}>
-                <span>{forgotModal.error}</span>
-              </div>
-            )}
-            {forgotModal.success && (
-              <div className="auth-inline-notice is-success" style={{ marginBottom: '0.75rem' }}>
-                <span>{forgotModal.success}</span>
-              </div>
-            )}
-
-            {forgotModal.step === 'request' ? (
-              <form onSubmit={handleForgotRequestSubmit}>
-                <div className="form-group" style={{ marginBottom: '1rem' }}>
-                  <label className="form-label">WMSU Email</label>
-                  <div className="input-container">
-                    <input
-                      type="email"
-                      placeholder="username@wmsu.edu.ph"
-                      value={forgotModal.email}
-                      onChange={(e) => setForgotModal((prev) => ({ ...prev, email: e.target.value, error: '' }))}
-                      required
-                    />
-                  </div>
-                </div>
-                <div className="step-actions-row">
-                  <button type="button" className="btn-auth-secondary" onClick={closeForgotModal} disabled={forgotModal.submitting}>
-                    Cancel
-                  </button>
-                  <button type="submit" className="btn-auth-submit" disabled={forgotModal.submitting}>
-                    {forgotModal.submitting ? 'Sending...' : 'Send Recovery OTP'}
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <form onSubmit={handleForgotResetSubmit}>
-                <div className="form-group" style={{ marginBottom: '0.75rem' }}>
-                  <label className="form-label">6-Digit OTP Code</label>
-                  <div className="input-container">
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={6}
-                      placeholder="000000"
-                      value={forgotModal.otp}
-                      onChange={(e) => setForgotModal((prev) => ({ ...prev, otp: e.target.value.replace(/\D/g, '').slice(0, 6), error: '' }))}
-                      required
-                    />
-                  </div>
-                </div>
-                <div className="form-group" style={{ marginBottom: '0.75rem' }}>
-                  <label className="form-label">New Password (min. 8 characters)</label>
-                  <div className="input-container">
-                    <input
-                      type="password"
-                      placeholder="••••••••"
-                      value={forgotModal.newPassword}
-                      onChange={(e) => setForgotModal((prev) => ({ ...prev, newPassword: e.target.value, error: '' }))}
-                      required
-                    />
-                  </div>
-                </div>
-                <div className="form-group" style={{ marginBottom: '1rem' }}>
-                  <label className="form-label">Confirm New Password</label>
-                  <div className="input-container">
-                    <input
-                      type="password"
-                      placeholder="••••••••"
-                      value={forgotModal.confirmPassword}
-                      onChange={(e) => setForgotModal((prev) => ({ ...prev, confirmPassword: e.target.value, error: '' }))}
-                      required
-                    />
-                  </div>
-                </div>
-                <div className="step-actions-row">
-                  <button type="button" className="btn-auth-secondary" onClick={closeForgotModal} disabled={forgotModal.submitting}>
-                    Cancel
-                  </button>
-                  <button type="submit" className="btn-auth-submit" disabled={forgotModal.submitting}>
-                    {forgotModal.submitting ? 'Resetting...' : 'Reset Password'}
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
 
       {/* Pre-Login Correction Resubmit Modal (Admin requested updated COR & ID) */}
       {resubmitModal.isOpen && (

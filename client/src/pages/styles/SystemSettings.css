@@ -442,6 +442,147 @@
   color: #0f172a;
 }
 
+/* School Year Details & History Modal Layout */
+.sy-details-modal-card {
+  max-width: 720px;
+  width: 94vw;
+}
+
+.sy-details-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.sy-details-error {
+  padding: 0.65rem 0.85rem;
+  border-radius: 8px;
+  background: #fff1f2;
+  color: #9f1239;
+  font-size: 0.82rem;
+}
+
+.sy-details-meta-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 0.75fr 1fr;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  background: #f8fafc;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  font-size: 0.82rem;
+}
+
+.sy-details-meta-label {
+  color: #64748b;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.sy-details-meta-value {
+  font-weight: 700;
+  color: #0f172a;
+  margin-top: 0.18rem;
+  white-space: nowrap;
+}
+
+.sy-details-meta-value.is-active {
+  color: #047857;
+}
+
+.sy-details-meta-value.is-completed {
+  color: #881337;
+}
+
+.sy-details-meta-value.is-muted {
+  font-weight: 600;
+  color: #334155;
+}
+
+.sy-details-loading {
+  text-align: center;
+  padding: 1rem;
+  color: #64748b;
+  font-size: 0.84rem;
+}
+
+.sy-details-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.sy-details-metric-card {
+  padding: 0.75rem 0.65rem;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.35rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.sy-details-metric-card:hover {
+  border-color: rgba(136, 19, 55, 0.35);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
+  transform: translateY(-1px);
+}
+
+.sy-details-metric-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  font-size: 0.69rem;
+  color: #64748b;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sy-details-metric-label i {
+  color: #881337;
+  font-size: 0.72rem;
+  flex-shrink: 0;
+}
+
+.sy-details-metric-value {
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.1;
+}
+
+.sy-details-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+.sy-details-note i {
+  margin-top: 0.15rem;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .sy-details-meta-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .sy-details-metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 1280px) {
   .system-settings-page .desktop-category-list {
     display: flex;

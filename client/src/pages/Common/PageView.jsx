@@ -8,6 +8,7 @@ import EventRegistrationsManagerModal from '../../assets/components/EventRegistr
 import { formatPostTimestamp } from '../../utils/dateUtils';
 import { usePortalSearch } from '../../utils/usePortalSearch';
 import { performSecureLogout } from '../../assets/components/ProtectedRoute';
+import { getDashboardPathForRole, normalizeRole } from '../../utils/authRole';
 
 export default function PageView({ role = 'guest' }) {
   const { pageId } = useParams();
@@ -34,17 +35,61 @@ export default function PageView({ role = 'guest' }) {
   const [deletingPost, setDeletingPost] = useState(null);
 
   const token = localStorage.getItem('token');
-  let parsedUser = null;
-  try {
-    const rawUser = localStorage.getItem('user');
-    parsedUser = rawUser ? JSON.parse(rawUser) : null;
-  } catch {
-    parsedUser = null;
-  }
-  const userRole = String(parsedUser?.role_name || parsedUser?.role || role || 'guest').toLowerCase();
+  const [verifiedUser, setVerifiedUser] = useState(() => {
+    try {
+      const rawUser = localStorage.getItem('user');
+      return rawUser ? JSON.parse(rawUser) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  // Always verify authoritative user identity & role from backend when authenticated
+  // so clicking the navbar logo never misroutes Admin to Staff/Student dashboards.
+  useEffect(() => {
+    if (!token) {
+      setVerifiedUser(null);
+      return;
+    }
+    let cancelled = false;
+    fetch('/api/users/me', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.user) return;
+        const authoritativeRole = normalizeRole(
+          data.user.role_name || data.user.role,
+          data.user.role_id
+        );
+        const synced = {
+          ...data.user,
+          id: data.user.user_id || data.user.id,
+          user_id: data.user.user_id || data.user.id,
+          role: authoritativeRole,
+          role_name: authoritativeRole,
+        };
+        setVerifiedUser(synced);
+        try {
+          localStorage.setItem('user', JSON.stringify(synced));
+        } catch {
+          // Ignore storage quota errors
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  const parsedUser = verifiedUser;
+  const userRole = token
+    ? (normalizeRole(parsedUser?.role_name || parsedUser?.role, parsedUser?.role_id) || normalizeRole(role) || 'guest')
+    : 'guest';
   const isAdmin = userRole === 'admin';
   const isStaff = userRole === 'staff';
-  const homeHref = token ? (isAdmin ? '/admin/dashboard' : isStaff ? '/staff/dashboard' : '/student/dashboard') : '/';
+  const homeHref = token ? getDashboardPathForRole(userRole) : '/';
   const profileTitle = parsedUser
     ? `${parsedUser.first_name || ''} ${parsedUser.last_name || ''}`.trim() || 'Campus Member'
     : 'Guest Viewer';
@@ -64,7 +109,7 @@ export default function PageView({ role = 'guest' }) {
     handleSearchChange,
     handleToggleFilter,
     handleSelectSearchResult,
-  } = usePortalSearch(token ? (isAdmin ? 'admin' : (isStaff ? 'staff' : 'student')) : 'guest');
+  } = usePortalSearch(token ? (isAdmin ? 'admin' : isStaff ? 'staff' : 'student') : 'guest');
 
   const [showProfileDropdown, setShowProfileDropdown] = useState(false);
   const profileDropdownRef = useRef(null);

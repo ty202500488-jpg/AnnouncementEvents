@@ -1,242 +1,320 @@
 const nodemailer = require('nodemailer');
 
-const transporter = nodemailer.createTransport({
-    service: 'gmail',
+let cachedTransporter = null;
+let cachedConfigKey = null;
+
+class EmailDeliveryError extends Error {
+  constructor(message, code = 'EMAIL_DELIVERY_FAILED') {
+    super(message);
+    this.name = 'EmailDeliveryError';
+    this.code = code;
+  }
+}
+
+function isDevFallbackEnabled() {
+  return (
+    process.env.NODE_ENV !== 'production' &&
+    String(process.env.ENABLE_DEV_EMAIL_FALLBACK || '').toLowerCase() === 'true'
+  );
+}
+
+/**
+ * Resolves SMTP configuration from standard SMTP_* environment variables,
+ * with backward-compatible fallback to legacy EMAIL_USER / EMAIL_PASS (Gmail SMTP).
+ * Never returns raw secrets in status helpers.
+ */
+function resolveSmtpConfig() {
+  const user = String(process.env.SMTP_USER || process.env.EMAIL_USER || '').trim();
+  const pass = String(process.env.SMTP_PASS || process.env.EMAIL_PASS || '').trim();
+  const explicitHost = String(process.env.SMTP_HOST || '').trim();
+  const host = explicitHost || (user ? 'smtp.gmail.com' : '');
+  const rawPort = Number(process.env.SMTP_PORT || '');
+  const port = Number.isFinite(rawPort) && rawPort > 0 ? rawPort : 465;
+
+  const rawSecure = process.env.SMTP_SECURE;
+  const secure =
+    rawSecure !== undefined && String(rawSecure).trim() !== ''
+      ? String(rawSecure).trim().toLowerCase() === 'true'
+      : port === 465;
+
+  const explicitFrom = String(process.env.EMAIL_FROM || '').trim();
+  const from = explicitFrom || (user ? `"CRIMSON - WMSU Campus Portal" <${user}>` : '');
+
+  const configured = Boolean(host && user && pass);
+  const transportMode = explicitHost ? 'smtp' : configured ? 'gmail_smtp' : 'unconfigured';
+
+  return {
+    configured,
+    transportMode,
+    host,
+    port,
+    secure,
+    user,
+    pass,
+    from,
+  };
+}
+
+/**
+ * Safe diagnostic snapshot for startup logs or health checks.
+ * Never exposes credentials or passwords.
+ */
+function getEmailConfigStatus() {
+  const cfg = resolveSmtpConfig();
+  return {
+    configured: cfg.configured,
+    transportMode: cfg.transportMode,
+    host: cfg.host || null,
+    port: cfg.port,
+    secure: cfg.secure,
+    hasUser: Boolean(cfg.user),
+    hasFrom: Boolean(cfg.from),
+    devFallbackEnabled: isDevFallbackEnabled(),
+  };
+}
+
+function resetTransporterCache() {
+  cachedTransporter = null;
+  cachedConfigKey = null;
+}
+
+function getTransporter() {
+  const cfg = resolveSmtpConfig();
+  if (!cfg.configured) {
+    return null;
+  }
+
+  const configKey = `${cfg.host}|${cfg.port}|${cfg.secure}|${cfg.user}|${cfg.pass.length}`;
+  if (cachedTransporter && cachedConfigKey === configKey) {
+    return cachedTransporter;
+  }
+
+  cachedTransporter = nodemailer.createTransport({
+    host: cfg.host,
+    port: cfg.port,
+    secure: cfg.secure,
     auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS
-    }
-});
-
-function escapeHtml(text) {
-    return String(text || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+      user: cfg.user,
+      pass: cfg.pass,
+    },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
+  });
+  cachedConfigKey = configKey;
+  return cachedTransporter;
 }
 
-async function sendVerificationEmail(toEmail, firstName, otpCode) {
-    const autoConfirmInDev =
-        process.env.NODE_ENV === 'development' && process.env.ENABLE_DEV_EMAIL_FALLBACK === 'true';
-    const safeName = escapeHtml(firstName || 'Student');
-    const safeOtp = escapeHtml(String(otpCode || '').trim());
-
-    try {
-        if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
-            await transporter.sendMail({
-                from: `"WMSU CampusHub" <${process.env.EMAIL_USER}>`,
-                to: toEmail,
-                subject: 'CRIMSON - Your Verification Code',
-                html: `
-                    <div style="font-family: Arial, sans-serif; padding: 24px; color: #333; max-width: 560px; margin: auto; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;">
-                        <h2 style="color: #7B0D1E; margin-top: 0;">Welcome to CRIMSON, ${safeName}!</h2>
-                        <p style="font-size: 14px; line-height: 1.6; color: #475569;">
-                            Use the 6-digit One-Time Password (OTP) below to verify your email address and complete your registration. This code expires in <strong>10 minutes</strong>.
-                        </p>
-                        <div style="text-align: center; margin: 28px 0;">
-                            <div style="display: inline-block; background-color: #fdf2f4; border: 1.5px solid #f5c2cb; color: #7B0D1E; padding: 14px 28px; border-radius: 10px; font-size: 30px; font-weight: 800; letter-spacing: 8px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;">
-                                ${safeOtp}
-                            </div>
-                        </div>
-                        <p style="font-size: 12px; color: #64748b; margin-bottom: 0;">
-                            If you did not request this registration, you can safely ignore this email.
-                        </p>
-                    </div>
-                `
-            });
-            return { sent: true };
-        } else if (autoConfirmInDev) {
-            console.info('📧 [DEV FALLBACK] Verification email simulated (OTP redacted from logs).');
-            return { sent: true, fallback: true };
-        }
-        return { sent: false };
-    } catch (emailErr) {
-        if (autoConfirmInDev) {
-            console.info('📧 [DEV FALLBACK] Verification email simulated (OTP redacted from logs).');
-            return { sent: true, fallback: true };
-        }
-        throw emailErr;
-    }
+async function verifyEmailTransport() {
+  const transporter = getTransporter();
+  if (!transporter) {
+    return {
+      ok: false,
+      code: 'SMTP_NOT_CONFIGURED',
+      message: 'SMTP email transport is not configured.',
+    };
+  }
+  try {
+    await transporter.verify();
+    return { ok: true, code: 'OK', message: 'SMTP transport verified.' };
+  } catch (err) {
+    return {
+      ok: false,
+      code: 'SMTP_VERIFY_FAILED',
+      message: err?.message || 'SMTP verification failed.',
+    };
+  }
 }
 
+function escapeHtml(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getFromAddress() {
+  const cfg = resolveSmtpConfig();
+  return cfg.from || '"CRIMSON - WMSU Campus Portal" <no-reply@wmsu.edu.ph>';
+}
+
+/**
+ * Sends a WMSU student email verification OTP (or legacy confirmation link) via configured SMTP.
+ * Throws EmailDeliveryError when SMTP is unavailable and dev fallback is disabled.
+ */
+async function sendVerificationEmail(toEmail, firstName, otpOrUrl) {
+  const transporter = getTransporter();
+  const safeName = escapeHtml(firstName || 'Student');
+  const isOtp = /^\d{6}$/.test(String(otpOrUrl || '').trim());
+
+  const subject = isOtp
+    ? 'Your CRIMSON Verification Code — Western Mindanao State University'
+    : 'Confirm Your WMSU Email — CRIMSON Campus Portal';
+
+  const html = isOtp
+    ? `
+    <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+      <div style="background: linear-gradient(135deg, #7B0D1E 0%, #520715 100%); padding: 28px 32px; text-align: center;">
+        <h1 style="margin: 0; color: #ffffff; font-size: 22px; font-weight: 700; letter-spacing: 0.04em;">CRIMSON</h1>
+        <p style="margin: 6px 0 0; color: #ffe4e6; font-size: 13px;">Western Mindanao State University &bull; Campus Announcements &amp; Events</p>
+      </div>
+      <div style="padding: 32px;">
+        <h2 style="margin: 0 0 12px; color: #0f172a; font-size: 20px;">Verify Your WMSU School Email</h2>
+        <p style="margin: 0 0 18px; color: #334155; font-size: 15px; line-height: 1.6;">
+          Hi <strong>${safeName}</strong>,
+        </p>
+        <p style="margin: 0 0 24px; color: #475569; font-size: 14px; line-height: 1.6;">
+          Thank you for registering with CRIMSON. Enter the 6-digit One-Time Password (OTP) below to verify your official WMSU school Gmail address:
+        </p>
+        <div style="text-align: center; margin: 28px 0;">
+          <div style="display: inline-block; background: #fff1f2; border: 2px dashed #7B0D1E; border-radius: 10px; padding: 16px 36px; font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #7B0D1E; font-family: monospace;">
+            ${escapeHtml(otpOrUrl)}
+          </div>
+        </div>
+        <p style="margin: 0 0 8px; color: #64748b; font-size: 13px; text-align: center;">
+          This verification code expires in <strong>10 minutes</strong> and can only be used once.
+        </p>
+        <p style="margin: 18px 0 0; color: #94a3b8; font-size: 12px; line-height: 1.5; border-top: 1px solid #f1f5f9; padding-top: 16px;">
+          Never share this code with anyone. If you did not create a CRIMSON account, you can safely ignore this email.
+        </p>
+      </div>
+    </div>
+    `
+    : `
+    <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+      <div style="background: linear-gradient(135deg, #7B0D1E 0%, #520715 100%); padding: 28px 32px; text-align: center;">
+        <h1 style="margin: 0; color: #ffffff; font-size: 22px; font-weight: 700; letter-spacing: 0.04em;">CRIMSON</h1>
+        <p style="margin: 6px 0 0; color: #ffe4e6; font-size: 13px;">Western Mindanao State University &bull; Campus Announcements &amp; Events</p>
+      </div>
+      <div style="padding: 32px;">
+        <h2 style="margin: 0 0 12px; color: #0f172a; font-size: 20px;">Confirm Your Email Address</h2>
+        <p style="margin: 0 0 16px; color: #334155; font-size: 15px; line-height: 1.6;">
+          Hi <strong>${safeName}</strong>,
+        </p>
+        <p style="margin: 0 0 24px; color: #475569; font-size: 14px; line-height: 1.6;">
+          Please confirm your official WMSU school email address by clicking the button below:
+        </p>
+        <div style="text-align: center; margin: 28px 0;">
+          <a href="${escapeHtml(otpOrUrl)}" style="display: inline-block; background: #7B0D1E; color: #ffffff; text-decoration: none; font-weight: 600; font-size: 15px; padding: 13px 32px; border-radius: 8px;">
+            Confirm Email Address
+          </a>
+        </div>
+        <p style="margin: 18px 0 0; color: #94a3b8; font-size: 12px; line-height: 1.5; border-top: 1px solid #f1f5f9; padding-top: 16px;">
+          This link expires in 24 hours. If you did not create this account, please ignore this email.
+        </p>
+      </div>
+    </div>
+    `;
+
+  const text = isOtp
+    ? `Hi ${firstName || 'Student'}, your CRIMSON verification code is ${otpOrUrl}. It expires in 10 minutes and is single-use.`
+    : `Hi ${firstName || 'Student'}, confirm your CRIMSON account using this link: ${otpOrUrl}`;
+
+  if (!transporter) {
+    if (isDevFallbackEnabled()) {
+      console.log('📧 [DEV FALLBACK] Verification email simulated (OTP redacted from logs).');
+      return { sent: true, fallback: true };
+    }
+    throw new EmailDeliveryError(
+      'WMSU email delivery is not configured on the server. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, and EMAIL_FROM.',
+      'SMTP_NOT_CONFIGURED'
+    );
+  }
+
+  try {
+    await transporter.sendMail({
+      from: getFromAddress(),
+      to: toEmail,
+      subject,
+      text,
+      html,
+    });
+    return { sent: true };
+  } catch (err) {
+    console.error('Email delivery error (verification):', err?.code || err?.message || 'Unknown SMTP error');
+    throw new EmailDeliveryError(
+      'Unable to send verification email via WMSU mail server. Please try again later.',
+      'SMTP_SEND_FAILED'
+    );
+  }
+}
+
+/**
+ * Sends a 6-digit password reset OTP email to a registered WMSU user.
+ * Throws EmailDeliveryError when SMTP is unavailable and dev fallback is disabled.
+ */
 async function sendPasswordResetEmail(toEmail, firstName, otpCode) {
-    const autoConfirmInDev =
-        process.env.NODE_ENV === 'development' && process.env.ENABLE_DEV_EMAIL_FALLBACK === 'true';
-    const safeName = escapeHtml(firstName || 'Campus User');
-    const safeOtp = escapeHtml(String(otpCode || '').trim());
+  const transporter = getTransporter();
+  const safeName = escapeHtml(firstName || 'User');
 
-    try {
-        if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
-            await transporter.sendMail({
-                from: `"WMSU CampusHub" <${process.env.EMAIL_USER}>`,
-                to: toEmail,
-                subject: 'CRIMSON - Password Reset Code',
-                html: `
-                    <div style="font-family: Arial, sans-serif; padding: 24px; color: #333; max-width: 560px; margin: auto; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;">
-                        <h2 style="color: #7B0D1E; margin-top: 0;">Password Reset Request</h2>
-                        <p style="font-size: 14px; line-height: 1.6; color: #475569;">
-                            Hello ${safeName}, use the 6-digit One-Time Password (OTP) below to reset your CRIMSON account password. This code expires in <strong>10 minutes</strong>.
-                        </p>
-                        <div style="text-align: center; margin: 28px 0;">
-                            <div style="display: inline-block; background-color: #fdf2f4; border: 1.5px solid #f5c2cb; color: #7B0D1E; padding: 14px 28px; border-radius: 10px; font-size: 30px; font-weight: 800; letter-spacing: 8px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;">
-                                ${safeOtp}
-                            </div>
-                        </div>
-                        <p style="font-size: 12px; color: #64748b; margin-bottom: 0;">
-                            If you did not request a password reset, please ignore this email. Your password will remain unchanged.
-                        </p>
-                    </div>
-                `
-            });
-            return { sent: true };
-        } else if (autoConfirmInDev) {
-            console.info('📧 [DEV FALLBACK] Password reset email simulated (OTP redacted from logs).');
-            return { sent: true, fallback: true };
-        }
-        return { sent: false };
-    } catch (emailErr) {
-        if (autoConfirmInDev) {
-            console.info('📧 [DEV FALLBACK] Password reset email simulated (OTP redacted from logs).');
-            return { sent: true, fallback: true };
-        }
-        throw emailErr;
+  const subject = 'Password Reset Code — CRIMSON (WMSU Campus Portal)';
+  const html = `
+    <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+      <div style="background: linear-gradient(135deg, #7B0D1E 0%, #520715 100%); padding: 28px 32px; text-align: center;">
+        <h1 style="margin: 0; color: #ffffff; font-size: 22px; font-weight: 700; letter-spacing: 0.04em;">CRIMSON</h1>
+        <p style="margin: 6px 0 0; color: #ffe4e6; font-size: 13px;">Western Mindanao State University &bull; Account Security</p>
+      </div>
+      <div style="padding: 32px;">
+        <h2 style="margin: 0 0 12px; color: #0f172a; font-size: 20px;">Password Reset Request</h2>
+        <p style="margin: 0 0 18px; color: #334155; font-size: 15px; line-height: 1.6;">
+          Hi <strong>${safeName}</strong>,
+        </p>
+        <p style="margin: 0 0 24px; color: #475569; font-size: 14px; line-height: 1.6;">
+          We received a request to reset the password for your CRIMSON account. Use the 6-digit verification code below to proceed:
+        </p>
+        <div style="text-align: center; margin: 28px 0;">
+          <div style="display: inline-block; background: #fff1f2; border: 2px dashed #7B0D1E; border-radius: 10px; padding: 16px 36px; font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #7B0D1E; font-family: monospace;">
+            ${escapeHtml(otpCode)}
+          </div>
+        </div>
+        <p style="margin: 0 0 8px; color: #64748b; font-size: 13px; text-align: center;">
+          This code expires in <strong>10 minutes</strong> and can only be used once.
+        </p>
+        <p style="margin: 18px 0 0; color: #94a3b8; font-size: 12px; line-height: 1.5; border-top: 1px solid #f1f5f9; padding-top: 16px;">
+          If you did not request a password reset, you can safely ignore this email — your password will remain unchanged and active sessions will stay protected.
+        </p>
+      </div>
+    </div>
+  `;
+  const text = `Hi ${firstName || 'User'}, your CRIMSON password reset code is ${otpCode}. It expires in 10 minutes and is single-use.`;
+
+  if (!transporter) {
+    if (isDevFallbackEnabled()) {
+      console.log('📧 [DEV FALLBACK] Password reset email simulated (OTP redacted from logs).');
+      return { sent: true, fallback: true };
     }
-}
+    throw new EmailDeliveryError(
+      'WMSU email delivery is not configured on the server. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, and EMAIL_FROM.',
+      'SMTP_NOT_CONFIGURED'
+    );
+  }
 
-/**
- * Send best-effort Gmail notification after an Administrator reviews a student's COR & ID.
- * Never throws so Admin approval/rejection DB updates still succeed if SMTP is unconfigured.
- */
-async function sendStudentVerificationDecisionEmail({
-    toEmail,
-    firstName,
-    decisionStatus,
-    remarks,
-    portalUrl = process.env.CLIENT_URL || 'http://localhost:5173'
-}) {
-    if (!toEmail || !process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
-        return { sent: false, skipped: true };
-    }
-
-    const safeName = escapeHtml(firstName || 'Student');
-    const safeRemarks = remarks ? escapeHtml(remarks) : '';
-    const norm = String(decisionStatus || '').toLowerCase();
-
-    let subject = 'CRIMSON - Student Verification Update';
-    let heading = 'Student Verification Update';
-    let bodyHtml = '';
-    let buttonText = 'Open CRIMSON Portal';
-    const loginUrl = `${String(portalUrl).replace(/\/$/, '')}/auth`;
-
-    if (norm === 'verified') {
-        subject = 'CRIMSON - Your Student Account Has Been Approved!';
-        heading = 'Verification Approved';
-        bodyHtml = `
-            <p>Good news, ${safeName}! An Administrator has reviewed and approved your Certificate of Registration (COR) and WMSU Student ID.</p>
-            <p>Your account is now fully active and you may sign in to the CRIMSON portal.</p>
-        `;
-        buttonText = 'Sign In Now';
-    } else if (norm === 'rejected') {
-        subject = 'CRIMSON - Student Verification Rejected';
-        heading = 'Verification Rejected';
-        bodyHtml = `
-            <p>Hello ${safeName}, unfortunately your student verification documents could not be approved by an Administrator.</p>
-            ${safeRemarks ? `<p><strong>Reason:</strong> ${safeRemarks}</p>` : ''}
-            <p>Please review the remarks above or reach out to the Administration office for assistance.</p>
-        `;
-    } else {
-        subject = 'CRIMSON - Action Required: Resubmit Your COR & Student ID';
-        heading = 'Verification Requires Corrections';
-        bodyHtml = `
-            <p>Hello ${safeName}, an Administrator reviewed your verification submission and requested corrections before activating your account.</p>
-            ${safeRemarks ? `<p><strong>Admin Remarks:</strong> ${safeRemarks}</p>` : ''}
-            <p>Please sign in on the CRIMSON login page with your email and password to capture and re-submit clear photos of your COR and Student ID.</p>
-        `;
-        buttonText = 'Re-submit Documents';
-    }
-
-    try {
-        await transporter.sendMail({
-            from: `"WMSU CampusHub" <${process.env.EMAIL_USER}>`,
-            to: toEmail,
-            subject,
-            html: `
-                <div style="font-family: Arial, sans-serif; padding: 20px; color: #333; max-width: 600px; margin: auto; border: 1px solid #e0e0e0; border-radius: 8px;">
-                    <h2 style="color: #800000;">${heading}</h2>
-                    ${bodyHtml}
-                    <div style="text-align: center; margin: 28px 0;">
-                        <a href="${loginUrl}" style="background-color: #800000; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; font-weight: bold; display: inline-block;">${buttonText}</a>
-                    </div>
-                </div>
-            `
-        });
-        return { sent: true };
-    } catch (err) {
-        console.warn('Student verification decision email failed:', err.message);
-        return { sent: false, error: err.message };
-    }
-}
-
-/**
- * Whether Gmail SMTP credentials are configured in the server environment.
- */
-function isEmailConfigured() {
-    return Boolean(process.env.EMAIL_USER && process.env.EMAIL_PASS);
-}
-
-/**
- * Send best-effort generic notification email (honors opt-in page/system settings).
- */
-async function sendNotificationEmail({
-    toEmail,
-    firstName,
-    subject,
-    heading,
-    message,
-    actionUrl,
-    actionLabel = 'Open CRIMSON Portal'
-}) {
-    if (!toEmail || !isEmailConfigured()) {
-        return { sent: false, skipped: true };
-    }
-
-    const safeName = escapeHtml(firstName || 'Campus User');
-    const safeHeading = escapeHtml(heading || subject || 'Campus Notification');
-    const safeMessage = escapeHtml(message || '');
-    const portalBase = String(process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
-    const resolvedUrl = actionUrl
-        ? (String(actionUrl).startsWith('http') ? actionUrl : `${portalBase}${actionUrl.startsWith('/') ? '' : '/'}${actionUrl}`)
-        : portalBase;
-
-    try {
-        await transporter.sendMail({
-            from: `"WMSU CampusHub" <${process.env.EMAIL_USER}>`,
-            to: toEmail,
-            subject: subject || `CRIMSON - ${heading || 'New Notification'}`,
-            html: `
-                <div style="font-family: Arial, sans-serif; padding: 20px; color: #333; max-width: 600px; margin: auto; border: 1px solid #e0e0e0; border-radius: 8px;">
-                    <h2 style="color: #800000;">${safeHeading}</h2>
-                    <p>Hello ${safeName},</p>
-                    <p>${safeMessage}</p>
-                    <div style="text-align: center; margin: 28px 0;">
-                        <a href="${escapeHtml(resolvedUrl)}" style="background-color: #800000; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; font-weight: bold; display: inline-block;">${escapeHtml(actionLabel)}</a>
-                    </div>
-                </div>
-            `
-        });
-        return { sent: true };
-    } catch (err) {
-        console.warn('Notification email dispatch failed:', err.message);
-        return { sent: false, error: err.message };
-    }
+  try {
+    await transporter.sendMail({
+      from: getFromAddress(),
+      to: toEmail,
+      subject,
+      text,
+      html,
+    });
+    return { sent: true };
+  } catch (err) {
+    console.error('Email delivery error (password reset):', err?.code || err?.message || 'Unknown SMTP error');
+    throw new EmailDeliveryError(
+      'Unable to send password reset email via WMSU mail server. Please try again later.',
+      'SMTP_SEND_FAILED'
+    );
+  }
 }
 
 module.exports = {
-    isEmailConfigured,
-    sendVerificationEmail,
-    sendPasswordResetEmail,
-    sendStudentVerificationDecisionEmail,
-    sendNotificationEmail
+  EmailDeliveryError,
+  resolveSmtpConfig,
+  getEmailConfigStatus,
+  resetTransporterCache,
+  verifyEmailTransport,
+  sendVerificationEmail,
+  sendPasswordResetEmail,
 };
