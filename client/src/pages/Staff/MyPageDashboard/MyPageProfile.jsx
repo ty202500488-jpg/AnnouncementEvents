@@ -4,7 +4,7 @@ import '../../styles/PageView.css';
 import '../../styles/StudentDashboard.css';
 import StaffDashboardLayout from '../../../assets/components/StaffDashboardLayout';
 import MyPageDashboardLayout from '../../../assets/components/MyPageDashboardLayout';
-import { PortalNavbar, PortalMobileBottomNav, PortalToast, buildPortalProfileMenuItems, EventPostMeta, EventPostActionBar, EventViewRegistrationsButton, PostAudienceBadge, getInitials, ExpandablePostText, PostApprovalNotice, getPostApprovalState } from '../../../assets/components/PortalShellElements';
+import { PortalNavbar, PortalMobileBottomNav, PortalToast, PortalFeedPostCard, PostOwnerActionMenu, EventDetailsModal, buildPortalProfileMenuItems, EventPostActionBar, getInitials, getPostApprovalState } from '../../../assets/components/PortalShellElements';
 import EventRegistrationsManagerModal from '../../../assets/components/EventRegistrationsManagerModal';
 import PostComposerModal from '../../../assets/components/PostComposerModal';
 import { formatPostTimestamp } from '../../../utils/dateUtils';
@@ -50,6 +50,7 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
   // Post Delete & Create State
   const [deletingPost, setDeletingPost] = useState(null);
   const [viewingRegistrationsEvent, setViewingRegistrationsEvent] = useState(null);
+  const [selectedEventModal, setSelectedEventModal] = useState(null);
   const [isCreatingPost, setIsCreatingPost] = useState(false);
 
   // Navbar search, notifications & profile dropdown state
@@ -740,212 +741,45 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
               filteredPosts.map((item, idx) => {
                 const isEvent = item.type === 'Event' || Boolean(item.event_id || item.event_title);
                 const postId = item.id || item.post_id || item.event_id || item.announcement_id || idx;
-                const postDate = formatPostTimestamp(item.created_at || item.date || item.eventDate || item.event_date);
-                const postImage = item.image_url || item.image || null;
                 const currentRegistered = item.registered_count ?? item.current_registered ?? 0;
-                const maxCapacity = item.max_capacity || item.capacity || 'Unlimited';
-                const locationText = item.location || item.venue || 'University Campus';
-                const titleText = item.title || item.event_title || '';
-                const bodyText = item.content || item.description || item.event_description || '';
 
                 return (
-                  <article
+                  <PortalFeedPostCard
                     key={postId}
-                    className="card card-interactive"
-                    style={{
-                      padding: '1rem 0',
-                      backgroundColor: '#ffffff',
-                      borderRadius: '1.25rem',
-                      border: '1px solid var(--slate-200, #e2e8f0)',
-                      boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.04)',
-                      overflow: 'hidden',
-                      marginBottom: '0.75rem',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', padding: '0 1rem 0.875rem 1rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
-                        <div
-                          style={{
-                            width: '2.5rem',
-                            height: '2.5rem',
-                            borderRadius: '50%',
-                            background: 'linear-gradient(135deg, #9f1239 0%, #881337 100%)',
-                            color: '#ffffff',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontWeight: 800,
-                            fontSize: '0.8rem',
-                            flexShrink: 0,
-                            overflow: 'hidden',
+                    item={item}
+                    isEvent={isEvent}
+                    deptName={pageName}
+                    avatarUrl={pageData?.profileImage || null}
+                    fallbackCode={avatarFallback}
+                    onOpenEventDetails={isEvent ? () => setSelectedEventModal(item) : null}
+                    showApprovalNotice={true}
+                    headerRightExtra={
+                      !fromStaffDashboard ? (
+                        <PostOwnerActionMenu
+                          isOpen={activeMenuId === postId}
+                          onToggle={() => setActiveMenuId((prev) => (prev === postId ? null : postId))}
+                          onEdit={() => handleOpenEditPost(item)}
+                          onDelete={() => {
+                            setDeletingPost(item);
+                            setActiveMenuId(null);
                           }}
-                        >
-                          {pageData?.profileImage ? (
-                            <img src={pageData.profileImage} alt={pageName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                          ) : (
-                            <span>{avatarFallback}</span>
-                          )}
-                        </div>
-
-                        <div style={{ minWidth: 0, flex: 1 }}>
-                          <h4 style={{ fontWeight: 700, color: '#16162b', fontSize: '0.9375rem', margin: 0, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {pageName}
-                          </h4>
-                          <div style={{ fontSize: '0.775rem', color: '#64748b', marginTop: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-                            {isEvent ? (
-                              <EventPostMeta
-                                registeredCount={currentRegistered}
-                                capacity={item.max_capacity || item.capacity}
-                                createdAt={item.created_at}
-                                audience={item.audience}
-                                requiresRegistration={item.requires_registration !== false}
-                              />
-                            ) : (
-                              <>
-                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>Announcement • {postDate}</span>
-                                <span>•</span>
-                                <PostAudienceBadge audience={item.audience} />
-                              </>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      {!fromStaffDashboard && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', position: 'relative', flexShrink: 0 }}>
-                          <button
-                            type="button"
-                            aria-label="Post options"
-                            title="More options"
-                            onClick={() => setActiveMenuId((prev) => (prev === postId ? null : postId))}
-                            style={{
-                              background: 'transparent',
-                              border: 'none',
-                              color: '#16162b',
-                              cursor: 'pointer',
-                              padding: '0.25rem',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                            }}
-                          >
-                            <i className="fa-solid fa-ellipsis-vertical" style={{ fontSize: '1rem' }}></i>
-                          </button>
-
-                          {activeMenuId === postId && (
-                            <div
-                              style={{
-                                position: 'absolute',
-                                top: 'calc(100% + 0.25rem)',
-                                right: 0,
-                              minWidth: '140px',
-                              backgroundColor: '#ffffff',
-                              border: '1px solid #e2e8f0',
-                              borderRadius: '0.5rem',
-                              boxShadow: '0 10px 25px rgba(15, 23, 42, 0.12)',
-                              padding: '0.25rem',
-                              zIndex: 30,
-                              display: 'flex',
-                              flexDirection: 'column',
-                            }}
-                          >
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEditPost(item)}
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.5rem',
-                                padding: '0.5rem 0.75rem',
-                                background: 'none',
-                                border: 'none',
-                                borderRadius: '0.375rem',
-                                color: '#1e293b',
-                                fontSize: '0.8125rem',
-                                fontWeight: 600,
-                                cursor: 'pointer',
-                                textAlign: 'left',
-                              }}
-                            >
-                              <i className="fa-solid fa-pen-to-square" style={{ color: '#64748b' }}></i>
-                              <span>Edit</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setDeletingPost(item);
-                                setActiveMenuId(null);
-                              }}
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.5rem',
-                                padding: '0.5rem 0.75rem',
-                                background: 'none',
-                                border: 'none',
-                                borderRadius: '0.375rem',
-                                color: '#e11d48',
-                                fontSize: '0.8125rem',
-                                fontWeight: 600,
-                                cursor: 'pointer',
-                                textAlign: 'left',
-                              }}
-                            >
-                              <i className="fa-solid fa-trash"></i>
-                              <span>Delete</span>
-                            </button>
-                          </div>
-                        )}
-                        </div>
-                      )}
-                    </div>
-
-                    <div style={{ padding: postImage ? '0.25rem 1rem 0.75rem 1rem' : '0.5rem 1rem 1rem 1rem' }}>
-                      {titleText && (
-                        <h3 style={{ fontWeight: 800, color: '#16162b', fontSize: postImage ? '1.0625rem' : '1.125rem', lineHeight: 1.35, margin: 0, ...(postImage ? {} : { textTransform: 'uppercase', letterSpacing: '0.01em' }) }}>
-                          {titleText}
-                        </h3>
-                      )}
-                      <ExpandablePostText
-                        text={bodyText}
-                        style={{ color: '#475569', fontSize: postImage ? '0.9rem' : '0.9375rem', lineHeight: postImage ? 1.5 : 1.6, margin: titleText ? (postImage ? '0.4rem 0 0 0' : '0.75rem 0 0 0') : 0 }}
-                      />
-                    </div>
-                    {postImage && (
-                      <div
-                        style={{
-                          backgroundColor: '#0f172a',
-                          width: '100%',
-                          maxHeight: '450px',
-                          overflow: 'hidden',
-                          display: 'flex',
-                          justifyContent: 'center',
-                          alignItems: 'center',
-                          position: 'relative',
-                        }}
-                      >
-                        <img
-                          src={postImage}
-                          alt={titleText || 'Post attachment'}
-                          style={{ width: '100%', height: 'auto', objectFit: 'cover' }}
                         />
-                      </div>
-                    )}
-
-                    <PostApprovalNotice post={item} />
-
-                    {isEvent && !getPostApprovalState(item) && (
-                      <EventPostActionBar
-                        requiresRegistration={item.requires_registration !== false}
-                        registeredCount={currentRegistered}
-                        capacity={item.max_capacity || item.capacity}
-                        pendingCount={item.pending_registration_count || 0}
-                        isOwner={true}
-                        onViewRegistrations={() => setViewingRegistrationsEvent(item)}
-                        hideViewRegistrations
-                      />
-                    )}
-                  </article>
+                      ) : null
+                    }
+                    actionBar={
+                      isEvent && !getPostApprovalState(item) ? (
+                        <EventPostActionBar
+                          requiresRegistration={item.requires_registration !== false}
+                          registeredCount={currentRegistered}
+                          capacity={item.max_capacity || item.capacity}
+                          pendingCount={item.pending_registration_count || 0}
+                          isOwner={true}
+                          onViewRegistrations={() => setViewingRegistrationsEvent(item)}
+                          hideViewRegistrations
+                        />
+                      ) : null
+                    }
+                  />
                 );
               })
             )}
@@ -1198,6 +1032,12 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
         </div>
       )}
 
+      {selectedEventModal && (
+        <EventDetailsModal
+          event={selectedEventModal}
+          onClose={() => setSelectedEventModal(null)}
+        />
+      )}
     </div>
   );
 

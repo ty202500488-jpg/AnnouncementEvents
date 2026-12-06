@@ -5,7 +5,7 @@ import '../styles/StudentDashboard.css';
 import AdminLayout from '../../assets/components/AdminLayout';
 import DashboardLayout from '../../assets/components/DashboardLayout';
 import StaffDashboardLayout from '../../assets/components/StaffDashboardLayout';
-import { PortalNavbar, PortalMobileBottomNav, buildPortalProfileMenuItems, EventPostMeta, EventPostActionBar, EventDetailsModal, EventRegisterButton, EventViewRegistrationsButton, PostAudienceBadge, getInitials, applyEventRegistrationUpdate, ExpandablePostText } from '../../assets/components/PortalShellElements';
+import { PortalNavbar, PortalMobileBottomNav, PortalFeedPostCard, buildPortalProfileMenuItems, EventPostActionBar, EventDetailsModal, getInitials, applyEventRegistrationUpdate } from '../../assets/components/PortalShellElements';
 import EventRegistrationModal from '../../assets/components/EventRegistrationModal';
 import EventRegistrationsManagerModal from '../../assets/components/EventRegistrationsManagerModal';
 import { formatPostTimestamp } from '../../utils/dateUtils';
@@ -878,139 +878,38 @@ export default function PageView({ role = 'guest' }) {
               /* POST CARDS */
               filteredPosts.map((item, idx) => {
                 const isEvent = item.post_type === 'event';
-                const postDate = formatPostTimestamp(item.created_at);
                 const isRegistered = !!item.is_registered;
-                const postImage = item.image_url;
                 const currentRegistered = item.registered_count || 0;
-                const maxCapacity = item.capacity || 'Unlimited';
-                const locationText = item.location || item.venue || 'University Campus';
 
                 return (
-                  <article
+                  <PortalFeedPostCard
                     key={item.id || item.post_id || idx}
-                    className="card card-interactive"
-                    style={{
-                      padding: '1rem 0',
-                      backgroundColor: '#ffffff',
-                      borderRadius: '1.25rem',
-                      border: '1px solid var(--slate-200, #e2e8f0)',
-                      boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.04)',
-                      overflow: 'hidden',
-                      marginBottom: '0.75rem',
-                    }}
-                  >
-                    {/* 1. FEED-STYLE POST HEADER */}
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', padding: '0 1rem 0.875rem 1rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
-                        <div
-                          style={{
-                            width: '2.5rem',
-                            height: '2.5rem',
-                            borderRadius: '50%',
-                            background: 'linear-gradient(135deg, #9f1239 0%, #881337 100%)',
-                            color: '#ffffff',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontWeight: 800,
-                            fontSize: '0.8rem',
-                            flexShrink: 0,
-                            overflow: 'hidden',
-                          }}
-                        >
-                          {page.avatar_url ? (
-                            <img src={page.avatar_url} alt={page.page_name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                          ) : (
-                            <span>{pageAvatarText}</span>
-                          )}
-                        </div>
-
-                        <div style={{ minWidth: 0, flex: 1 }}>
-                          <h4 style={{ fontWeight: 700, color: '#16162b', fontSize: '0.9375rem', margin: 0, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {page.page_name}
-                          </h4>
-                          <div style={{ fontSize: '0.775rem', color: '#64748b', marginTop: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-                            {isEvent ? (
-                              <EventPostMeta
-                                registeredCount={currentRegistered}
-                                capacity={item.max_capacity || item.capacity}
-                                createdAt={item.created_at}
-                                audience={item.audience}
-                                requiresRegistration={item.requires_registration !== false}
-                              />
-                            ) : (
-                              <>
-                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>Announcement • {postDate}</span>
-                                <span>•</span>
-                                <PostAudienceBadge audience={item.audience} />
-                              </>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                    </div>
-
-                    {/* 2. FEED-STYLE MEDIA / CONTENT CONTAINER */}
-                    <div
-                      onClick={isEvent ? () => setSelectedEventModal(item) : undefined}
-                      style={{
-                        padding: postImage ? '0.25rem 1rem 0.75rem 1rem' : '0.5rem 1rem 1rem 1rem',
-                        cursor: isEvent ? 'pointer' : 'default',
-                      }}
-                    >
-                      {item.title && (
-                        <h3 style={{ fontWeight: 800, color: '#16162b', fontSize: postImage ? '1.0625rem' : '1.125rem', lineHeight: 1.35, margin: 0, ...(postImage ? {} : { textTransform: 'uppercase', letterSpacing: '0.01em' }) }}>
-                          {item.title}
-                        </h3>
-                      )}
-                      <ExpandablePostText
-                        text={item.content || item.description || ''}
-                        style={{ color: '#475569', fontSize: postImage ? '0.9rem' : '0.9375rem', lineHeight: postImage ? 1.5 : 1.6, margin: item.title ? (postImage ? '0.4rem 0 0 0' : '0.75rem 0 0 0') : 0 }}
-                      />
-                    </div>
-                    {postImage && (
-                      <div
-                        onClick={isEvent ? () => setSelectedEventModal(item) : undefined}
-                        style={{
-                          backgroundColor: '#0f172a',
-                          width: '100%',
-                          maxHeight: '450px',
-                          overflow: 'hidden',
-                          display: 'flex',
-                          justifyContent: 'center',
-                          alignItems: 'center',
-                          position: 'relative',
-                          cursor: isEvent ? 'pointer' : 'default',
-                        }}
-                      >
-                        <img
-                          src={postImage}
-                          alt={item.title || 'Post attachment'}
-                          style={{ width: '100%', height: 'auto', objectFit: 'cover' }}
+                    item={item}
+                    isEvent={isEvent}
+                    deptName={page.page_name}
+                    avatarUrl={page.avatar_url || null}
+                    fallbackCode={pageAvatarText}
+                    onOpenEventDetails={isEvent ? () => setSelectedEventModal(item) : null}
+                    actionBar={
+                      isEvent ? (
+                        <EventPostActionBar
+                          isRegistered={isRegistered}
+                          registrationStatus={item.registration_status}
+                          rejectionReason={item.rejection_reason}
+                          requiresRegistration={item.requires_registration !== false}
+                          registeredCount={currentRegistered}
+                          capacity={item.max_capacity || item.capacity}
+                          pendingCount={item.pending_registration_count || 0}
+                          isOwner={Boolean(page.is_owner || item.is_owner)}
+                          isRegistering={registeringEventId === (item.id || item.post_id)}
+                          onToggleRegister={!(page.is_owner || item.is_owner) ? () => handleEventRegister(item) : null}
+                          onViewRegistrations={() => setViewingRegistrationsEvent(item)}
+                          hideRegisterAction
+                          hideViewRegistrations
                         />
-                      </div>
-                    )}
-
-                    {/* 3. EVENT REGISTRATION & ATTENDANCE BAR */}
-                    {isEvent && (
-                      <EventPostActionBar
-                        isRegistered={isRegistered}
-                        registrationStatus={item.registration_status}
-                        rejectionReason={item.rejection_reason}
-                        requiresRegistration={item.requires_registration !== false}
-                        registeredCount={currentRegistered}
-                        capacity={item.max_capacity || item.capacity}
-                        pendingCount={item.pending_registration_count || 0}
-                        isOwner={Boolean(page.is_owner || item.is_owner)}
-                        isRegistering={registeringEventId === (item.id || item.post_id)}
-                        onToggleRegister={!(page.is_owner || item.is_owner) ? () => handleEventRegister(item) : null}
-                        onViewRegistrations={() => setViewingRegistrationsEvent(item)}
-                        hideRegisterAction
-                        hideViewRegistrations
-                      />
-                    )}
-                  </article>
+                      ) : null
+                    }
+                  />
                 );
               })
             )}

@@ -129,281 +129,465 @@ export default function Following({ role = 'student' }) {
   return (
     <Layout {...(isMyPage ? { activeTab: 'following' } : { activePage: 'following' })}>
       <main
-        className="lg-col-6 no-scrollbar"
+        className="lg-col-6"
         style={{
-          overflowY: 'auto',
-          maxHeight: '100%',
-          minHeight: 0,
-          flex: 1,
+          flexShrink: 0,
+          overflow: 'visible',
           display: 'flex',
           flexDirection: 'column',
-          paddingBottom: '2rem'
+          gap: '0.9rem',
+          paddingBottom: '2.5rem'
         }}
       >
-        <section className="card" style={{ padding: 0, borderRadius: '14px', overflow: 'hidden' }}>
-          {/* Controls */}
-          <div style={{ padding: '0.75rem 1.35rem 0' }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'flex-end',
-                justifyContent: 'space-between',
-                gap: '1rem',
-                flexWrap: 'wrap',
-                borderBottom: '1px solid #e2e8f0'
-              }}
-            >
-              <div style={{ display: 'flex', gap: '1.5rem' }} role="tablist" aria-label="Page filter tabs">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === 'following'}
-                  onClick={() => setActiveTab('following')}
-                  style={{
-                    padding: '0.5rem 0.1rem 0.7rem',
-                    border: 'none',
-                    borderBottom: activeTab === 'following' ? '2.5px solid #881337' : '2.5px solid transparent',
-                    marginBottom: '-1px',
-                    background: 'transparent',
-                    fontSize: '0.875rem',
-                    fontWeight: activeTab === 'following' ? 700 : 600,
-                    color: activeTab === 'following' ? '#0f172a' : '#64748b',
-                    cursor: 'pointer',
-                    transition: 'color 0.15s ease, border-color 0.15s ease'
-                  }}
-                >
-                  Following ({followedCount})
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === 'all'}
-                  onClick={() => setActiveTab('all')}
-                  style={{
-                    padding: '0.5rem 0.1rem 0.7rem',
-                    border: 'none',
-                    borderBottom: activeTab === 'all' ? '2.5px solid #881337' : '2.5px solid transparent',
-                    marginBottom: '-1px',
-                    background: 'transparent',
-                    fontSize: '0.875rem',
-                    fontWeight: activeTab === 'all' ? 700 : 600,
-                    color: activeTab === 'all' ? '#0f172a' : '#64748b',
-                    cursor: 'pointer',
-                    transition: 'color 0.15s ease, border-color 0.15s ease'
-                  }}
-                >
-                  All Pages ({pages.length})
-                </button>
-              </div>
-
-              <div style={{ position: 'relative', flex: '1 1 200px', maxWidth: '250px', marginBottom: '0.5rem' }}>
-                <i
-                  className="fa-solid fa-magnifying-glass"
-                  aria-hidden="true"
-                  style={{
-                    position: 'absolute',
-                    left: '0.75rem',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    color: '#94a3b8',
-                    fontSize: '0.78rem',
-                    pointerEvents: 'none'
-                  }}
-                />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search pages..."
-                  aria-label="Search campus pages"
-                  style={{
-                    width: '100%',
-                    height: '34px',
-                    padding: searchQuery ? '0 2rem 0 2.05rem' : '0 0.75rem 0 2.05rem',
-                    borderRadius: '9999px',
-                    border: '1px solid #cbd5e1',
-                    backgroundColor: '#f8fafc',
-                    fontSize: '0.8rem',
-                    color: '#0f172a',
-                    outline: 'none'
-                  }}
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    aria-label="Clear filter"
-                    style={{
-                      position: 'absolute',
-                      right: '0.45rem',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      width: '22px',
-                      height: '22px',
-                      borderRadius: '50%',
-                      border: 'none',
-                      background: 'transparent',
-                      color: '#64748b',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    <i className="fa-solid fa-xmark" aria-hidden="true"></i>
-                  </button>
-                )}
-              </div>
-            </div>
+        {/* Facebook-style Pages Header Card */}
+        <section
+          className="card"
+          style={{
+            padding: '1.1rem 1.35rem 1rem',
+            borderRadius: '16px',
+            border: '1px solid rgba(15, 23, 42, 0.08)',
+            boxShadow: '0 1px 4px rgba(15, 23, 42, 0.05)',
+            backgroundColor: '#ffffff',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.85rem',
+          }}
+        >
+          {/* Row 1: Title */}
+          <div>
+            <h2 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.025em', lineHeight: 1.2 }}>
+              Department Pages
+            </h2>
+            <p style={{ margin: '0.2rem 0 0', fontSize: '0.8rem', color: '#64748b' }}>
+              Follow official WMSU departments and student organizations.
+            </p>
           </div>
 
-          {errorMsg && (
-            <div
-              role="alert"
-              style={{
-                margin: '0.85rem 1.35rem 0',
-                padding: '0.6rem 0.85rem',
-                borderRadius: '8px',
-                backgroundColor: '#fff1f2',
-                border: '1px solid #fecdd3',
-                color: '#9f1239',
-                fontSize: '0.8rem'
-              }}
-            >
-              {errorMsg}
-            </div>
-          )}
-
-          {/* Unified List */}
-          {loading ? (
-            <div style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--slate-500)', fontSize: '0.875rem' }}>
-              Loading campus pages...
-            </div>
-          ) : visiblePages.length === 0 ? (
-            <div style={{ padding: '2.75rem 1.5rem', textAlign: 'center', color: 'var(--slate-600)' }}>
-              <p style={{ margin: 0, fontWeight: 600, fontSize: '0.92rem', color: '#0f172a' }}>
-                {activeTab === 'following' && !searchQuery.trim()
-                  ? 'You are not following any pages yet'
-                  : 'No matching pages found'}
-              </p>
-              <p style={{ margin: '0.3rem 0 1rem', fontSize: '0.8rem', color: '#64748b' }}>
-                {activeTab === 'following' && !searchQuery.trim()
-                  ? 'Browse all campus pages to follow departments and organizations.'
-                  : 'Try adjusting your search term.'}
-              </p>
-              {activeTab === 'following' && !searchQuery.trim() && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('all')}
+          {/* Row 2: Pill Tabs (Left) + Search (Right) */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.75rem',
+              flexWrap: 'wrap',
+              paddingTop: '0.75rem',
+              borderTop: '1px solid #f1f5f9',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }} role="tablist" aria-label="Page filter tabs">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'following'}
+                onClick={() => setActiveTab('following')}
+                style={{
+                  padding: '0.42rem 0.9rem',
+                  borderRadius: '9999px',
+                  border: activeTab === 'following' ? '1px solid #fecdd3' : '1px solid transparent',
+                  backgroundColor: activeTab === 'following' ? '#fff1f2' : '#f1f5f9',
+                  fontSize: '0.8125rem',
+                  fontWeight: 700,
+                  color: activeTab === 'following' ? '#881337' : '#475569',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.45rem',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                <span>Following</span>
+                <span
                   style={{
-                    padding: '0.45rem 1.05rem',
+                    fontSize: '0.7rem',
+                    fontWeight: 700,
+                    padding: '0.08rem 0.45rem',
                     borderRadius: '9999px',
-                    border: 'none',
-                    backgroundColor: '#881337',
-                    color: '#ffffff',
-                    fontSize: '0.8rem',
-                    fontWeight: 600,
-                    cursor: 'pointer'
+                    backgroundColor: activeTab === 'following' ? '#881337' : '#e2e8f0',
+                    color: activeTab === 'following' ? '#ffffff' : '#475569',
                   }}
                 >
-                  Browse All Pages
+                  {followedCount}
+                </span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'all'}
+                onClick={() => setActiveTab('all')}
+                style={{
+                  padding: '0.42rem 0.9rem',
+                  borderRadius: '9999px',
+                  border: activeTab === 'all' ? '1px solid #fecdd3' : '1px solid transparent',
+                  backgroundColor: activeTab === 'all' ? '#fff1f2' : '#f1f5f9',
+                  fontSize: '0.8125rem',
+                  fontWeight: 700,
+                  color: activeTab === 'all' ? '#881337' : '#475569',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.45rem',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                <span>Discover Pages</span>
+                <span
+                  style={{
+                    fontSize: '0.7rem',
+                    fontWeight: 700,
+                    padding: '0.08rem 0.45rem',
+                    borderRadius: '9999px',
+                    backgroundColor: activeTab === 'all' ? '#881337' : '#e2e8f0',
+                    color: activeTab === 'all' ? '#ffffff' : '#475569',
+                  }}
+                >
+                  {pages.length}
+                </span>
+              </button>
+            </div>
+
+            <div style={{ position: 'relative', flex: '1 1 190px', maxWidth: '240px' }}>
+              <i
+                className="fa-solid fa-magnifying-glass"
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  left: '0.8rem',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  color: '#64748b',
+                  fontSize: '0.78rem',
+                  pointerEvents: 'none'
+                }}
+              />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search pages..."
+                aria-label="Search campus pages"
+                style={{
+                  width: '100%',
+                  height: '36px',
+                  padding: searchQuery ? '0 2rem 0 2.15rem' : '0 0.85rem 0 2.15rem',
+                  borderRadius: '9999px',
+                  border: '1px solid #e2e8f0',
+                  backgroundColor: '#f1f5f9',
+                  fontSize: '0.8125rem',
+                  color: '#0f172a',
+                  outline: 'none',
+                  boxSizing: 'border-box',
+                }}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear filter"
+                  style={{
+                    position: 'absolute',
+                    right: '0.4rem',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    width: '22px',
+                    height: '22px',
+                    borderRadius: '50%',
+                    border: 'none',
+                    background: '#e2e8f0',
+                    color: '#475569',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    fontSize: '0.7rem',
+                  }}
+                >
+                  <i className="fa-solid fa-xmark" aria-hidden="true"></i>
                 </button>
               )}
             </div>
-          ) : (
-            <div>
-              {visiblePages.map((page, idx) => {
-                const isFollowed = !!page.is_followed;
-                const isBusy = togglingPageId === page.id;
-                const followerCount = Number(page.followers_count) || 0;
+          </div>
+        </section>
 
-                return (
+        {errorMsg && (
+          <div
+            role="alert"
+            style={{
+              padding: '0.75rem 1rem',
+              borderRadius: '12px',
+              backgroundColor: '#fff1f2',
+              border: '1px solid #fecdd3',
+              color: '#9f1239',
+              fontSize: '0.825rem',
+              fontWeight: 600,
+            }}
+          >
+            <i className="fa-solid fa-circle-exclamation" style={{ marginRight: '0.45rem' }} aria-hidden="true"></i>
+            {errorMsg}
+          </div>
+        )}
+
+        {/* Content Area */}
+        {loading ? (
+          <div
+            className="card"
+            style={{
+              padding: '3rem 1.5rem',
+              borderRadius: '16px',
+              textAlign: 'center',
+              color: '#64748b',
+              fontSize: '0.875rem',
+              border: '1px solid rgba(15, 23, 42, 0.08)',
+            }}
+          >
+            <i className="fa-solid fa-circle-notch fa-spin" style={{ color: '#881337', fontSize: '1.25rem', marginBottom: '0.5rem', display: 'block' }}></i>
+            Loading campus pages...
+          </div>
+        ) : visiblePages.length === 0 ? (
+          <div
+            className="card"
+            style={{
+              padding: '3.25rem 1.5rem',
+              borderRadius: '16px',
+              textAlign: 'center',
+              backgroundColor: '#ffffff',
+              border: '1px solid rgba(15, 23, 42, 0.08)',
+              boxShadow: '0 1px 4px rgba(15, 23, 42, 0.05)',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+            }}
+          >
+            <div
+              style={{
+                width: '56px',
+                height: '56px',
+                borderRadius: '50%',
+                backgroundColor: '#fff1f2',
+                border: '1px solid #fecdd3',
+                color: '#881337',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '1.35rem',
+                marginBottom: '0.9rem',
+              }}
+              aria-hidden="true"
+            >
+              <i className={activeTab === 'following' && !searchQuery.trim() ? 'fa-solid fa-building-columns' : 'fa-solid fa-magnifying-glass'}></i>
+            </div>
+            <h3 style={{ margin: 0, fontWeight: 800, fontSize: '1.05rem', color: '#0f172a' }}>
+              {activeTab === 'following' && !searchQuery.trim()
+                ? "You aren't following any pages yet"
+                : 'No matching pages found'}
+            </h3>
+            <p style={{ margin: '0.35rem 0 1.25rem', fontSize: '0.84rem', color: '#64748b', maxWidth: '380px', lineHeight: 1.5 }}>
+              {activeTab === 'following' && !searchQuery.trim()
+                ? 'Follow official WMSU departments and student organizations to stay updated with their latest announcements and events.'
+                : 'Try searching with a different page name or abbreviation.'}
+            </p>
+            {activeTab === 'following' && !searchQuery.trim() && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('all')}
+                style={{
+                  padding: '0.55rem 1.25rem',
+                  borderRadius: '0.55rem',
+                  border: 'none',
+                  background: 'linear-gradient(135deg, #9f1239 0%, #7B0D1E 100%)',
+                  color: '#ffffff',
+                  fontSize: '0.84rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.45rem',
+                  boxShadow: '0 4px 10px rgba(123, 13, 30, 0.22)',
+                }}
+              >
+                <i className="fa-solid fa-compass" aria-hidden="true"></i>
+                <span>Discover Pages</span>
+              </button>
+            )}
+          </div>
+        ) : (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+              gap: '0.85rem',
+            }}
+          >
+            {visiblePages.map((page) => {
+              const isFollowed = !!page.is_followed;
+              const isBusy = togglingPageId === page.id;
+              const followerCount = Number(page.followers_count) || 0;
+
+              return (
+                <article
+                  key={page.id}
+                  style={{
+                    backgroundColor: '#ffffff',
+                    borderRadius: '14px',
+                    border: '1px solid #e2e8f0',
+                    boxShadow: '0 1px 3px rgba(15, 23, 42, 0.05)',
+                    overflow: 'hidden',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    transition: 'transform 0.15s ease, box-shadow 0.15s ease',
+                  }}
+                >
+                  {/* Mini Cover Banner */}
                   <div
-                    key={page.id}
-                    style={{
-                      padding: '1rem 1.35rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '1rem',
-                      borderTop: idx === 0 ? 'none' : '1px solid #f1f5f9',
-                      transition: 'background-color 0.15s ease'
+                    onClick={() => navigate(`${pageBasePath}/${page.id}`)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        navigate(`${pageBasePath}/${page.id}`);
+                      }
                     }}
-                    onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#f8fafc'; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+                    style={{
+                      height: '72px',
+                      background: 'linear-gradient(135deg, #7B0D1E 0%, #9f1239 60%, #4c0519 100%)',
+                      position: 'relative',
+                      cursor: 'pointer',
+                      overflow: 'hidden',
+                    }}
                   >
-                    <button
-                      type="button"
+                    {page.cover_url ? (
+                      <img src={page.cover_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    ) : (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          inset: 0,
+                          background: 'radial-gradient(circle at 85% 25%, rgba(255,255,255,0.16) 0%, transparent 60%)',
+                        }}
+                      />
+                    )}
+                  </div>
+
+                  {/* Card Body */}
+                  <div style={{ padding: '0 1rem 1rem', display: 'flex', flexDirection: 'column', flex: 1 }}>
+                    {/* Overlapping Avatar */}
+                    <div
                       onClick={() => navigate(`${pageBasePath}/${page.id}`)}
                       style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.9rem',
-                        minWidth: 0,
-                        flex: 1,
-                        background: 'none',
-                        border: 'none',
-                        padding: 0,
-                        textAlign: 'left',
-                        cursor: 'pointer'
+                        marginTop: '-26px',
+                        marginBottom: '0.6rem',
+                        width: 'fit-content',
+                        borderRadius: '50%',
+                        padding: '3px',
+                        backgroundColor: '#ffffff',
+                        boxShadow: '0 2px 8px rgba(15, 23, 42, 0.12)',
+                        cursor: 'pointer',
+                        position: 'relative',
+                        zIndex: 2,
                       }}
                     >
                       <PostPageAvatar
                         avatarUrl={page.avatar_url}
                         label={page.name}
                         fallbackCode={page.code}
-                        size="2.75rem"
+                        size="3.15rem"
                       />
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontWeight: 600, fontSize: '0.92rem', color: '#0f172a', lineHeight: 1.3 }}>
-                          {page.name}
-                        </div>
-                        {page.description && (
-                          <div
-                            style={{
-                              marginTop: '0.15rem',
-                              fontSize: '0.78rem',
-                              color: '#64748b',
-                              whiteSpace: 'nowrap',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis'
-                            }}
-                          >
-                            {page.description}
-                          </div>
-                        )}
-                        <div style={{ marginTop: '0.2rem', fontSize: '0.72rem', color: '#94a3b8', fontWeight: 500 }}>
-                          {followerCount} {followerCount === 1 ? 'follower' : 'followers'}
-                        </div>
-                      </div>
-                    </button>
+                    </div>
 
                     <button
                       type="button"
-                      disabled={isBusy}
-                      onClick={() => handleToggleFollow(page.id, isFollowed)}
-                      title={isFollowed ? 'Click to unfollow' : 'Click to follow'}
+                      onClick={() => navigate(`${pageBasePath}/${page.id}`)}
                       style={{
-                        padding: '0.42rem 0.95rem',
-                        borderRadius: '9999px',
-                        border: isFollowed ? '1px solid #cbd5e1' : '1px solid #881337',
-                        backgroundColor: isFollowed ? '#f8fafc' : '#881337',
-                        color: isFollowed ? '#334155' : '#ffffff',
-                        fontSize: '0.78rem',
-                        fontWeight: 600,
-                        cursor: isBusy ? 'wait' : 'pointer',
-                        flexShrink: 0,
-                        minWidth: '90px'
+                        background: 'none',
+                        border: 'none',
+                        padding: 0,
+                        textAlign: 'left',
+                        cursor: 'pointer',
+                        fontWeight: 800,
+                        fontSize: '0.95rem',
+                        color: '#0f172a',
+                        lineHeight: 1.3,
                       }}
                     >
-                      {isBusy ? 'Updating...' : isFollowed ? 'Following' : 'Follow'}
+                      {page.name}
                     </button>
+
+                    <div style={{ marginTop: '0.25rem', fontSize: '0.76rem', color: '#64748b', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                      <i className="fa-solid fa-users" style={{ fontSize: '0.7rem', color: '#881337' }} aria-hidden="true"></i>
+                      <span>{followerCount} {followerCount === 1 ? 'follower' : 'followers'}</span>
+                    </div>
+
+                    {page.description && (
+                      <p
+                        style={{
+                          margin: '0.45rem 0 0',
+                          fontSize: '0.78rem',
+                          color: '#64748b',
+                          lineHeight: 1.45,
+                          display: '-webkit-box',
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: 'vertical',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        {page.description}
+                      </p>
+                    )}
+
+                    {/* Action Buttons */}
+                    <div style={{ display: 'flex', gap: '0.5rem', marginTop: 'auto', paddingTop: '0.9rem' }}>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleToggleFollow(page.id, isFollowed)}
+                        title={isFollowed ? 'Click to unfollow' : 'Click to follow'}
+                        style={{
+                          flex: 1,
+                          padding: '0.48rem 0.75rem',
+                          borderRadius: '0.5rem',
+                          border: isFollowed ? '1px solid #cbd5e1' : 'none',
+                          background: isFollowed
+                            ? '#f1f5f9'
+                            : 'linear-gradient(135deg, #9f1239 0%, #7B0D1E 100%)',
+                          color: isFollowed ? '#334155' : '#ffffff',
+                          fontSize: '0.8rem',
+                          fontWeight: 700,
+                          cursor: isBusy ? 'wait' : 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '0.35rem',
+                        }}
+                      >
+                        <i className={`fa-solid ${isBusy ? 'fa-spinner fa-spin' : isFollowed ? 'fa-check' : 'fa-plus'}`} aria-hidden="true"></i>
+                        <span>{isBusy ? 'Updating...' : isFollowed ? 'Following' : 'Follow'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => navigate(`${pageBasePath}/${page.id}`)}
+                        style={{
+                          padding: '0.48rem 0.8rem',
+                          borderRadius: '0.5rem',
+                          border: '1px solid #e2e8f0',
+                          backgroundColor: '#f8fafc',
+                          color: '#334155',
+                          fontSize: '0.8rem',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        View
+                      </button>
+                    </div>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
+                </article>
+              );
+            })}
+          </div>
+        )}
       </main>
     </Layout>
   );
