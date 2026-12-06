@@ -26,6 +26,7 @@ import MyPageEvents from './pages/Staff/MyPageDashboard/MyPageEvents';
 import MyPageRegistration from './pages/Staff/MyPageDashboard/MyPageRegistration';
 import MyPageAttendance from './pages/Staff/MyPageDashboard/MyPageAttendance';
 import MyPageReports from './pages/Staff/MyPageDashboard/MyPageReports';
+import MyPageActivities from './pages/Staff/MyPageDashboard/MyPageActivities';
 import MyPageNotifications from './pages/Staff/MyPageDashboard/MyPageNotifications';
 import MyPageSettings from './pages/Staff/MyPageDashboard/MyPageSettings';
 import StaffProfile from './pages/Staff/StaffProfile';
@@ -107,6 +108,14 @@ function App() {
         <Route 
           path="/staff/mypage/reports" 
           element={<ProtectedRoute allowedRoles={['staff']}><MyPageReports onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
+        />
+        <Route 
+          path="/staff/mypage/activities" 
+          element={<ProtectedRoute allowedRoles={['staff']}><MyPageActivities onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
+        />
+        <Route 
+          path="/staff/activities" 
+          element={<ProtectedRoute allowedRoles={['staff']}><MyPageActivities onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
         />
         <Route 
           path="/staff/mypage/notifications" 

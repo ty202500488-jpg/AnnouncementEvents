@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import logo from '../../assets/images/wmsu-logo.png';
 import { PostPageAvatar, PortalMobileBottomNav, getInitials } from './PortalShellElements';
 import { formatPostTimestamp } from '../../utils/dateUtils';
-import { formatNotificationDisplay } from '../../utils/notificationUtils';
+import { formatNotificationDisplay, getNotificationToneStyle } from '../../utils/notificationUtils';
 import { performSecureLogout } from './ProtectedRoute';
 import '../../pages/styles/AdminDashboard.css';
 import revealStyles from '../../styles/DashboardReveal.module.css';
@@ -373,7 +373,7 @@ const AdminLayout = ({ children, headerCenter = null, fullBleed = false }) => {
                       </div>
                     ) : (
                       notifications.filter(n => !n.is_archived).map(notif => {
-                        const { pageName, title: displayTitle, summary } = formatNotificationDisplay(notif);
+                        const { pageName, title: displayTitle, summary, reason } = formatNotificationDisplay(notif);
                         return (
                         <div
                           key={notif.id}
@@ -382,7 +382,7 @@ const AdminLayout = ({ children, headerCenter = null, fullBleed = false }) => {
                             padding: '0.625rem 0.75rem',
                             borderRadius: '0.5rem',
                             borderBottom: '1px solid #e2e8f0',
-                            backgroundColor: !notif.is_read ? '#fff5f6' : 'transparent',
+                            ...getNotificationToneStyle(notif),
                             cursor: 'pointer',
                             display: 'flex',
                             flexDirection: 'column',
@@ -413,6 +413,11 @@ const AdminLayout = ({ children, headerCenter = null, fullBleed = false }) => {
                               {summary && (
                                 <p style={{ fontSize: '0.725rem', color: '#475569', margin: '0.1rem 0 0 0', lineHeight: 1.35 }}>
                                   {summary}
+                                </p>
+                              )}
+                              {reason && (
+                                <p style={{ fontSize: '0.725rem', color: '#475569', margin: '0.2rem 0 0 0', lineHeight: 1.35 }}>
+                                  <strong>Reason:</strong> {reason}
                                 </p>
                               )}
                             </div>

@@ -4,7 +4,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import StaffDashboardLayout from '../../assets/components/StaffDashboardLayout';
 import MyPageProfile from './MyPageDashboard/MyPageProfile';
 import { formatPostTimestamp } from '../../utils/dateUtils';
-import { EventPostMeta, EventPostActionBar, EventViewRegistrationsButton, PostAudienceBadge, ExpandablePostText } from '../../assets/components/PortalShellElements';
+import { EventPostMeta, EventPostActionBar, EventViewRegistrationsButton, PostAudienceBadge, ExpandablePostText, PostApprovalNotice, getPostApprovalState } from '../../assets/components/PortalShellElements';
 import EventRegistrationsManagerModal from '../../assets/components/EventRegistrationsManagerModal';
 import '../styles/StaffDashboard.css';
 import '../styles/MyPage.css';
@@ -628,7 +628,9 @@ export default function StaffMyPage() {
                       </div>
                     )}
 
-                    {isEvent && (
+                    <PostApprovalNotice post={post} />
+
+                    {isEvent && !getPostApprovalState(post) && (
                       <EventPostActionBar
                         requiresRegistration={post.requires_registration !== false}
                         registeredCount={currentRegistered}

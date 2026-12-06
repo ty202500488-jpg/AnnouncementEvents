@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { PostPageAvatar } from './PortalShellElements';
 import { formatPostTimestamp } from '../../utils/dateUtils';
-import { formatNotificationDisplay, useNotificationCenter } from '../../utils/notificationUtils';
+import { formatNotificationDisplay, getNotificationTone, useNotificationCenter } from '../../utils/notificationUtils';
 
 export default function NotificationFeedView({ endpoint }) {
   const navigate = useNavigate();
@@ -186,13 +186,13 @@ export default function NotificationFeedView({ endpoint }) {
       ) : (
         <div className="notif-item-list">
           {visibleNotifications.map((notif) => {
-            const { pageName, title: displayTitle, summary } = formatNotificationDisplay(notif);
+            const { pageName, title: displayTitle, summary, reason } = formatNotificationDisplay(notif);
             const isSelected = selectedIds.includes(notif.id);
 
             return (
               <div
                 key={notif.id}
-                className={`notif-item-card ${notif.is_read ? 'read' : 'unread'} ${isSelected ? 'selected' : ''}`}
+                className={`notif-item-card ${notif.is_read ? 'read' : 'unread'} tone-${getNotificationTone(notif)} ${isSelected ? 'selected' : ''}`}
                 onClick={() => {
                   if (isEditing) {
                     toggleSelect(notif.id);
@@ -229,6 +229,11 @@ export default function NotificationFeedView({ endpoint }) {
                     )}
                     {summary && (
                       <p className="notif-message-text">{summary}</p>
+                    )}
+                    {reason && (
+                      <p className="notif-message-text notif-reason-text">
+                        <strong>Reason:</strong> {reason}
+                      </p>
                     )}
                   </div>
                 </div>

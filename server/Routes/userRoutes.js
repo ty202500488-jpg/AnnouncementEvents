@@ -2502,7 +2502,7 @@ router.post('/events/:id/register', async (req, res) => {
 
         const ev = evRes.rows[0];
         if (!ev || ev.is_archived || String(ev.moderation_status || '').toLowerCase() !== 'approved') {
-            return res.status(404).json({ message: 'Event not found or unavailable.' });
+            return res.status(404).json({ message: 'Post unavailable' });
         }
 
         if (!ev.requires_registration) {

@@ -87,6 +87,32 @@ router.get('/posts/:id/image', async (req, res) => {
     }
 });
 
+// -------- POST AVAILABILITY (taken down / archived / unapproved / deleted => unavailable) -------- //
+router.get('/posts/:id/availability', async (req, res) => {
+    try {
+        const postId = Number(req.params.id);
+        if (!postId || isNaN(postId)) {
+            return res.status(200).json({ available: false, message: 'Post unavailable' });
+        }
+        const result = await pool.query(
+            `SELECT is_archived, moderation_status, status FROM posts WHERE post_id = $1 LIMIT 1`,
+            [postId]
+        );
+        const row = result.rows[0];
+        const available = Boolean(
+            row &&
+            !row.is_archived &&
+            String(row.moderation_status || '').toLowerCase() === 'approved' &&
+            !['rejected', 'archived'].includes(String(row.status || '').toLowerCase())
+        );
+        return res.status(200).json({ available, message: available ? undefined : 'Post unavailable' });
+    } catch (err) {
+        console.error('Error checking post availability:', err.message);
+        // Fail open so a transient error never blocks navigation.
+        return res.status(200).json({ available: true });
+    }
+});
+
 async function resolveUserId(req) {
     const authUser = await optionalAuthenticateUser(req);
     return authUser ? Number(authUser.user_id) : null;
@@ -840,6 +866,220 @@ router.get('/mypage/posts', async (req, res) => {
     }
 });
 
+// -------- GET /api/mypage/activities (Staff "Your Content" / Submission Activity Tracker) -------- //
+router.get('/mypage/activities', async (req, res) => {
+    try {
+        const user = await assertStaffOrAdmin(req, res);
+        if (!user) return;
+
+        await ensureUniversityWideColumn(pool);
+        await ensureEventRegistrationSchema(pool);
+
+        const { pageId } = req.query;
+        let whereClause = '';
+        let params = [];
+
+        if (pageId) {
+            const targetPageId = Number(pageId);
+            if (!Number.isSafeInteger(targetPageId) || targetPageId <= 0) {
+                return res.status(400).json({ message: 'Invalid page ID.' });
+            }
+            if (!(await canManagePage(pool, user, targetPageId))) {
+                return res.status(403).json({ message: 'Forbidden: You are not authorized to view activities for this page.' });
+            }
+            whereClause = 'WHERE p.page_id = $1';
+            params = [targetPageId];
+        } else {
+            whereClause = `WHERE (
+                p.creator_user_id = $1
+                OR p.page_id IN (
+                    SELECT page_id FROM pages WHERE created_by = $1
+                    UNION
+                    SELECT page_id FROM page_members WHERE user_id = $1 AND LOWER(status) = 'active'
+                )
+            )`;
+            params = [user.user_id];
+        }
+
+        const postsRes = await pool.query(
+            `SELECT p.post_id AS id,
+                    p.post_id,
+                    p.page_id,
+                    p.creator_user_id,
+                    COALESCE(NULLIF(TRIM(cu.first_name || ' ' || cu.last_name), ''), cu.email, 'Staff') AS creator_name,
+                    p.category_id,
+                    COALESCE(pc.category_name, 'General') AS category_name,
+                    p.post_type,
+                    p.title,
+                    p.content,
+                    CASE
+                        WHEN p.post_image IS NOT NULL AND p.post_image_mime IS NOT NULL
+                            THEN 'data:' || p.post_image_mime || ';base64,' || REPLACE(ENCODE(p.post_image, 'base64'), E'\n', '')
+                        WHEN p.image_url LIKE 'blob:%' THEN NULL
+                        ELSE p.image_url
+                    END AS image_url,
+                    p.audience,
+                    p.is_university_wide,
+                    p.is_pinned,
+                    p.moderation_status,
+                    p.status,
+                    p.is_archived,
+                    p.published_at,
+                    p.expires_at,
+                    p.archived_at,
+                    p.archive_reason,
+                    COALESCE(NULLIF(TRIM(au.first_name || ' ' || au.last_name), ''), au.email) AS archived_by_name,
+                    p.created_at,
+                    p.updated_at,
+                    COALESCE(pg.page_name, 'Campus Page') AS page_name,
+                    pg.page_code,
+                    CASE WHEN pg.avatar_url LIKE 'blob:%' THEN NULL ELSE pg.avatar_url END AS page_avatar_url,
+                    ed.event_date,
+                    ed.end_date,
+                    ed.location,
+                    ed.capacity,
+                    ed.registration_deadline,
+                    COALESCE(ed.requires_registration, TRUE) AS requires_registration,
+                    COALESCE((SELECT COUNT(*)::int FROM event_registrations er WHERE er.event_post_id = p.post_id AND LOWER(er.status) = 'registered'), 0) AS registered_count,
+                    ml.decision AS latest_moderation_decision,
+                    ml.reason AS latest_moderation_reason,
+                    ml.created_at AS latest_moderation_at,
+                    ml.reviewer_name AS latest_reviewer_name
+             FROM posts p
+             LEFT JOIN pages pg ON p.page_id = pg.page_id
+             LEFT JOIN post_categories pc ON p.category_id = pc.category_id
+             LEFT JOIN users cu ON p.creator_user_id = cu.user_id
+             LEFT JOIN users au ON p.archived_by = au.user_id
+             LEFT JOIN event_details ed ON p.post_id = ed.post_id
+             LEFT JOIN LATERAL (
+                 SELECT pml.decision,
+                        pml.reason,
+                        pml.created_at,
+                        COALESCE(NULLIF(TRIM(ru.first_name || ' ' || ru.last_name), ''), ru.email, 'Administrator') AS reviewer_name
+                 FROM post_moderation_logs pml
+                 LEFT JOIN users ru ON pml.reviewer_user_id = ru.user_id
+                 WHERE pml.post_id = p.post_id
+                 ORDER BY pml.created_at DESC, pml.moderation_id DESC
+                 LIMIT 1
+             ) ml ON TRUE
+             ${whereClause}
+             ORDER BY p.created_at DESC`,
+            params
+        );
+
+        const postIds = postsRes.rows.map((r) => r.post_id);
+        const logsByPost = new Map();
+
+        if (postIds.length > 0) {
+            const logsRes = await pool.query(
+                `SELECT pml.moderation_id,
+                        pml.post_id,
+                        pml.decision,
+                        pml.reason,
+                        pml.created_at,
+                        COALESCE(NULLIF(TRIM(ru.first_name || ' ' || ru.last_name), ''), ru.email, 'Administrator') AS reviewer_name
+                 FROM post_moderation_logs pml
+                 LEFT JOIN users ru ON pml.reviewer_user_id = ru.user_id
+                 WHERE pml.post_id = ANY($1::int[])
+                 ORDER BY pml.created_at ASC, pml.moderation_id ASC`,
+                [postIds]
+            );
+            for (const log of logsRes.rows) {
+                if (!logsByPost.has(log.post_id)) logsByPost.set(log.post_id, []);
+                logsByPost.get(log.post_id).push(log);
+            }
+        }
+
+        const counts = { all: 0, pending: 0, published: 0, declined: 0, removed_archived: 0 };
+
+        const items = postsRes.rows.map((row) => {
+            const modLower = String(row.moderation_status || '').trim().toLowerCase();
+            const statusLower = String(row.status || '').trim().toLowerCase();
+            const isArchived = Boolean(row.is_archived) || statusLower === 'archived';
+
+            let activityStatus = 'published';
+            if (isArchived) {
+                activityStatus = 'removed_archived';
+            } else if (['rejected', 'correction', 'needs_correction'].includes(modLower) || statusLower === 'rejected') {
+                activityStatus = 'declined';
+            } else if (modLower === 'pending' || statusLower === 'pending') {
+                activityStatus = 'pending';
+            } else {
+                activityStatus = 'published';
+            }
+
+            counts.all += 1;
+            counts[activityStatus] += 1;
+
+            const adminReason =
+                activityStatus === 'removed_archived'
+                    ? (row.archive_reason || row.latest_moderation_reason || '')
+                    : activityStatus === 'declined'
+                        ? (row.latest_moderation_reason || row.archive_reason || '')
+                        : (row.latest_moderation_reason || '');
+
+            const rawLogs = logsByPost.get(row.post_id) || [];
+            const history = [
+                {
+                    id: `submitted-${row.post_id}`,
+                    event: 'submitted',
+                    label: row.post_type === 'event' ? 'Event Submitted' : 'Announcement Submitted',
+                    actor: row.creator_name || 'Staff',
+                    reason: null,
+                    timestamp: row.created_at
+                },
+                ...rawLogs.map((l) => {
+                    const dec = String(l.decision || '').toLowerCase();
+                    const label =
+                        dec === 'approve'
+                            ? 'Approved by Admin'
+                            : dec === 'correction'
+                                ? 'Correction Requested by Admin'
+                                : 'Declined / Action by Admin';
+                    return {
+                        id: `mod-${l.moderation_id}`,
+                        event: dec || 'review',
+                        label,
+                        actor: l.reviewer_name || 'Administrator',
+                        reason: l.reason || null,
+                        timestamp: l.created_at
+                    };
+                })
+            ];
+
+            if (isArchived && row.archived_at) {
+                const alreadyLoggedClose = rawLogs.some(
+                    (l) => l.reason && row.archive_reason && l.reason === row.archive_reason
+                );
+                if (!alreadyLoggedClose) {
+                    history.push({
+                        id: `archived-${row.post_id}`,
+                        event: 'archived',
+                        label: 'Removed / Archived by Admin',
+                        actor: row.archived_by_name || 'Administrator',
+                        reason: row.archive_reason || null,
+                        timestamp: row.archived_at
+                    });
+                }
+            }
+
+            history.sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0));
+
+            return {
+                ...row,
+                activity_status: activityStatus,
+                admin_reason: String(adminReason || '').trim(),
+                history
+            };
+        });
+
+        return res.status(200).json({ items, counts });
+    } catch (err) {
+        console.error('Error fetching mypage activities:', err);
+        return res.status(500).json({ message: 'Failed to load staff activities.' });
+    }
+});
+
 // -------- GET /api/categories -------- //
 router.get('/categories', async (req, res) => {
     try {
@@ -850,12 +1090,11 @@ router.get('/categories', async (req, res) => {
     }
 });
 
+// Every announcement/event posted (or edited) by non-admin staff must be reviewed and
+// approved by an admin before it appears on the page profile or in the attendance section.
+// Only admins bypass review, regardless of audience.
 function requiresPublicAdminApproval(audience, user) {
-    if (String(user?.role || '').toLowerCase() === 'admin') {
-        return false;
-    }
-    const normalized = String(audience || 'All Campus').trim().toLowerCase();
-    return !['followers', 'followers only', 'only followers', 'private'].includes(normalized);
+    return String(user?.role || '').toLowerCase() !== 'admin';
 }
 
 async function assertPageApprovedForPosting(res, pageId) {

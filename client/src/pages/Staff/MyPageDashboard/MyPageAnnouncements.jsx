@@ -6,6 +6,7 @@ import {
   PostOwnerActionMenu,
   ExpandablePostText,
   PostEditDeleteModals,
+  PostApprovalNotice,
   updatePostRequest,
   deletePostRequest,
 } from '../../../assets/components/PortalShellElements';
@@ -236,6 +237,8 @@ export default function MyPageAnnouncements() {
                       />
                     </div>
                   )}
+
+                  <PostApprovalNotice post={item} />
                 </article>
               );
             })}

@@ -112,7 +112,7 @@ router.get('/registrations/events/:eventId/students', async (req, res) => {
 
         const managedPageIds = await getUserManagedPages(user.user_id);
         const eventCheck = await pool.query(
-            `SELECT post_id FROM posts WHERE post_id = $1 AND page_id = ANY($2::int[])`,
+            `SELECT post_id FROM posts WHERE post_id = $1 AND page_id = ANY($2::int[]) AND LOWER(moderation_status) = 'approved'`,
             [eventId, managedPageIds]
         );
 
@@ -229,7 +229,7 @@ router.get('/registrations/events/:eventId/students/:registrationId', async (req
 
         const managedPageIds = await getUserManagedPages(user.user_id);
         const eventCheck = await pool.query(
-            `SELECT post_id FROM posts WHERE post_id = $1 AND page_id = ANY($2::int[])`,
+            `SELECT post_id FROM posts WHERE post_id = $1 AND page_id = ANY($2::int[]) AND LOWER(moderation_status) = 'approved'`,
             [eventId, managedPageIds]
         );
         if (eventCheck.rows.length === 0 && String(user.role_name).toLowerCase() !== 'admin') {
@@ -300,7 +300,7 @@ router.put('/registrations/events/:eventId/students/:registrationId/status', asy
 
         const managedPageIds = await getUserManagedPages(user.user_id);
         const eventRes = await pool.query(
-            `SELECT p.post_id, p.page_id, p.title, ed.capacity
+            `SELECT p.post_id, p.page_id, p.title, p.moderation_status, ed.capacity
              FROM posts p
              JOIN event_details ed ON p.post_id = ed.post_id
              WHERE p.post_id = $1`,
@@ -312,6 +312,9 @@ router.put('/registrations/events/:eventId/students/:registrationId/status', asy
         const eventRow = eventRes.rows[0];
         if (!managedPageIds.includes(eventRow.page_id) && String(user.role_name).toLowerCase() !== 'admin') {
             return res.status(403).json({ message: 'Access denied to this event.' });
+        }
+        if (String(eventRow.moderation_status || '').toLowerCase() !== 'approved') {
+            return res.status(403).json({ message: 'This event is awaiting admin approval. Registrations are locked until it is approved.' });
         }
 
         const action = String(req.body?.action || '').trim().toLowerCase();
@@ -423,7 +426,7 @@ router.get('/registrations/events/:eventId/export', async (req, res) => {
 
         const managedPageIds = await getUserManagedPages(user.user_id);
         const eventCheck = await pool.query(
-            `SELECT post_id FROM posts WHERE post_id = $1 AND page_id = ANY($2::int[])`,
+            `SELECT post_id FROM posts WHERE post_id = $1 AND page_id = ANY($2::int[]) AND LOWER(moderation_status) = 'approved'`,
             [eventId, managedPageIds]
         );
         if (eventCheck.rows.length === 0 && String(user.role_name).toLowerCase() !== 'admin') {

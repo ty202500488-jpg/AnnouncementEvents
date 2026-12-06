@@ -212,6 +212,13 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
       iconColor: '#4f46e5',
     },
     {
+      key: 'activities',
+      label: 'Activities',
+      to: '/staff/mypage/activities',
+      icon: 'fa-solid fa-clock-rotate-left',
+      iconColor: '#b45309',
+    },
+    {
       key: 'reports',
       label: 'Reports',
       to: '/staff/mypage/reports',

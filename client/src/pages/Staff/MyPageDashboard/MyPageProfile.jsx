@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import '../../styles/PageView.css';
 import '../../styles/StudentDashboard.css';
-import { PortalNavbar, PortalMobileBottomNav, PortalToast, buildPortalProfileMenuItems, EventPostMeta, EventPostActionBar, EventViewRegistrationsButton, PostAudienceBadge, getInitials, ExpandablePostText } from '../../../assets/components/PortalShellElements';
+import { PortalNavbar, PortalMobileBottomNav, PortalToast, buildPortalProfileMenuItems, EventPostMeta, EventPostActionBar, EventViewRegistrationsButton, PostAudienceBadge, getInitials, ExpandablePostText, PostApprovalNotice, getPostApprovalState } from '../../../assets/components/PortalShellElements';
 import EventRegistrationsManagerModal from '../../../assets/components/EventRegistrationsManagerModal';
 import PostComposerModal from '../../../assets/components/PostComposerModal';
 import { formatPostTimestamp } from '../../../utils/dateUtils';
@@ -920,7 +920,9 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
                       </div>
                     )}
 
-                    {isEvent && (
+                    <PostApprovalNotice post={item} />
+
+                    {isEvent && !getPostApprovalState(item) && (
                       <EventPostActionBar
                         requiresRegistration={item.requires_registration !== false}
                         registeredCount={currentRegistered}

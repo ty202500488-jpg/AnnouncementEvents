@@ -145,6 +145,7 @@ const authorizeStaffForEvent = async (req, res, next) => {
              JOIN pages pg ON p.page_id = pg.page_id
              LEFT JOIN page_members pm ON pg.page_id = pm.page_id AND pm.user_id = $2 AND LOWER(pm.status) = 'active'
              WHERE p.post_id = $1 AND p.post_type = 'event'
+               AND LOWER(p.moderation_status) = 'approved'
                AND (pg.created_by = $2 OR pm.user_id = $2 OR $3 = 'admin')`,
             [eventId, userId, String(req.user.role_name || '').toLowerCase()]
         );

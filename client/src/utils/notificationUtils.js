@@ -38,6 +38,10 @@ export function useHighlightedPost(isReady, onDeepLink) {
         timer = setTimeout(() => {
           setHighlightedId(prev => (prev === String(targetId) ? null : prev));
         }, 3500);
+      } else {
+        isPostAvailable(targetId).then((available) => {
+          if (!available) showPostUnavailableToast();
+        });
       }
     });
 
@@ -66,6 +70,58 @@ export function getHighlightedCardProps(item, highlightedPostId) {
   };
 }
 
+/** Small self-contained toast so any click handler can say "Post unavailable". */
+export function showPostUnavailableToast(message = 'Post unavailable') {
+  if (typeof document === 'undefined') return;
+  document.getElementById('post-unavailable-toast')?.remove();
+  const el = document.createElement('div');
+  el.id = 'post-unavailable-toast';
+  el.setAttribute('role', 'alert');
+  el.textContent = message;
+  Object.assign(el.style, {
+    position: 'fixed',
+    left: '50%',
+    bottom: '5.5rem',
+    transform: 'translateX(-50%)',
+    zIndex: '10000',
+    maxWidth: 'calc(100vw - 2rem)',
+    padding: '0.7rem 1.25rem',
+    borderRadius: '9999px',
+    background: '#1e293b',
+    color: '#ffffff',
+    fontSize: '0.875rem',
+    fontWeight: '600',
+    boxShadow: '0 10px 25px -5px rgba(0,0,0,0.3)',
+  });
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+/** Asks the server whether a post can still be viewed. Fails open on network errors. */
+export async function isPostAvailable(postId) {
+  if (!postId) return true;
+  try {
+    const res = await fetch(`/api/posts/${postId}/availability`);
+    if (!res.ok) return true;
+    const data = await res.json();
+    return data.available !== false;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Student notification click guard: if the notification points to a post that was taken down,
+ * show "Post unavailable" and report false so the caller does not navigate.
+ */
+export async function ensureNotificationPostAvailable(notif) {
+  const url = String(notif?.url || notif?.link || '');
+  if (!notif?.post_id || !url.startsWith('/student/')) return true;
+  const available = await isPostAvailable(notif.post_id);
+  if (!available) showPostUnavailableToast();
+  return available;
+}
+
 export function dispatchNotificationsUpdated() {
   window.dispatchEvent(new CustomEvent('notifications-updated'));
 }
@@ -88,10 +144,56 @@ export function formatNotificationDisplay(notif) {
         : 'Published a new announcement')
     : rawMessage;
 
+  // Split a trailing "Reason: ..." off the message so it can be shown on its own line below.
+  const reasonMatch = summary.match(/^([\s\S]*?)\s*\bReason:\s*([\s\S]+)$/i);
+  const mainSummary = reasonMatch ? reasonMatch[1].trim() : summary;
+  const reason = reasonMatch ? reasonMatch[2].trim() : '';
+
   return {
     pageName,
     title: title && title.toLowerCase() !== pageName.toLowerCase() ? title : '',
-    summary,
+    summary: mainSummary,
+    reason,
+  };
+}
+
+/**
+ * Color indicator for a notification, derived automatically from its type and title:
+ *  - red   : admin actions that remove or reject content (archived, taken down, removed,
+ *            deleted, rejected, suspended, correction requested)
+ *  - green : admin approvals (post / event / page approved)
+ *  - blue  : everything else (general notices and post-related updates)
+ * A server-provided `tone` ('red' | 'green' | 'blue') always wins.
+ */
+const RED_ACTION_PATTERN = /\b(archived|taken down|take down|takedown|removed|deleted|rejected|declined|suspended|correction)\b/i;
+const GREEN_ACTION_PATTERN = /\b(approved|approval granted)\b/i;
+
+export function getNotificationTone(notif) {
+  const explicit = String(notif?.tone || '').toLowerCase();
+  if (explicit === 'red' || explicit === 'green' || explicit === 'blue') return explicit;
+
+  const type = String(notif?.type || '').toLowerCase();
+  const title = String(notif?.title || '');
+  if (type === 'moderation' || type === 'page') {
+    if (RED_ACTION_PATTERN.test(title)) return 'red';
+    if (GREEN_ACTION_PATTERN.test(title)) return 'green';
+  }
+  return 'blue';
+}
+
+const NOTIFICATION_TONE_COLORS = {
+  red: { unread: '#fee2e2', read: '#fef2f2', border: '#fecaca', accent: '#dc2626' },
+  green: { unread: '#dcfce7', read: '#f0fdf4', border: '#bbf7d0', accent: '#16a34a' },
+  blue: { unread: '#dbeafe', read: '#eff6ff', border: '#bfdbfe', accent: '#2563eb' },
+};
+
+/** Inline style (container color + accent bar) for notification rows rendered with inline styles. */
+export function getNotificationToneStyle(notif) {
+  const colors = NOTIFICATION_TONE_COLORS[getNotificationTone(notif)];
+  return {
+    backgroundColor: notif?.is_read ? colors.read : colors.unread,
+    border: `1px solid ${colors.border}`,
+    borderLeft: `4px solid ${colors.accent}`,
   };
 }
 
@@ -259,11 +361,12 @@ export function useNotificationCenter(baseEndpoint) {
     }
   };
 
-  const handleNotificationClick = (notif, navigate) => {
+  const handleNotificationClick = async (notif, navigate) => {
     if (!notif.is_read) {
       handleMarkAsRead(notif.id);
     }
     if (notif.url && navigate) {
+      if (!(await ensureNotificationPostAvailable(notif))) return;
       navigate(notif.url);
     }
   };
