@@ -1,9 +1,35 @@
 import { Fragment, useState, useRef, useEffect, useCallback } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import InteractiveCrimsonBg from '../assets/components/InteractiveCrimsonBg';
-import { useInteractiveCrimsonBg } from '../utils/useInteractiveCrimsonBg';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Calendar, Megaphone, Bell } from 'lucide-react';
+import wmsuLogo from '../assets/images/wmsu-logo.png';
+import campusPhoto from '../assets/images/wmsu-login-campus.jpg';
+import LegalModal from '../assets/components/LegalModal';
 import '../pages/styles/Auth.css';
 import revealStyles from '../styles/DashboardReveal.module.css';
+
+const CAMPUS_FLOATING_PILLS = [
+  {
+    id: 'pill-announcements',
+    className: 'is-top-right',
+    Icon: Megaphone,
+    title: 'Campus Announcements',
+    meta: 'Official WMSU notices'
+  },
+  {
+    id: 'pill-events',
+    className: 'is-mid-left',
+    Icon: Calendar,
+    title: 'Upcoming Events',
+    meta: 'QR check-in ready'
+  },
+  {
+    id: 'pill-alerts',
+    className: 'is-mid-right',
+    Icon: Bell,
+    title: 'Instant Updates',
+    meta: 'College & org feeds'
+  }
+];
 
 const collegeDepartments = {
   'College of Law (LAW)': 1,
@@ -125,8 +151,6 @@ const INITIAL_REG_DATA = {
 export default function Auth() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { hostRef: authBgRef, ripples, onMouseMove: handleAuthBgMove, onMouseLeave: handleAuthBgLeave, onClick: handleAuthBgClick } =
-    useInteractiveCrimsonBg('a, button, input, select, textarea, label, .login-card');
   const [activeTab, setActiveTab] = useState(() => (searchParams.get('tab') === 'register' ? 'register' : 'login'));
   const [selectedCollege, setSelectedCollege] = useState('');
   const [availableCourses, setAvailableCourses] = useState([]);
@@ -134,6 +158,7 @@ export default function Auth() {
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [showRegPassword, setShowRegPassword] = useState(false);
   const [showRegConfirmPassword, setShowRegConfirmPassword] = useState(false);
+  const [legalModalDoc, setLegalModalDoc] = useState(null); // null | 'terms' | 'privacy'
 
   const [modalConfig, setModalConfig] = useState({
     isOpen: false,
@@ -945,26 +970,79 @@ export default function Auth() {
   };
 
   return (
-    <div
-      ref={authBgRef}
-      className="auth-page-root interactive-crimson-host"
-      onMouseMove={handleAuthBgMove}
-      onMouseLeave={handleAuthBgLeave}
-      onClick={handleAuthBgClick}
-    >
-      <InteractiveCrimsonBg ripples={ripples} />
-      <main className="login-wrapper">
-        <div className={`login-card-wrapper ${activeTab === 'register' ? 'wide-mode' : ''}`}>
-          <div className={`card-glow-bg ${loginPhase === 'exiting' ? revealStyles.cardGlowExit : ''}`}></div>
+    <div className="auth-page-root">
+      <div className="auth-split-shell">
+        {/* Left Visual Panel: Muted WMSU Campus Photo Fade + Minimal Floating Pills */}
+        <aside className="auth-visual-panel" aria-label="WMSU Crimson Campus Portal">
+          <div className="auth-campus-backdrop" aria-hidden="true">
+            <img src={campusPhoto} alt="" className="auth-campus-photo" />
+            <div className="auth-campus-tint" />
+            <div className="auth-campus-fade" />
 
-          <div className={`login-card ${loginPhase === 'exiting' ? revealStyles.loginCardExit : ''}`}>
-            <div className={`login-header ${activeTab === 'register' && regStep === 'awaiting_confirmation' ? 'is-otp-step' : ''}`}>
-              <h2 className="shimmer-glow-text">
-                {activeTab === 'login' ? 'Welcome Back' : 'Create Account'}
-              </h2>
-              {activeTab === 'login' && (
-                <p><span>WMSU Campus Portal &middot; Sign in to continue</span></p>
-              )}
+            {CAMPUS_FLOATING_PILLS.map(({ id, className, Icon, title, meta }, idx) => (
+              <div
+                key={id}
+                className={`auth-floating-pill ${className}`}
+                style={{ '--pill-delay': `${idx * 0.45}s` }}
+              >
+                <span className="auth-floating-pill-icon">
+                  <Icon size={15} strokeWidth={2.2} />
+                </span>
+                <span className="auth-floating-pill-text">
+                  <strong>{title}</strong>
+                  <span>{meta}</span>
+                </span>
+              </div>
+            ))}
+          </div>
+
+          {/* Top-Left Brand Lockup */}
+          <Link to="/" className="auth-brand-lockup" aria-label="Back to CRIMSON Home">
+            <img src={wmsuLogo} alt="CRIMSON Logo" className="auth-brand-logo-img" />
+            <span className="auth-brand-name">
+              CRIM<span className="auth-brand-accent">SON</span>
+            </span>
+          </Link>
+
+          {/* Bottom-Left Editorial Hero Copy */}
+          <div className="auth-hero-copy">
+            <h1 className="auth-hero-title">
+              <span className="auth-hero-line">Every campus update</span>
+              <span className="auth-hero-line">
+                every event <em>ready</em>
+              </span>
+            </h1>
+            <p className="auth-hero-subtitle">
+              Sign in to manage campus announcements, event registrations, and student updates — built for WMSU.
+            </p>
+          </div>
+        </aside>
+
+        {/* Right Form Panel */}
+        <main className="login-wrapper">
+          {loginPhase !== 'idle' && (
+            <div className="auth-loading-bar" aria-hidden="true">
+              <div className="auth-loading-bar-fill" />
+            </div>
+          )}
+          <div className="auth-form-stage">
+            <div className={`login-card-wrapper ${activeTab === 'register' ? 'wide-mode' : ''}`}>
+              <div className={`login-card ${loginPhase === 'exiting' ? revealStyles.loginCardExit : ''}`}>
+                {/* Compact mobile brand header (shown when left visual panel is hidden on small screens) */}
+                <Link to="/" className="auth-mobile-brand" aria-label="Back to CRIMSON Home">
+                  <img src={wmsuLogo} alt="CRIMSON Logo" className="auth-brand-logo-img" />
+                  <span className="auth-brand-name">
+                    CRIM<span className="auth-brand-accent">SON</span>
+                  </span>
+                </Link>
+
+                <div className={`login-header ${activeTab === 'register' && regStep === 'awaiting_confirmation' ? 'is-otp-step' : ''}`}>
+                  <h2 className="shimmer-glow-text">
+                    {activeTab === 'login' ? 'Welcome Back' : 'Create Account'}
+                  </h2>
+                  {activeTab === 'login' && (
+                    <p><span>Sign in to continue</span></p>
+                  )}
 
               {activeTab === 'register' && regStep !== 'awaiting_confirmation' && (() => {
                 const steps = [
@@ -1051,7 +1129,7 @@ export default function Auth() {
                 <div className="input-container">
                   <input 
                     type="text" 
-                    placeholder="username@wmsu.edu.ph" 
+                    placeholder="Enter your WMSU email" 
                     value={loginData.email}
                     onChange={(e) => setLoginData({ ...loginData, email: e.target.value })}
                     required 
@@ -1064,7 +1142,7 @@ export default function Auth() {
                 <div className="input-container password-container">
                   <input 
                     type={showLoginPassword ? 'text' : 'password'} 
-                    placeholder="••••••••" 
+                    placeholder="Enter your password" 
                     value={loginData.password}
                     onChange={(e) => setLoginData({ ...loginData, password: e.target.value })}
                     required 
@@ -1320,7 +1398,17 @@ export default function Auth() {
                         required
                       />
                       <span>
-                        I agree to the <a href="#" className="inline-link">Terms &amp; Conditions</a>
+                        I agree to the{' '}
+                        <a
+                          href="#terms"
+                          className="inline-link"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            setLegalModalDoc('terms');
+                          }}
+                        >
+                          Terms &amp; Conditions
+                        </a>
                       </span>
                     </label>
                   </div>
@@ -1462,10 +1550,35 @@ export default function Auth() {
                   </button>
                 </div>
               ) : null}
+                </div>
+              </div>
             </div>
+
+            <footer className="auth-legal-footer">
+              By continuing, you agree to our{' '}
+              <a
+                href="#terms"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setLegalModalDoc('terms');
+                }}
+              >
+                Terms
+              </a>{' '}
+              and{' '}
+              <a
+                href="#privacy"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setLegalModalDoc('privacy');
+                }}
+              >
+                Privacy Policy
+              </a>
+            </footer>
           </div>
-        </div>
-      </main>
+        </main>
+      </div>
 
       {/* Forgot Password OTP Recovery Modal */}
       {forgotModal.isOpen && (
@@ -1637,6 +1750,12 @@ export default function Auth() {
           </div>
         </div>
       )}
+
+      <LegalModal
+        activeDoc={legalModalDoc}
+        onChangeDoc={setLegalModalDoc}
+        onClose={() => setLegalModalDoc(null)}
+      />
     </div>
   );
 }
