@@ -201,6 +201,7 @@ router.get('/my-page-status', async (req, res) => {
             pageCode: page.page_code || 'SAO',
             description: page.page_description || '',
             profileImage: page.avatar_url || null,
+            profile_image: page.avatar_url || null,
             followers_count: page.followers_count || 0,
             followersCount: page.followers_count || 0,
             status: String(page.status || 'Pending').toLowerCase(),
@@ -327,18 +328,23 @@ const handleUpdateMyPage = async (req, res) => {
             return res.status(403).json({ message: 'Forbidden: You are not authorized to manage this page.' });
         }
 
+        const hasProfileImage = Object.prototype.hasOwnProperty.call(req.body || {}, 'profileImage');
+        const categoryVal = req.body?.category ? String(req.body.category).trim() : null;
         const updRes = await pool.query(
             `UPDATE pages
              SET page_name = COALESCE($1, page_name),
                  page_description = COALESCE($2, page_description),
-                 avatar_url = COALESCE($3, avatar_url)
+                 avatar_url = CASE WHEN $5::boolean THEN NULLIF(TRIM(COALESCE($3, '')), '') ELSE avatar_url END,
+                 page_type = COALESCE($6, page_type)
              WHERE page_id = $4
              RETURNING *`,
             [
                 pageName || null,
                 description ?? pageDescription ?? null,
-                profileImage || null,
-                targetPageId
+                hasProfileImage ? String(profileImage ?? '') : null,
+                targetPageId,
+                hasProfileImage,
+                categoryVal
             ]
         );
 
@@ -421,13 +427,15 @@ const saveMyPageSettings = async (req, res) => {
                 allowStudentComments: payload.allowStudentComments ?? currentPrefs.allowStudentComments
             });
 
+            const categoryVal = payload.category ? String(payload.category).trim() : null;
             await pool.query(
                 `UPDATE pages
                  SET page_name = COALESCE($1, page_name),
                      page_description = COALESCE($2, page_description),
                      contact_email = COALESCE($3, contact_email),
                      allow_event_registration = COALESCE($4, allow_event_registration),
-                     notification_settings = $5::jsonb
+                     notification_settings = $5::jsonb,
+                     page_type = COALESCE($7, page_type)
                  WHERE page_id = $6`,
                 [
                     pageName ? String(pageName).trim() : null,
@@ -435,7 +443,8 @@ const saveMyPageSettings = async (req, res) => {
                     contactEmail || null,
                     allowEventRegistration,
                     JSON.stringify(mergedPrefs),
-                    page.page_id
+                    page.page_id,
+                    categoryVal
                 ]
             );
             return res.status(200).json({
@@ -511,11 +520,11 @@ router.get('/spotlight', async (req, res) => {
                     COALESCE(ed.requires_registration, TRUE) AS requires_registration,
                     COALESCE(ed.registration_mode, 'first_come') AS registration_mode,
                     COALESCE(ed.registration_requirements, '[]'::jsonb) AS registration_requirements,
-                    (SELECT COUNT(*)::int FROM event_registrations er WHERE er.event_post_id = p.post_id AND LOWER(er.status) = 'registered') AS registered_count,
+                    (SELECT COUNT(*)::int FROM event_registrations er WHERE er.event_post_id = p.post_id AND LOWER(er.status) IN ('registered', 'attended')) AS registered_count,
                     (SELECT COUNT(*)::int FROM event_registrations er_p WHERE er_p.event_post_id = p.post_id AND LOWER(er_p.status) = 'pending') AS pending_registration_count,
                     CASE WHEN $1::int IS NOT NULL AND EXISTS(
                         SELECT 1 FROM event_registrations er2
-                        WHERE er2.event_post_id = p.post_id AND er2.registrant_user_id = $1 AND LOWER(er2.status) = 'registered'
+                        WHERE er2.event_post_id = p.post_id AND er2.registrant_user_id = $1 AND LOWER(er2.status) IN ('registered', 'attended')
                     ) THEN TRUE ELSE FALSE END AS is_registered,
                     (SELECT er_me.status FROM event_registrations er_me
                      WHERE $1::int IS NOT NULL AND er_me.event_post_id = p.post_id AND er_me.registrant_user_id = $1 AND LOWER(er_me.status) != 'cancelled'
@@ -533,6 +542,7 @@ router.get('/spotlight', async (req, res) => {
                AND p.is_university_wide = TRUE
                AND LOWER(p.moderation_status) = 'approved'
                AND ($2::int IS NULL OR p.academic_year_id = $2)
+               AND (pg.page_id IS NULL OR LOWER(COALESCE(pg.status, 'approved')) IN ('approved', 'active'))
                AND (p.expires_at IS NULL OR p.expires_at > NOW())
                AND (
                    TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) NOT IN ('followers', 'followers only', 'only followers', 'private')
@@ -605,6 +615,7 @@ const handleDashboardFetch = async (req, res) => {
                AND p.is_archived = FALSE
                AND LOWER(p.moderation_status) = 'approved'
                AND ($2::int IS NULL OR p.academic_year_id = $2)
+               AND (pg.page_id IS NULL OR LOWER(COALESCE(pg.status, 'approved')) IN ('approved', 'active'))
                AND (
                    LOWER(COALESCE(p.audience, 'All Campus')) NOT IN ('followers', 'followers only', 'only followers', 'private')
                    OR (
@@ -662,7 +673,7 @@ const handleDashboardFetch = async (req, res) => {
                     COALESCE(pg.page_name, 'Student Affairs Office') AS page_name,
                     COALESCE(pg.page_name, 'Student Affairs Office') AS department_name,
                     pg.avatar_url AS page_avatar_url,
-                    COUNT(er.registration_id) FILTER (WHERE LOWER(er.status) = 'registered')::int AS registered_count,
+                    COUNT(er.registration_id) FILTER (WHERE LOWER(er.status) IN ('registered', 'attended'))::int AS registered_count,
                     COUNT(er.registration_id) FILTER (WHERE LOWER(er.status) = 'pending')::int AS pending_registration_count
              FROM posts p
              JOIN event_details ed ON p.post_id = ed.post_id
@@ -673,6 +684,7 @@ const handleDashboardFetch = async (req, res) => {
                AND p.is_archived = FALSE
                AND LOWER(p.moderation_status) = 'approved'
                AND ($2::int IS NULL OR p.academic_year_id = $2)
+               AND (pg.page_id IS NULL OR LOWER(COALESCE(pg.status, 'approved')) IN ('approved', 'active'))
                AND (
                    LOWER(COALESCE(p.audience, 'All Campus')) NOT IN ('followers', 'followers only', 'only followers', 'private')
                    OR (
@@ -816,7 +828,7 @@ router.get('/mypage/posts', async (req, res) => {
                     COALESCE(ed.requires_registration, TRUE) AS requires_registration,
                     COALESCE(ed.registration_mode, 'first_come') AS registration_mode,
                     COALESCE(ed.registration_requirements, '[]'::jsonb) AS registration_requirements,
-                    COALESCE((SELECT COUNT(*)::int FROM event_registrations er WHERE er.event_post_id = p.post_id AND LOWER(er.status) = 'registered'), 0) AS registered_count,
+                    COALESCE((SELECT COUNT(*)::int FROM event_registrations er WHERE er.event_post_id = p.post_id AND LOWER(er.status) IN ('registered', 'attended')), 0) AS registered_count,
                     COALESCE((SELECT COUNT(*)::int FROM event_registrations er WHERE er.event_post_id = p.post_id AND LOWER(er.status) = 'pending'), 0) AS pending_registration_count,
                     TRUE AS is_owner,
                     COALESCE(pg.page_name, 'Student Affairs Office') AS page_name
@@ -1772,11 +1784,11 @@ async function handleGetPagePosts(req, res) {
                     COALESCE(ed.requires_registration, TRUE) AS requires_registration,
                     COALESCE(ed.registration_mode, 'first_come') AS registration_mode,
                     COALESCE(ed.registration_requirements, '[]'::jsonb) AS registration_requirements,
-                    COUNT(er.registration_id) FILTER (WHERE LOWER(er.status) = 'registered')::int AS registered_count,
+                    COUNT(er.registration_id) FILTER (WHERE LOWER(er.status) IN ('registered', 'attended'))::int AS registered_count,
                     COUNT(er.registration_id) FILTER (WHERE LOWER(er.status) = 'pending')::int AS pending_registration_count,
                     CASE WHEN $2::int IS NOT NULL AND EXISTS(
                         SELECT 1 FROM event_registrations er2
-                        WHERE er2.event_post_id = p.post_id AND er2.registrant_user_id = $2 AND LOWER(er2.status) = 'registered'
+                        WHERE er2.event_post_id = p.post_id AND er2.registrant_user_id = $2 AND LOWER(er2.status) IN ('registered', 'attended')
                     ) THEN TRUE ELSE FALSE END AS is_registered,
                     (SELECT er_me.status FROM event_registrations er_me
                      WHERE $2::int IS NOT NULL AND er_me.event_post_id = p.post_id AND er_me.registrant_user_id = $2 AND LOWER(er_me.status) != 'cancelled'
@@ -1799,11 +1811,26 @@ async function handleGetPagePosts(req, res) {
                AND LOWER(p.moderation_status) = 'approved'
                AND ($3::int IS NULL OR p.academic_year_id = $3)
                AND (
-                   TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) IN ('all campus', 'public', 'everyone', 'campus', '')
+                   LOWER(COALESCE(pg.status, 'approved')) IN ('approved', 'active')
                    OR (
-                       $2::int IS NOT NULL
-                       AND TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) != 'private'
-                       AND EXISTS(SELECT 1 FROM page_follows pf_vis WHERE pf_vis.page_id = p.page_id AND pf_vis.follower_user_id = $2)
+                       $2::int IS NOT NULL AND (
+                           pg.created_by = $2
+                           OR EXISTS(SELECT 1 FROM page_members pm WHERE pm.page_id = p.page_id AND pm.user_id = $2 AND LOWER(pm.status) = 'active')
+                       )
+                   )
+               )
+               AND (
+                   TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) NOT IN ('followers', 'followers only', 'only followers', 'private')
+                   OR (
+                       $2::int IS NOT NULL AND (
+                           pg.created_by = $2
+                           OR p.creator_user_id = $2
+                           OR EXISTS(SELECT 1 FROM page_members pm WHERE pm.page_id = p.page_id AND pm.user_id = $2 AND LOWER(pm.status) = 'active')
+                           OR (
+                               TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) != 'private'
+                               AND EXISTS(SELECT 1 FROM page_follows pf_vis WHERE pf_vis.page_id = p.page_id AND pf_vis.follower_user_id = $2)
+                           )
+                       )
                    )
                )
              GROUP BY p.post_id, pg.page_id, pc.category_id, ed.post_id
@@ -1931,6 +1958,43 @@ async function handleGetFollowedPages(req, res) {
         return res.status(500).json({ message: 'Failed to fetch followed pages.' });
     }
 }
+
+router.post('/my-page/deactivation-request', async (req, res) => {
+    try {
+        const authUser = await authenticateUser(req, res);
+        if (!authUser) return;
+        const reason = String(req.body?.reason || '').trim();
+        if (!reason) {
+            return res.status(400).json({ message: 'Please provide a reason for the deactivation request.' });
+        }
+        const page = await getUserPageDetails(authUser.user_id);
+        await logAudit(req, {
+            action: 'Page Deactivation / Archiving Requested',
+            module: 'pages',
+            actorUserId: authUser.user_id,
+            actorRole: authUser.role_name,
+            targetType: 'page',
+            targetId: page?.page_id || null,
+            outcome: 'SUCCESS',
+            details: { page_name: page?.page_name || 'Unknown Page', reason }
+        });
+        await pool.query(
+            `INSERT INTO notifications (recipient_user_id, title, message, type, target_url, scope)
+             SELECT u.user_id, $1, $2, 'system', '/admin/pages', 'admin'
+             FROM users u
+             JOIN roles r ON u.role_id = r.role_id
+             WHERE LOWER(r.role_name) = 'admin' AND LOWER(u.account_status) = 'active'`,
+            [
+                `Page Deactivation Request: ${page?.page_name || 'Campus Page'}`,
+                `${authUser.first_name || 'Staff'} ${authUser.last_name || ''} requested page archiving/deactivation. Reason: ${reason}`
+            ]
+        ).catch(() => {});
+        return res.status(200).json({ message: 'Page deactivation request submitted to administration.' });
+    } catch (error) {
+        console.error('Page deactivation request error:', error);
+        return res.status(500).json({ message: 'Failed to submit page deactivation request.' });
+    }
+});
 
 // Bind routes with /pages prefix
 router.get('/pages/followed/list', handleGetFollowedPages);

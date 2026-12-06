@@ -150,7 +150,7 @@ export default function EventRegistrationsManagerModal({ event, onClose, onUpdat
       const params = new URLSearchParams({
         status: statusTab,
         search: search.trim(),
-        limit: '100',
+        limit: '500',
       });
       const res = await fetch(`http://localhost:5000/api/mypage/registrations/events/${eventId}/students?${params}`, {
         headers: {

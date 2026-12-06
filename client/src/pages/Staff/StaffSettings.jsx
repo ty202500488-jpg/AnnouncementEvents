@@ -198,18 +198,38 @@ export default function StaffSettings() {
     }
   };
 
-  const handleSupportSubmit = (e) => {
+  const handleSupportSubmit = async (e) => {
     e.preventDefault();
     if (!supportForm.subject.trim() || !supportForm.description.trim()) {
       showToast('', 'Please complete all required fields.');
       return;
     }
     setIsSubmittingSupport(true);
-    setTimeout(() => {
-      setIsSubmittingSupport(false);
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch('/api/users/support-request', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          category: supportForm.category,
+          description: `[${supportForm.subject.trim()}] ${supportForm.description.trim()}`,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast('', data.message || 'Failed to submit technical report.');
+        return;
+      }
       setSupportForm({ category: 'System Bug', subject: '', description: '' });
-      showToast('Technical report logged. IT Operations has been notified.');
-    }, 600);
+      showToast(data.message || 'Technical report logged. IT Operations has been notified.');
+    } catch {
+      showToast('', 'Network error submitting technical report.');
+    } finally {
+      setIsSubmittingSupport(false);
+    }
   };
 
   const handleLogout = async () => {
@@ -220,19 +240,36 @@ export default function StaffSettings() {
     }
   };
 
-  const handleDeactivateSubmit = (e) => {
+  const handleDeactivateSubmit = async (e) => {
     e.preventDefault();
     if (!deactivationReason.trim()) {
       showToast('', 'Please state a reason for the deactivation request.');
       return;
     }
     setIsSubmittingDeactivation(true);
-    setTimeout(() => {
-      setIsSubmittingDeactivation(false);
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch('/api/users/deactivation-request', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ reason: deactivationReason.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast('', data.message || 'Failed to submit deactivation request.');
+        return;
+      }
       setShowDeactivateModal(false);
       setDeactivationReason('');
-      showToast('Deactivation request submitted for administrative review.');
-    }, 700);
+      showToast(data.message || 'Deactivation request submitted for administrative review.');
+    } catch {
+      showToast('', 'Network error submitting deactivation request.');
+    } finally {
+      setIsSubmittingDeactivation(false);
+    }
   };
 
   const staffFaqs = [
@@ -524,9 +561,20 @@ export default function StaffSettings() {
               <div className="lp-sub-section">
                 <h3>Account Recovery</h3>
                 <p className="lp-muted-desc">Need to reset forgotten credentials or request security review?</p>
-                <a href="/forgot-password" className="lp-maroon-link">
+                <button
+                  type="button"
+                  className="lp-maroon-link"
+                  style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit' }}
+                  onClick={async () => {
+                    if (window.confirm('Sign out and open the Forgot Password recovery screen?')) {
+                      await performSecureLogout();
+                      localStorage.removeItem('staff_id');
+                      window.location.href = '/auth';
+                    }
+                  }}
+                >
                   Go to Institutional Password Recovery <i className="fa-solid fa-arrow-up-right-from-square"></i>
-                </a>
+                </button>
               </div>
             </div>
           )}

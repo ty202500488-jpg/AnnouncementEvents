@@ -117,17 +117,37 @@ export default function MyPageEvents() {
     const fetchEvents = async () => {
       try {
         const token = localStorage.getItem('token');
-        const response = await fetch('http://localhost:5000/api/student/events-data', {
-          method: 'GET',
-          headers: { 
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          }
-        });
-        const data = await response.json();
-        if (response.ok && data.events) {
-          setEvents(data.events.filter((item) => item.is_followed || item.is_owner));
+        const [evRes, myPostsRes] = await Promise.all([
+          fetch('/api/student/events-data', {
+            method: 'GET',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`
+            }
+          }),
+          fetch('/api/mypage/posts', {
+            method: 'GET',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`
+            }
+          })
+        ]);
+        const data = evRes.ok ? await evRes.json().catch(() => ({})) : {};
+        const myPostsData = myPostsRes.ok ? await myPostsRes.json().catch(() => ({})) : {};
+        const ownedEvents = Array.isArray(myPostsData.events)
+          ? myPostsData.events.map((ev) => ({ ...ev, is_owner: true }))
+          : [];
+        const feedEvents = Array.isArray(data.events)
+          ? data.events.filter((item) => item.is_followed || item.is_owner)
+          : [];
+        const mergedMap = new Map();
+        for (const ev of ownedEvents) mergedMap.set(String(ev.id || ev.event_id), ev);
+        for (const ev of feedEvents) {
+          const key = String(ev.id || ev.event_id);
+          if (!mergedMap.has(key)) mergedMap.set(key, ev);
         }
+        setEvents(Array.from(mergedMap.values()));
       } catch (err) {
         console.error('Failed to fetch events:', err);
       } finally {
@@ -239,20 +259,22 @@ export default function MyPageEvents() {
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
-                      <PostOwnerActionMenu
-                        isOpen={activeMenuKey === (item.id || item.post_id || index)}
-                        onToggle={() => {
-                          const key = item.id || item.post_id || index;
-                          setActiveMenuKey((prev) => (prev === key ? null : key));
-                        }}
-                        onEdit={() => handleOpenEditPost(item)}
-                        onDelete={() => {
-                          setDeletingPost(item);
-                          setActiveMenuKey(null);
-                        }}
-                      />
-                    </div>
+                    {item.is_owner && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
+                        <PostOwnerActionMenu
+                          isOpen={activeMenuKey === (item.id || item.post_id || index)}
+                          onToggle={() => {
+                            const key = item.id || item.post_id || index;
+                            setActiveMenuKey((prev) => (prev === key ? null : key));
+                          }}
+                          onEdit={() => handleOpenEditPost(item)}
+                          onDelete={() => {
+                            setDeletingPost(item);
+                            setActiveMenuKey(null);
+                          }}
+                        />
+                      </div>
+                    )}
                   </div>
 
                   {/* Body Content & Media */}
@@ -297,7 +319,6 @@ export default function MyPageEvents() {
                     onToggleRegister={!item.is_owner ? () => handleEventRegister(item) : null}
                     onViewRegistrations={() => setViewingRegistrationsEvent(item)}
                     hideRegisterAction
-                    hideViewRegistrations
                   />
                 </article>
               );

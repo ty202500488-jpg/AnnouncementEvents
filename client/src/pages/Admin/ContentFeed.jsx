@@ -281,6 +281,21 @@ const ContentFeed = () => {
     fetchFeedData();
   }, [fetchFeedData]);
 
+  useEffect(() => {
+    const openPostId = location.state?.openPostId;
+    const openAction = location.state?.openAction;
+    if (!openPostId || loading || items.length === 0) return;
+    const matched = items.find((it) => String(it.id) === String(openPostId));
+    if (matched) {
+      if (openAction === 'edit') {
+        handleOpenEdit(matched);
+      } else {
+        handleOpenPreview(matched);
+      }
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+  }, [location.state, location.pathname, loading, items, navigate]);
+
   const handleOpenConfirm = (action, item) => {
     setSelectedItem(item);
     setActiveModal(action);
@@ -1260,18 +1275,20 @@ const ContentFeed = () => {
                           >
                             <i className="fa-solid fa-calendar-days"></i>
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const loc = prompt('Enter Location:', formData.venue);
-                              if (loc !== null) setFormData(prev => ({ ...prev, venue: loc }));
-                            }}
-                            title="Set Location"
-                            aria-label="Set Location"
-                            style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.4rem', padding: '0.4rem 0.55rem', cursor: 'pointer', color: '#be123c', fontSize: '1.05rem' }}
-                          >
-                            <i className="fa-solid fa-location-dot"></i>
-                          </button>
+                          {activeModal === 'create_event' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const loc = prompt('Enter Location:', formData.venue);
+                                if (loc !== null) setFormData(prev => ({ ...prev, venue: loc }));
+                              }}
+                              title="Set Location"
+                              aria-label="Set Location"
+                              style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.4rem', padding: '0.4rem 0.55rem', cursor: 'pointer', color: '#be123c', fontSize: '1.05rem' }}
+                            >
+                              <i className="fa-solid fa-location-dot"></i>
+                            </button>
+                          )}
                         </div>
                       </div>
                     )}

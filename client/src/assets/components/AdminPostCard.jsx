@@ -189,6 +189,20 @@ export default function AdminPostCard({
                     </>
                   ) : (
                     <>
+                      {isEvent && onViewRegistrations && (
+                        <button
+                          type="button"
+                          className="csf-post-menu-item"
+                          role="menuitem"
+                          onClick={() => {
+                            onCloseMenu?.();
+                            onViewRegistrations(item);
+                          }}
+                        >
+                          <i className="fa-solid fa-users"></i>
+                          <span>View Registrations</span>
+                        </button>
+                      )}
                       {onArchive && (
                         <button
                           type="button"
@@ -232,7 +246,7 @@ export default function AdminPostCard({
           <div className="csf-post-body-wrap">
             <h3
               className={`csf-post-title ${onViewDetails ? 'is-clickable' : ''}`}
-              onClick={onViewDetails ? () => onViewDetails(item) : undefined}
+              onClick={onViewDetails ? (e) => { e.stopPropagation(); onViewDetails(item); } : undefined}
             >
               {item.title}
             </h3>
@@ -244,7 +258,7 @@ export default function AdminPostCard({
           </div>
           <div
             className={`csf-post-media ${onViewDetails ? 'is-clickable' : ''}`}
-            onClick={onViewDetails ? () => onViewDetails(item) : undefined}
+            onClick={onViewDetails ? (e) => { e.stopPropagation(); onViewDetails(item); } : undefined}
           >
             <img
               src={postImage}
@@ -258,7 +272,7 @@ export default function AdminPostCard({
         <div className="csf-post-body-wrap csf-text-only-body">
           <h3
             className={`csf-post-title is-uppercase ${onViewDetails ? 'is-clickable' : ''}`}
-            onClick={onViewDetails ? () => onViewDetails(item) : undefined}
+            onClick={onViewDetails ? (e) => { e.stopPropagation(); onViewDetails(item); } : undefined}
           >
             {item.title}
           </h3>

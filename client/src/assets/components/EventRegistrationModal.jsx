@@ -294,6 +294,12 @@ export default function EventRegistrationModal({ event, onClose, onSuccess }) {
 
         const initialValues = {};
         const initialProfileToggles = { student_id: false, cor: false };
+        const initialAutoFilled = {
+          full_name: false,
+          school_email: false,
+          course: false,
+          year_level: false,
+        };
 
         for (const req of requirements) {
           let storedUser = {};
@@ -306,9 +312,13 @@ export default function EventRegistrationModal({ event, onClose, onSuccess }) {
               .map((p) => String(p || '').trim())
               .filter(Boolean)
               .join(' ');
-            initialValues[req.id] = pf.full_name || fallbackName || '';
+            const resolvedName = pf.full_name || fallbackName || '';
+            initialValues[req.id] = resolvedName;
+            initialAutoFilled.full_name = Boolean(resolvedName);
           } else if (req.id === 'school_email') {
-            initialValues[req.id] = pf.email || storedUser.email || '';
+            const resolvedEmail = pf.email || storedUser.email || '';
+            initialValues[req.id] = resolvedEmail;
+            initialAutoFilled.school_email = Boolean(resolvedEmail);
           } else if (req.id === 'course_and_year') {
             let resolvedCourse = '';
             let resolvedYear = '';
@@ -323,33 +333,33 @@ export default function EventRegistrationModal({ event, onClose, onSuccess }) {
             }
 
             const userRole = String(pf.role_name || storedUser.role_name || storedUser.role || '').toLowerCase();
-            const isStaffUser = userRole === 'staff' || Number(storedUser.role_id) === 2;
+            const isNonStudentUser = userRole === 'staff' || userRole === 'admin' || Number(storedUser.role_id) === 2 || Number(storedUser.role_id) === 1;
 
             if (!resolvedCourse) {
               resolvedCourse =
                 storedUser.program_name ||
                 storedUser.course ||
                 storedUser.program ||
+                pf.department_name ||
                 storedUser.department_name ||
-                (isStaffUser ? 'BS Computer Science' : '');
+                (isNonStudentUser ? 'Staff / Campus Member' : '');
             }
             if (!resolvedYear) {
-              resolvedYear = storedUser.year_level || (isStaffUser ? '1st Year' : '');
+              resolvedYear = storedUser.year_level || '';
             }
 
             initialValues.course = resolvedCourse;
             initialValues.year_level = resolvedYear;
             initialValues.course_and_year = [resolvedCourse, resolvedYear].filter(Boolean).join(' • ');
-            setAutoFilledFields({
-              course: Boolean(resolvedCourse),
-              year_level: Boolean(resolvedYear),
-            });
+            initialAutoFilled.course = Boolean(resolvedCourse) && !isNonStudentUser;
+            initialAutoFilled.year_level = Boolean(resolvedYear) && !isNonStudentUser;
           } else if (req.id === 'student_id' && pf.has_saved_student_id_image) {
             initialProfileToggles.student_id = true;
           } else if (req.id === 'cor' && pf.has_saved_cor_image) {
             initialProfileToggles.cor = true;
           }
         }
+        setAutoFilledFields(initialAutoFilled);
         setValues(initialValues);
         setUseProfileImage(initialProfileToggles);
       } catch (err) {
@@ -410,19 +420,25 @@ export default function EventRegistrationModal({ event, onClose, onSuccess }) {
           return;
         }
       } else if (req.id === 'course_and_year') {
+        let storedRole = '';
+        try {
+          const su = JSON.parse(localStorage.getItem('user') || '{}');
+          storedRole = String(prefill?.role_name || su.role_name || su.role || '').toLowerCase();
+        } catch (_) {}
+        const isNonStudentUser = storedRole === 'staff' || storedRole === 'admin';
         const courseVal = String(values.course || '').trim();
         const yearVal = String(values.year_level || '').trim();
         if (!courseVal) {
-          setErrorMsg('Please select your Course.');
+          setErrorMsg(isNonStudentUser ? 'Please enter or select your Department / Course.' : 'Please select your Course.');
           return;
         }
-        if (!yearVal) {
+        if (!isNonStudentUser && !yearVal) {
           setErrorMsg('Please select your Year Level.');
           return;
         }
         submissionData.course = courseVal;
-        submissionData.year_level = yearVal;
-        submissionData.course_and_year = `${courseVal} • ${yearVal}`;
+        if (yearVal) submissionData.year_level = yearVal;
+        submissionData.course_and_year = [courseVal, yearVal].filter(Boolean).join(' • ');
       } else {
         const val = String(values[req.id] || '').trim();
         if (!val) {
@@ -650,9 +666,7 @@ export default function EventRegistrationModal({ event, onClose, onSuccess }) {
                 );
               }
 
-              const isAutoFilledField =
-                (req.id === 'full_name' || req.id === 'school_email') &&
-                Boolean(values[req.id]);
+              const isAutoFilledField = Boolean(autoFilledFields[req.id]);
               const isLocked = Boolean(req.locked) || isAutoFilledField;
               return (
                 <div key={req.id}>

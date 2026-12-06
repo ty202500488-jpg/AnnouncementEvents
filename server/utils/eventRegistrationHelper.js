@@ -165,7 +165,16 @@ function validateRegistrationSubmission(requirements = [], rawSubmission = {}, s
     // Text field
     let textVal = '';
     if (req.locked && req.autoFill === 'course_and_year') {
-      textVal = String(studentProfile.course_and_year || '').trim();
+      const profileCourse = String(studentProfile.course_and_year || '').trim();
+      if (profileCourse) {
+        textVal = profileCourse;
+      } else if (typeof rawVal === 'string' && rawVal.trim()) {
+        textVal = rawVal.trim();
+      } else if (rawVal && typeof rawVal === 'object' && String(rawVal.value || '').trim()) {
+        textVal = String(rawVal.value).trim();
+      } else if (String(studentProfile.role_name || '').toLowerCase() !== 'student') {
+        textVal = String(studentProfile.department_name || 'Staff / Campus Member').trim();
+      }
     } else if (typeof rawVal === 'string') {
       textVal = rawVal.trim();
     } else if (rawVal && typeof rawVal === 'object' && rawVal.value !== undefined) {
@@ -260,6 +269,7 @@ async function fetchUserRegistrationPrefill(db, userId) {
     full_name: fullName,
     email: row.email || '',
     role_name: row.role_name || '',
+    department_name: row.department_name || '',
     student_number: row.student_number || '',
     course_and_year: courseAndYear,
     student_id_image_url: row.student_id_image_url || null,

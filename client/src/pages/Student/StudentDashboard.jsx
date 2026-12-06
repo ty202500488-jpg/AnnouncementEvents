@@ -45,6 +45,10 @@ export default function StudentDashboard() {
   const handleEventRegister = async (eventItem) => {
     const eventId = eventItem.id || eventItem.post_id;
     const statusLower = String(eventItem.registration_status || '').toLowerCase();
+    if (statusLower === 'attended') {
+      alert('Attendance has already been recorded for this event.');
+      return;
+    }
     const isAlreadySubmitted = Boolean(eventItem.is_registered) || statusLower === 'registered' || statusLower === 'pending';
 
     if (!isAlreadySubmitted) {
@@ -260,8 +264,8 @@ export default function StudentDashboard() {
     if (hiddenPosts[key]?.dismissed) return false;
 
     const audienceKind = normalizePostAudience(item.audience);
-    if (audienceKind === 'private') return false;
-    if (audienceKind === 'followers') return !!item.is_followed;
+    if (audienceKind === 'private') return !!item.is_owner;
+    if (audienceKind === 'followers') return !!item.is_followed || !!item.is_owner;
     return true;
   });
 

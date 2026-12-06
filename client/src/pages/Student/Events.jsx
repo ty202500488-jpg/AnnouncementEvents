@@ -85,6 +85,10 @@ export default function Events() {
   const handleEventRegister = async (eventItem) => {
     const eventId = eventItem.id || eventItem.post_id;
     const statusLower = String(eventItem.registration_status || '').toLowerCase();
+    if (statusLower === 'attended') {
+      alert('Attendance has already been recorded for this event.');
+      return;
+    }
     const isAlreadySubmitted = Boolean(eventItem.is_registered) || statusLower === 'registered' || statusLower === 'pending';
 
     if (!isAlreadySubmitted) {
@@ -127,7 +131,7 @@ export default function Events() {
         });
         const data = await response.json();
         if (response.ok && data.events) {
-          setEvents(data.events.filter((item) => item.is_followed || item.is_owner));
+          setEvents(data.events);
         }
       } catch (err) {
         console.error('Failed to fetch events:', err);
@@ -162,7 +166,7 @@ export default function Events() {
     }
   };
 
-  const filteredEvents = events.filter(item => !!item.is_followed);
+  const filteredEvents = events;
 
   return (
     <DashboardLayout activePage="events">

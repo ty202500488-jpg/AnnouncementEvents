@@ -116,7 +116,7 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
     const fetchNotifications = async () => {
       try {
         setLoadingNotifs(true);
-        const res = await fetch('http://localhost:5000/api/notifications', {
+        const res = await fetch('/api/mypage/notifications', {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (res.ok) {
@@ -149,7 +149,7 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
         const pName = data.pageName || data.name || '';
         const rawApprovalStatus = data.status || 'pending';
         const formattedApproval = rawApprovalStatus.charAt(0).toUpperCase() + rawApprovalStatus.slice(1).toLowerCase();
-        const imgUrl = data.profile_image || data.logo || data.image_url || '';
+        const imgUrl = data.profileImage || data.profile_image || data.logo || data.image_url || '';
 
         const loadedPage = {
           pageId: data.pageId || data.page_id,
@@ -396,7 +396,7 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
     if (!token) return;
     setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
     try {
-      await fetch('http://localhost:5000/api/notifications/read-all', {
+      await fetch('/api/mypage/notifications/read-all', {
         method: 'PUT',
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -410,7 +410,7 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
     if (!notif.is_read && token) {
       setNotifications((prev) => prev.map((n) => (n.id === notif.id ? { ...n, is_read: true } : n)));
       try {
-        await fetch(`http://localhost:5000/api/notifications/${notif.id}/read`, {
+        await fetch(`/api/mypage/notifications/${notif.id}/read`, {
           method: 'PUT',
           headers: { Authorization: `Bearer ${token}` },
         });
@@ -418,7 +418,8 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
         // Ignore silent failure
       }
     }
-    if (notif.link) navigate(notif.link);
+    const targetUrl = notif.url || notif.link;
+    if (targetUrl) navigate(targetUrl);
   };
 
   const handleLogout = async () => {
@@ -928,7 +929,6 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
                         pendingCount={item.pending_registration_count || 0}
                         isOwner={true}
                         onViewRegistrations={() => setViewingRegistrationsEvent(item)}
-                        hideViewRegistrations
                       />
                     )}
                   </article>
@@ -1100,12 +1100,12 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
               </div>
 
               <div style={{ marginBottom: '1rem' }}>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#334155', marginBottom: '0.25rem' }}>Post Type</label>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#334155', marginBottom: '0.25rem' }}>Post Type (Locked)</label>
                 <select
-                  style={{ width: '100%', padding: '0.625rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', fontSize: '0.875rem', boxSizing: 'border-box' }}
+                  style={{ width: '100%', padding: '0.625rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', fontSize: '0.875rem', boxSizing: 'border-box', backgroundColor: '#f1f5f9', color: '#64748b', cursor: 'not-allowed' }}
                   value={postType}
-                  onChange={(e) => setPostType(e.target.value)}
-                  required
+                  disabled
+                  title="Post type cannot be changed after creation."
                 >
                   <option value="Announcement">Announcement</option>
                   <option value="Event">Event</option>

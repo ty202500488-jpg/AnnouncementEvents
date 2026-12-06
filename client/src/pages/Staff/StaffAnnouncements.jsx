@@ -85,7 +85,7 @@ export default function StaffAnnouncements() {
         });
         const data = await response.json();
         if (response.ok && data.announcements) {
-          setAnnouncements(data.announcements.filter((item) => item.is_followed || item.is_owner));
+          setAnnouncements(data.announcements);
         }
       } catch (err) {
         console.error('Failed to fetch staff announcements:', err);
@@ -119,7 +119,7 @@ export default function StaffAnnouncements() {
     }
   };
 
-  const filteredAnnouncements = announcements.filter(item => !!item.is_followed);
+  const filteredAnnouncements = announcements;
 
   return (
     <StaffDashboardLayout activePage="announcements">

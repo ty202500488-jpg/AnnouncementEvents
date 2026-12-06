@@ -260,7 +260,8 @@ const Reports = () => {
     const queryString = buildQueryParams();
 
     try {
-      const res = await fetch(`${activeCategoryObj.endpoint}?${queryString}`, {
+      const fullQuery = queryString ? `${queryString}&exportAll=true` : 'exportAll=true';
+      const res = await fetch(`${activeCategoryObj.endpoint}?${fullQuery}`, {
         credentials: 'include',
         headers: getAuthHeaders()
       });

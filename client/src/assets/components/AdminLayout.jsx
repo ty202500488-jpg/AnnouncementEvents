@@ -59,8 +59,8 @@ const AdminLayout = ({ children, headerCenter = null, fullBleed = false }) => {
         return;
       }
 
-      // Fallback to existing dashboard endpoint if server hasn't restarted for /sidebar-counts
-      const dashRes = await fetch('/api/admin/dashboard', { headers });
+      // Fallback to existing overview endpoint if server hasn't restarted for /sidebar-counts
+      const dashRes = await fetch('/api/admin/overview', { headers });
       if (dashRes.ok) {
         const dashData = await dashRes.json();
         const pending = dashData?.kpis?.pendingApprovals || {};

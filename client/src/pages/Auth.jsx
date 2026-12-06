@@ -482,6 +482,7 @@ export default function Auth() {
     if (!email) return;
 
     const pollStatus = async () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       try {
         const res = await fetch(`http://localhost:5000/api/users/verification-status?email=${encodeURIComponent(email)}`);
         if (!res.ok) return;
@@ -509,7 +510,7 @@ export default function Auth() {
       }
     };
 
-    const intervalId = setInterval(pollStatus, 4000);
+    const intervalId = setInterval(pollStatus, 10000);
     return () => clearInterval(intervalId);
   }, [activeTab, regStep, regData.email, resetRegistrationFlow]);
 

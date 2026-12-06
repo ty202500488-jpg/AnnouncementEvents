@@ -276,7 +276,7 @@ export default function QRCheckInScanner({
         }
 
         try {
-          const pos = await getCurrentPositionAsync(forceFresh);
+          const pos = await getCurrentPositionAsync(true);
           const geo = evaluateClientGeofence(
             { latitude: pos.coords.latitude, longitude: pos.coords.longitude },
             geofenceConfigRef.current || undefined

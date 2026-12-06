@@ -43,6 +43,10 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
   const handleEventRegister = async (eventItem) => {
     const eventId = eventItem.id || eventItem.post_id;
     const statusLower = String(eventItem.registration_status || '').toLowerCase();
+    if (statusLower === 'attended') {
+      showToast('Attendance has already been recorded for this event.', 'info');
+      return;
+    }
     const isAlreadySubmitted = Boolean(eventItem.is_registered) || statusLower === 'registered' || statusLower === 'pending';
 
     if (!isAlreadySubmitted) {
@@ -172,8 +176,9 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
         if (statusData.exists) {
           if (statusData.pageName) setPageName(statusData.pageName);
           if (statusData.pageCode) setPageCode(statusData.pageCode);
-          if (statusData.profile_image || statusData.logo || statusData.image_url) {
-            setPageAvatarUrl(statusData.profile_image || statusData.logo || statusData.image_url);
+          const resolvedAvatar = statusData.profileImage || statusData.profile_image || statusData.logo || statusData.image_url;
+          if (resolvedAvatar) {
+            setPageAvatarUrl(resolvedAvatar);
           }
           if (statusData.pageId || statusData.id) setMyPageId(statusData.pageId || statusData.id);
           setPageApprovalStatus(statusData.status || 'Pending');
@@ -987,7 +992,9 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <button type="button" onClick={() => fileInputRef.current?.click()} title="Add Photo" aria-label="Add Photo" style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.4rem', padding: '0.4rem 0.55rem', cursor: 'pointer', color: '#15803d', fontSize: '1.05rem' }}><i className="fa-solid fa-image"></i></button>
                     <button type="button" onClick={() => setPostType(postType === 'event' ? 'announcement' : 'event')} title="Toggle Event" aria-label="Toggle Event" style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.4rem', padding: '0.4rem 0.55rem', cursor: 'pointer', color: '#b45309', fontSize: '1.05rem' }}><i className="fa-solid fa-calendar-days"></i></button>
-                    <button type="button" onClick={() => { const loc = prompt('Enter Location:', location); if(loc !== null) setLocation(loc); }} title="Set Location" aria-label="Set Location" style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.4rem', padding: '0.4rem 0.55rem', cursor: 'pointer', color: '#be123c', fontSize: '1.05rem' }}><i className="fa-solid fa-location-dot"></i></button>
+                    {postType === 'event' && (
+                      <button type="button" onClick={() => { const loc = prompt('Enter Location:', location); if(loc !== null) setLocation(loc); }} title="Set Location" aria-label="Set Location" style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.4rem', padding: '0.4rem 0.55rem', cursor: 'pointer', color: '#be123c', fontSize: '1.05rem' }}><i className="fa-solid fa-location-dot"></i></button>
+                    )}
                   </div>
                 </div>
 
@@ -1339,7 +1346,6 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
                     onToggleRegister={!(isMyOwnPage || item.is_owner) ? () => handleEventRegister(item) : null}
                     onViewRegistrations={() => setViewingRegistrationsEvent(item)}
                     hideRegisterAction
-                    hideViewRegistrations
                   />
                 )}
               </article>

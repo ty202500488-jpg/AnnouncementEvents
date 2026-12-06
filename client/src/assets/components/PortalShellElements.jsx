@@ -752,33 +752,35 @@ export function PortalNavbar({
                   );
                 })}
 
-                <div style={{ marginTop: '0.15rem' }}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (onCloseProfileDropdown) onCloseProfileDropdown();
-                      if (onLogout) onLogout();
-                    }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.5rem',
-                      padding: '0.5rem 0.75rem',
-                      borderRadius: '0.375rem',
-                      fontSize: '0.8125rem',
-                      color: 'var(--rose-600)',
-                      background: 'none',
-                      border: 'none',
-                      width: '100%',
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--rose-50)')}
-                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
-                  >
-                    <i className="fa-solid fa-right-from-bracket" style={{ width: '16px' }}></i> Logout
-                  </button>
-                </div>
+                {typeof onLogout === 'function' && (
+                  <div style={{ marginTop: '0.15rem' }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (onCloseProfileDropdown) onCloseProfileDropdown();
+                        onLogout();
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.5rem',
+                        padding: '0.5rem 0.75rem',
+                        borderRadius: '0.375rem',
+                        fontSize: '0.8125rem',
+                        color: 'var(--rose-600)',
+                        background: 'none',
+                        border: 'none',
+                        width: '100%',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                      }}
+                      onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--rose-50)')}
+                      onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+                    >
+                      <i className="fa-solid fa-right-from-bracket" style={{ width: '16px' }}></i> Logout
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>
