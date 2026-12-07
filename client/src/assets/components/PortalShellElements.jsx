@@ -2164,7 +2164,10 @@ export function EventDetailsModal({
 
           {/* Event Info Strip */}
           <div className="pf-event-strip">
-            <div className="pf-event-strip-items">
+            <div
+              className="pf-event-strip-items"
+              style={{ width: '100%', justifyContent: 'space-between', gap: '0.65rem 1.25rem' }}
+            >
               {eventSchedule && (
                 <span className="pf-event-meta-chip">
                   <i className="fa-regular fa-calendar" aria-hidden="true"></i>
@@ -3465,7 +3468,7 @@ export function PostApprovalNotice({ post }) {
   );
 }
 
-function formatEventScheduleShort(value) {
+export function formatEventScheduleShort(value) {
   if (!value) return null;
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return null;
@@ -3498,11 +3501,18 @@ export function PortalFeedPostCard({
   headerRightExtra = null,
   showApprovalNotice = false,
   actionBar = null,
+  uniformGrid = false,
 }) {
   const resolvedDept =
     deptName || item?.page_name || item?.department_name || 'University Office';
   const postDate = formatPostTimestamp(item?.created_at);
-  const postImage = item?.image_url || item?.image || null;
+  const rawImages = Array.isArray(item?.images)
+    ? item.images.filter(Boolean)
+    : Array.isArray(item?.image_urls)
+      ? item.image_urls.filter(Boolean)
+      : [];
+  const postImage = item?.image_url || item?.image || rawImages[0] || null;
+  const mediaList = rawImages.length > 0 ? rawImages : postImage ? [postImage] : [];
   const postTitle = item?.title || item?.event_title || '';
   const bodyText = item?.content || item?.description || item?.event_description || '';
   const currentRegistered = item?.registered_count ?? item?.current_registered ?? 0;
@@ -3513,7 +3523,7 @@ export function PortalFeedPostCard({
     : null;
   const eventLocation = isEvent ? item?.location || null : null;
   const categoryName = item?.category_name || item?.category || null;
-  const clickableEvent = Boolean(isEvent && onOpenEventDetails);
+  const clickableCard = Boolean((isEvent || uniformGrid) && onOpenEventDetails);
 
   const slotsLabel = !requiresRegistration
     ? 'Open Event'
@@ -3524,10 +3534,10 @@ export function PortalFeedPostCard({
   return (
     <article
       id={domId}
-      className={`pf-post-card ${isEvent ? 'is-event' : 'is-announcement'} ${clickableEvent ? 'is-clickable' : ''}`}
+      className={`pf-post-card ${isEvent ? 'is-event' : 'is-announcement'} ${clickableCard ? 'is-clickable' : ''} ${uniformGrid ? 'is-uniform-grid' : ''}`}
       style={highlightStyle}
       onClick={
-        clickableEvent
+        clickableCard
           ? (e) => {
               if (e.target.closest('button, a, input, select, textarea, [role="button"]')) return;
               onOpenEventDetails(item);
@@ -3608,19 +3618,49 @@ export function PortalFeedPostCard({
       <div className="pf-post-body">
         <h3 className="pf-post-title">{postTitle}</h3>
         {bodyText && (
-          <ExpandablePostText text={bodyText} className="pf-post-text" />
+          <ExpandablePostText
+            text={bodyText}
+            maxLines={uniformGrid ? 2 : 4}
+            className="pf-post-text"
+            onSeeMore={uniformGrid && onOpenEventDetails ? () => onOpenEventDetails(item) : null}
+          />
         )}
       </div>
 
-      {/* Media */}
-      {postImage && (
-        <div className="pf-post-media">
-          <img src={postImage} alt={postTitle || 'Post attachment'} />
+      {/* Media (supports single photo, multi-photo grid, and uniform neutral placeholder in grid mode) */}
+      {mediaList.length > 1 ? (
+        <div className={`pf-post-media pf-post-media-multi is-count-${Math.min(mediaList.length, 3)}`}>
+          {mediaList.slice(0, 3).map((src, idx) => (
+            <div key={idx} className="pf-post-media-tile">
+              <img src={src} alt={`${postTitle || 'Post attachment'} ${idx + 1}`} loading="lazy" />
+              {idx === 2 && mediaList.length > 3 && (
+                <span className="pf-post-media-more">+{mediaList.length - 3}</span>
+              )}
+            </div>
+          ))}
         </div>
-      )}
+      ) : mediaList.length === 1 ? (
+        <div className="pf-post-media">
+          <img src={mediaList[0]} alt={postTitle || 'Post attachment'} loading="lazy" />
+        </div>
+      ) : uniformGrid ? (
+        <div
+          className={`pf-post-media is-placeholder ${isEvent ? 'is-event' : 'is-announcement'}`}
+          aria-hidden="true"
+        >
+          <div className="pf-post-media-placeholder-inner">
+            <span className="pf-post-media-placeholder-icon">
+              <i className={`fa-solid ${isEvent ? 'fa-calendar-days' : 'fa-bullhorn'}`}></i>
+            </span>
+            <span className="pf-post-media-placeholder-label">
+              {isEvent ? 'Campus Event' : 'Campus Announcement'}
+            </span>
+          </div>
+        </div>
+      ) : null}
 
-      {/* Event Info Strip (anchored below body & media for clean visual hierarchy) */}
-      {isEvent && (
+      {/* Footer / Event Info Strip (anchored at bottom in uniform grid) */}
+      {isEvent ? (
         <div className="pf-event-strip">
           <div className="pf-event-strip-items">
             {eventSchedule && (
@@ -3640,13 +3680,27 @@ export function PortalFeedPostCard({
               <span>{slotsLabel}</span>
             </span>
           </div>
-          {clickableEvent && (
+          {clickableCard && (
             <span className="pf-event-details-hint" aria-hidden="true">
               Details <i className="fa-solid fa-chevron-right"></i>
             </span>
           )}
         </div>
-      )}
+      ) : uniformGrid ? (
+        <div className="pf-event-strip is-announcement-footer">
+          <div className="pf-event-strip-items">
+            <span className="pf-event-meta-chip">
+              <i className="fa-solid fa-bullhorn" aria-hidden="true"></i>
+              <span>{categoryName || 'Official Notice'}</span>
+            </span>
+          </div>
+          {clickableCard && (
+            <span className="pf-event-details-hint" aria-hidden="true">
+              Details <i className="fa-solid fa-chevron-right"></i>
+            </span>
+          )}
+        </div>
+      ) : null}
 
       {/* Optional Event Action Bar / Approval Notice */}
       {actionBar}

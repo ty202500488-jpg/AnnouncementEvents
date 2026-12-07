@@ -816,35 +816,38 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
                       {pageName}
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.45rem', flexWrap: 'wrap' }}>
+                    <div className="campus-staff-post-composer-controls" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginTop: '0.45rem', flexWrap: 'nowrap' }}>
                       <button
                         type="button"
+                        className="campus-staff-post-composer-control"
                         onClick={() => setModalPickerView('postType')}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', backgroundColor: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: '0.5rem', padding: '0.4rem 0.75rem', fontSize: '0.8125rem', fontWeight: 700, color: '#881337', cursor: 'pointer' }}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', backgroundColor: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: '0.5rem', padding: '0.38rem 0.7rem', fontSize: '0.8rem', fontWeight: 700, color: '#881337', cursor: 'pointer', whiteSpace: 'nowrap' }}
                       >
                         <i className={postType === 'event' ? 'fa-solid fa-calendar-days' : 'fa-solid fa-bullhorn'}></i>
                         <span>{postType === 'event' ? 'Event' : 'Announcement'}</span>
-                        <i className="fa-solid fa-caret-down" style={{ fontSize: '0.75rem' }}></i>
+                        <i className="fa-solid fa-caret-down" style={{ fontSize: '0.7rem' }}></i>
                       </button>
 
                       {postType === 'announcement' && (
                         <button
                           type="button"
+                          className="campus-staff-post-composer-control"
                           onClick={() => setModalPickerView('category')}
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', backgroundColor: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: '0.5rem', padding: '0.4rem 0.75rem', fontSize: '0.8125rem', fontWeight: 600, color: '#334155', cursor: 'pointer' }}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', backgroundColor: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: '0.5rem', padding: '0.38rem 0.7rem', fontSize: '0.8rem', fontWeight: 600, color: '#334155', cursor: 'pointer', whiteSpace: 'nowrap' }}
                         >
-                          <i className="fa-solid fa-tag" style={{ fontSize: '0.75rem', color: '#64748b' }}></i>
+                          <i className="fa-solid fa-tag" style={{ fontSize: '0.72rem', color: '#64748b' }}></i>
                           <span>
                             {categories.find((c) => String(c.category_id) === String(categoryId))?.category_name || 'Category'}
                           </span>
-                          <i className="fa-solid fa-caret-down" style={{ fontSize: '0.75rem' }}></i>
+                          <i className="fa-solid fa-caret-down" style={{ fontSize: '0.7rem' }}></i>
                         </button>
                       )}
 
                       <button
                         type="button"
+                        className="campus-staff-post-composer-control"
                         onClick={() => setModalPickerView('audience')}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', backgroundColor: isUniversityWide ? '#fff1f2' : '#f1f5f9', border: `1px solid ${isUniversityWide ? '#fecdd3' : '#e2e8f0'}`, borderRadius: '0.5rem', padding: '0.4rem 0.75rem', fontSize: '0.8125rem', fontWeight: 600, color: isUniversityWide ? '#881337' : '#334155', cursor: 'pointer' }}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', backgroundColor: isUniversityWide ? '#fff1f2' : '#f1f5f9', border: `1px solid ${isUniversityWide ? '#fecdd3' : '#e2e8f0'}`, borderRadius: '0.5rem', padding: '0.38rem 0.7rem', fontSize: '0.8rem', fontWeight: 600, color: isUniversityWide ? '#881337' : '#334155', cursor: 'pointer', whiteSpace: 'nowrap' }}
                       >
                         <i
                           className={
@@ -856,12 +859,12 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
                                   ? 'fa-solid fa-user-group'
                                   : 'fa-solid fa-earth-americas'
                           }
-                          style={{ fontSize: '0.75rem', color: isUniversityWide ? '#881337' : '#64748b' }}
+                          style={{ fontSize: '0.72rem', color: isUniversityWide ? '#881337' : '#64748b' }}
                         ></i>
                         <span>
-                          {isUniversityWide ? 'University-Wide' : audience === 'Private' ? 'Private' : audience === 'Followers Only' ? 'Followers' : 'Public'}
+                          {isUniversityWide ? 'Spotlight' : audience === 'Private' ? 'Private' : audience === 'Followers Only' ? 'Followers' : 'Public'}
                         </span>
-                        <i className="fa-solid fa-caret-down" style={{ fontSize: '0.75rem' }}></i>
+                        <i className="fa-solid fa-caret-down" style={{ fontSize: '0.7rem' }}></i>
                       </button>
                     </div>
                   </div>

@@ -11,7 +11,7 @@ import {
   hasSpotlightExpirationChanged,
   validateSpotlightExpirationAdjustment,
 } from '../../utils/spotlightExpirationUtils';
-import { DepartmentPagesSidebarList, PostPageAvatar, EventPostMeta, PostAudienceBadge, getInitials } from '../../assets/components/PortalShellElements';
+import { DepartmentPagesSidebarList, PostPageAvatar, PostAudienceBadge, getInitials, formatEventScheduleShort } from '../../assets/components/PortalShellElements';
 import { formatPostTimestamp } from '../../utils/dateUtils';
 import '../styles/ContentFeed.css';
 
@@ -928,6 +928,7 @@ const ContentFeed = () => {
                         onDelete={(target) => handleOpenConfirm('delete', target)}
                         failedImages={failedImages}
                         onImageError={markImageFailed}
+                        uniformGrid
                       />
                     );
                   })}
@@ -1420,44 +1421,117 @@ const ContentFeed = () => {
           const previewKey = `preview-${selectedItem.type}-${selectedItem.id}`;
           const hasMedia = Boolean(previewMedia && !failedImages[previewKey]);
           const postTimestamp = formatPostTimestamp(selectedItem.created_at);
-          const descriptionText = selectedItem.description || selectedItem.body || 'No description provided.';
+          const descriptionText = selectedItem.description || selectedItem.body || '';
+          const categoryName = selectedItem.category_name || selectedItem.category || null;
+          const eventDateRaw = selectedItem.event_date || selectedItem.event_start || selectedItem.date || null;
+          const eventSchedule = isEvent ? formatEventScheduleShort(eventDateRaw) : null;
+          const eventLocation = isEvent ? (selectedItem.location || selectedItem.venue || null) : null;
+          const currentRegistered = selectedItem.registered_count ?? selectedItem.current_registered ?? 0;
+          const numericCapacity = Number(selectedItem.max_capacity || selectedItem.capacity);
+          const hasNumericCapacity = Number.isFinite(numericCapacity) && numericCapacity > 0;
+          const slotsLabel =
+            selectedItem.requires_registration === false
+              ? 'Open Event'
+              : hasNumericCapacity
+                ? `${currentRegistered} / ${numericCapacity} Slots`
+                : `${currentRegistered} Registered`;
 
           return (
-            <div className="modal-backdrop" onClick={handleCloseModal}>
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={selectedItem.title || 'Post Details'}
+              onClick={handleCloseModal}
+              style={{
+                position: 'fixed',
+                inset: 0,
+                zIndex: 1200,
+                backgroundColor: 'rgba(15, 23, 42, 0.6)',
+                backdropFilter: 'blur(5px)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '1rem',
+              }}
+            >
               <div
-                className="modal-container-card acf-post-modal"
                 onClick={(e) => e.stopPropagation()}
+                style={{
+                  width: '100%',
+                  maxWidth: '680px',
+                  maxHeight: '90vh',
+                  backgroundColor: '#ffffff',
+                  borderRadius: '1.125rem',
+                  border: '1px solid #e2e8f0',
+                  boxShadow: '0 28px 60px rgba(15, 23, 42, 0.28)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  overflow: 'hidden',
+                }}
               >
-                {/* Post-Matched Header */}
-                <div className="acf-post-modal-header">
-                  <div className="csf-author-wrap">
+                {/* Header (matches EventDetailsModal & PortalFeedPostCard) */}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.75rem',
+                    padding: '1rem 1.35rem',
+                    borderBottom: '1px solid #e2e8f0',
+                    backgroundColor: '#ffffff',
+                    flexShrink: 0,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
                     <PostPageAvatar
                       avatarUrl={selectedItem.page_avatar_url}
                       label={deptName}
                       fallbackCode={deptCode}
                       size="2.5rem"
                     />
-                    <div className="csf-author-meta">
-                      <div className="csf-badges-row">
-                        <h4 className="csf-page-name" style={{ fontSize: '0.95rem' }}>{deptName}</h4>
-                        <span className={`workflow-status-badge status-${String(selectedItem.status).toLowerCase()}`}>
-                          {selectedItem.status}
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                        <span
+                          style={{
+                            fontWeight: 800,
+                            fontSize: '0.92rem',
+                            color: '#0f172a',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}
+                        >
+                          {deptName}
                         </span>
+                        <span className={`pf-type-pill ${isEvent ? 'is-event' : 'is-announcement'}`}>
+                          <i className={`fa-solid ${isEvent ? 'fa-calendar-days' : 'fa-bullhorn'}`} aria-hidden="true"></i>
+                          <span>{isEvent ? 'Event' : 'Announcement'}</span>
+                        </span>
+                        {['pending', 'archived', 'rejected'].includes(String(selectedItem.status || '').toLowerCase()) && (
+                          <span className={`workflow-status-badge status-${String(selectedItem.status).toLowerCase()}`}>
+                            {selectedItem.status}
+                          </span>
+                        )}
                       </div>
-                      <div className="csf-submeta" style={{ fontSize: '0.76rem' }}>
-                        {isEvent ? (
-                          <EventPostMeta
-                            registeredCount={selectedItem.registered_count ?? selectedItem.current_registered ?? 0}
-                            capacity={selectedItem.max_capacity || selectedItem.capacity}
-                            createdAt={selectedItem.created_at}
-                            audience={selectedItem.audience}
-                            requiresRegistration={selectedItem.requires_registration !== false}
-                          />
-                        ) : (
+                      <div
+                        className="pf-post-submeta"
+                        style={{ marginTop: '0.18rem', fontSize: '0.76rem' }}
+                      >
+                        <span>{postTimestamp}</span>
+                        <span className="pf-meta-dot" aria-hidden="true">•</span>
+                        <PostAudienceBadge audience={selectedItem.audience} />
+                        {categoryName && (
                           <>
-                            <span>Announcement • {postTimestamp}</span>
-                            <span>•</span>
-                            <PostAudienceBadge audience={selectedItem.audience} />
+                            <span className="pf-meta-dot" aria-hidden="true">•</span>
+                            <span className="pf-post-category">{categoryName}</span>
+                          </>
+                        )}
+                        {selectedItem.is_university_wide && (
+                          <>
+                            <span className="pf-meta-dot" aria-hidden="true">•</span>
+                            <span style={{ color: '#881337', fontWeight: 700 }}>
+                              Spotlight until {formatSpotlightDateTime(selectedItem.expires_at)}
+                            </span>
                           </>
                         )}
                       </div>
@@ -1466,124 +1540,94 @@ const ContentFeed = () => {
 
                   <button
                     type="button"
-                    className="close-modal-btn"
                     onClick={handleCloseModal}
                     aria-label="Close post preview"
+                    style={{
+                      width: '34px',
+                      height: '34px',
+                      borderRadius: '9999px',
+                      border: '1px solid #e2e8f0',
+                      backgroundColor: '#ffffff',
+                      color: '#475569',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                      boxShadow: '0 1px 2px rgba(15, 23, 42, 0.06)',
+                    }}
                   >
-                    <i className="fa-solid fa-xmark"></i>
+                    <i className="fa-solid fa-xmark" aria-hidden="true"></i>
                   </button>
                 </div>
 
-                {/* Scrollable Post Content Body */}
-                <div className="acf-post-modal-body">
-                  {/* Compact Metadata Pills */}
-                  <div className="acf-post-modal-chips">
-                    {selectedItem.category && (
-                      <span className="acf-meta-chip">
-                        <i className="fa-solid fa-tag" aria-hidden="true"></i>
-                        {selectedItem.category}
-                      </span>
-                    )}
-                    {selectedItem.academic_year_label && (
-                      <span className="acf-meta-chip">
-                        <i className="fa-solid fa-graduation-cap" aria-hidden="true"></i>
-                        {selectedItem.academic_year_label}
-                      </span>
-                    )}
-                    {isEvent && selectedItem.venue && (
-                      <span className="acf-meta-chip">
-                        <i className="fa-solid fa-location-dot" aria-hidden="true"></i>
-                        {selectedItem.venue}
-                      </span>
-                    )}
-                    {isEvent && selectedItem.event_start && (
-                      <span className="acf-meta-chip">
-                        <i className="fa-solid fa-calendar-day" aria-hidden="true"></i>
-                        {new Date(selectedItem.event_start).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                      </span>
-                    )}
-                    {selectedItem.is_university_wide && (
-                      <span className="acf-meta-chip is-accent">
-                        <i className="fa-solid fa-star" aria-hidden="true"></i>
-                        Spotlight until {formatSpotlightDateTime(selectedItem.expires_at)}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="acf-post-modal-content">
-                    <h2 className={`acf-post-modal-title ${!hasMedia ? 'is-uppercase' : ''}`}>
+                {/* Scrollable Content (exact feed post card layout) */}
+                <div style={{ overflowY: 'auto', flex: 1, minHeight: 0, padding: '1rem 0 1.25rem' }}>
+                  {/* Body: Title + Description */}
+                  <div className="pf-post-body">
+                    <h3 className="pf-post-title" style={{ wordBreak: 'break-word' }}>
                       {selectedItem.title}
-                    </h2>
-                    <p className="acf-post-modal-text">{descriptionText}</p>
+                    </h3>
+                    {descriptionText && (
+                      <p className="pf-post-text" style={{ whiteSpace: 'pre-wrap' }}>
+                        {descriptionText}
+                      </p>
+                    )}
                   </div>
 
+                  {/* Media */}
                   {hasMedia && (
-                    <div className="acf-post-modal-media">
+                    <div className="pf-post-media">
                       <img
                         src={previewMedia}
-                        alt={selectedItem.title}
+                        alt={selectedItem.title || 'Post attachment'}
                         onError={() => markImageFailed(previewKey)}
                       />
                     </div>
                   )}
 
-                  {/* Event Registrations & Attendance Summary */}
+                  {/* Event Info Strip */}
                   {isEvent && (
-                    <div className="acf-post-modal-engagement">
-                      <div className="acf-post-modal-engagement-head">
-                        <h4>
-                          <i className="fa-solid fa-clipboard-user" aria-hidden="true"></i>
-                          Registrations &amp; Attendance ({eventEngagement.summary.totalRegistered} Registered • {eventEngagement.summary.totalAttended} Attended)
-                        </h4>
-                        {eventEngagement.session && (
-                          <span className="category-pill">
-                            QR: {eventEngagement.session.status}
+                    <div className="pf-event-strip">
+                      <div
+                        className="pf-event-strip-items"
+                        style={{ width: '100%', justifyContent: 'space-between', gap: '0.65rem 1.25rem' }}
+                      >
+                        {eventSchedule && (
+                          <span className="pf-event-meta-chip">
+                            <i className="fa-regular fa-calendar" aria-hidden="true"></i>
+                            <span>{eventSchedule}</span>
                           </span>
                         )}
+                        {eventLocation && (
+                          <span className="pf-event-meta-chip">
+                            <i className="fa-solid fa-location-dot" aria-hidden="true"></i>
+                            <span>{eventLocation}</span>
+                          </span>
+                        )}
+                        <span className="pf-event-meta-chip is-slots">
+                          <i className="fa-solid fa-users" aria-hidden="true"></i>
+                          <span>{slotsLabel}</span>
+                        </span>
                       </div>
-
-                      {eventEngagement.loading ? (
-                        <p className="acf-engagement-muted">Loading registration &amp; attendance records...</p>
-                      ) : eventEngagement.registrations.length === 0 ? (
-                        <p className="acf-engagement-muted">No student registrations recorded for this event yet.</p>
-                      ) : (
-                        <div className="acf-engagement-table-wrap">
-                          <table className="acf-engagement-table">
-                            <thead>
-                              <tr>
-                                <th>Student</th>
-                                <th>Student ID</th>
-                                <th>College</th>
-                                <th>Attendance</th>
-                                <th>Check-in</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {eventEngagement.registrations.map((reg) => (
-                                <tr key={reg.id}>
-                                  <td style={{ fontWeight: 600 }}>{reg.student_name}</td>
-                                  <td>{reg.student_number}</td>
-                                  <td>{reg.college}</td>
-                                  <td>
-                                    <span style={{ fontWeight: 700, color: ['PRESENT', 'LATE'].includes(String(reg.attendance_status).toUpperCase()) ? '#059669' : '#64748b' }}>
-                                      {reg.attendance_status || reg.registration_status || 'Registered'}
-                                    </span>
-                                  </td>
-                                  <td style={{ color: '#64748b' }}>
-                                    {reg.checkin_time ? new Date(reg.checkin_time).toLocaleString() : '—'}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      )}
                     </div>
                   )}
                 </div>
 
                 {/* Footer Actions */}
-                <div className="acf-post-modal-footer">
+                <div
+                  style={{
+                    padding: '0.9rem 1.35rem',
+                    borderTop: '1px solid #e2e8f0',
+                    backgroundColor: '#f8fafc',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'flex-end',
+                    gap: '0.65rem',
+                    flexWrap: 'wrap',
+                    flexShrink: 0,
+                  }}
+                >
                   {isEvent && selectedItem.requires_registration !== false && (
                     <button
                       type="button"
@@ -1598,7 +1642,20 @@ const ContentFeed = () => {
                       <span>Manage Registrations</span>
                     </button>
                   )}
-                  <button type="button" className="btn-feed-secondary" onClick={handleCloseModal}>
+                  <button
+                    type="button"
+                    onClick={handleCloseModal}
+                    style={{
+                      padding: '0.55rem 1.05rem',
+                      borderRadius: '0.55rem',
+                      border: '1px solid #cbd5e1',
+                      backgroundColor: '#ffffff',
+                      color: '#334155',
+                      fontSize: '0.84rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
                     Close
                   </button>
                 </div>

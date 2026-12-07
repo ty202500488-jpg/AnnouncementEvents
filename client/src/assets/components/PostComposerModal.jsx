@@ -392,7 +392,7 @@ export default function PostComposerModal({
           {/* Scrollable Body */}
           <div style={{ overflowY: 'auto', flex: 1, minHeight: 0, padding: '1.25rem 1.35rem', display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
             {/* 1. Post Type / Category / Audience Controls */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <div className="campus-staff-post-composer-controls" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'nowrap' }}>
               <button
                 type="button"
                 onClick={() => setModalPickerView('postType')}

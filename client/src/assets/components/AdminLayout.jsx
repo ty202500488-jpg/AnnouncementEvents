@@ -766,14 +766,6 @@ const AdminLayout = ({ children, headerCenter = null, fullBleed = false }) => {
           <div className="admin-viewport-body">
             {children}
           </div>
-
-          {!fullBleed && (
-            <footer className="admin-portal-footer">
-              <div className="admin-footer-copy">
-                &copy; {new Date().getFullYear()} <strong>CRIMSON</strong> &middot; WMSU Campus Portal. All rights reserved.
-              </div>
-            </footer>
-          )}
         </main>
       </div>
 

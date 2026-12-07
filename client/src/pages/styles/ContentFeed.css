@@ -1412,21 +1412,176 @@ Scoped strictly under .content-feed-container & .feed-*
 .content-feed-container .csf-main {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: 1rem;
   align-items: stretch;
   width: 100%;
   min-width: 0;
 }
 
+.content-feed-container .pf-post-card {
+  overflow: visible;
+}
+
+.content-feed-container .pf-post-card:has(.csf-post-menu-btn.is-open) {
+  z-index: 30;
+}
+
+/* Compact 3-column uniform PortalFeedPostCard sizing for Admin Content Feed */
+.content-feed-container.is-feed-mode .csf-main .pf-post-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  border-radius: 14px;
+  padding: 0.85rem 0 0.85rem;
+}
+
+.content-feed-container.is-feed-mode .csf-main .pf-post-header {
+  padding: 0 0.85rem 0.5rem;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.content-feed-container.is-feed-mode .csf-main .pf-post-author {
+  gap: 0.5rem;
+}
+
+.content-feed-container.is-feed-mode .csf-main .pf-post-author > div:first-child {
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  font-size: 0.64rem !important;
+}
+
+.content-feed-container.is-feed-mode .csf-main .pf-post-author-name {
+  font-size: 0.82rem;
+  line-height: 1.2;
+}
+
+.content-feed-container.is-feed-mode .csf-main .pf-post-submeta {
+  font-size: 0.68rem;
+  gap: 0.24rem;
+  margin-top: 0.08rem;
+}
+
+.content-feed-container.is-feed-mode .csf-main .pf-post-header-right {
+  gap: 0.24rem;
+}
+
+.content-feed-container.is-feed-mode .csf-main .pf-type-pill {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  justify-content: center;
+}
+
+.content-feed-container.is-feed-mode .csf-main .pf-type-pill span {
+  display: none;
+}
+
+.content-feed-container.is-feed-mode .csf-main .pf-type-pill i {
+  font-size: 0.66rem;
+}
+
+.content-feed-container.is-feed-mode .csf-main .csf-post-menu-btn {
+  width: 26px;
+  height: 26px;
+  font-size: 0.78rem;
+}
+
+.content-feed-container.is-feed-mode .csf-main .pf-post-body {
+  padding: 0.05rem 0.85rem 0;
+  min-height: 54px;
+}
+
+.content-feed-container.is-feed-mode .csf-main .pf-post-title {
+  font-size: 0.88rem;
+  line-height: 1.3;
+}
+
+.content-feed-container.is-feed-mode .csf-main .pf-post-text {
+  font-size: 0.76rem;
+  line-height: 1.45;
+  margin-top: 0.24rem;
+}
+
+.content-feed-container.is-feed-mode .csf-main .pf-post-media {
+  height: 195px;
+  margin: 0.6rem 0.85rem 0.6rem;
+  border-radius: 10px;
+}
+
+.content-feed-container.is-feed-mode .csf-main .pf-post-media > img {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
+}
+
+.content-feed-container.is-feed-mode .csf-main .pf-event-strip {
+  margin: auto 0.85rem 0;
+  padding: 0.38rem 0.55rem;
+  min-height: 32px;
+  border-radius: 9px;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+}
+
+.content-feed-container.is-feed-mode .csf-main .pf-event-strip-items {
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  gap: 0.38rem;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.content-feed-container.is-feed-mode .csf-main .pf-event-meta-chip {
+  font-size: 0.64rem;
+  gap: 0.24rem;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.content-feed-container.is-feed-mode .csf-main .pf-event-meta-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.content-feed-container.is-feed-mode .csf-main .pf-event-meta-chip.is-slots {
+  flex-shrink: 0;
+}
+
+.content-feed-container.is-feed-mode .csf-main .pf-event-meta-chip i {
+  font-size: 0.64rem;
+}
+
+.content-feed-container.is-feed-mode .csf-main .pf-event-details-hint {
+  font-size: 0.64rem;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
 @media (max-width: 1199px) {
   .content-feed-container .csf-main {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .content-feed-container.is-feed-mode .csf-main .pf-post-media {
+    height: 185px;
   }
 }
 
 @media (max-width: 767px) {
   .content-feed-container .csf-main {
     grid-template-columns: 1fr;
+    grid-auto-rows: auto;
+    gap: 0.85rem;
+  }
+
+  .content-feed-container.is-feed-mode .csf-main .pf-post-media {
+    height: 180px;
   }
 }
 
