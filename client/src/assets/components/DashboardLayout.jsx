@@ -271,7 +271,6 @@ export default function DashboardLayout({ children, activePage, hideRightSidebar
       title: 'Personal',
       items: [
         { id: 'my-events', label: 'My Events', to: '/student/my-events', icon: 'fa-solid fa-calendar-check', isActive: activePage === 'my-events', staggerIndex: 3 },
-        { id: 'following', label: 'Following', to: '/student/following', icon: 'fa-solid fa-building-columns', isActive: activePage === 'following', staggerIndex: 4 },
       ],
     },
   ];
@@ -376,6 +375,7 @@ export default function DashboardLayout({ children, activePage, hideRightSidebar
               departments={departments}
               loadingDepts={loadingDepts}
               pageBasePath="/student/page"
+              seeMoreHref="/student/following?tab=all"
             />
           </aside>
         )}

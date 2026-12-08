@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import logo from '../images/wmsu-logo.png';
 import { useSidebar } from '../../context/SidebarContext';
-import { useActiveSchoolYear } from '../../utils/useActiveSchoolYear';
+import { useSystemConfig } from '../../context/SystemConfigContext';
 
 /**
  * Reusable edge-mounted circular chevron collapse/expand toggle button for all dashboards.
@@ -124,8 +124,17 @@ export function PortalSidebar({
 }) {
   const navigate = useNavigate();
   const { isCollapsed, toggleCollapsed, isMobileOpen, closeMobile } = useSidebar();
-  const schoolYearLabel = useActiveSchoolYear();
+  const { config } = useSystemConfig();
   const showCollapsed = isCollapsed && !isMobileOpen;
+  const activeSy = config?.active_academic_year;
+  const schoolYearLabel = activeSy?.start_year && activeSy?.end_year
+    ? `SY ${activeSy.start_year}–${activeSy.end_year}`
+    : null;
+  const schoolYearTitle = schoolYearLabel
+    ? activeSy?.semester
+      ? `${schoolYearLabel} · ${activeSy.semester}`
+      : schoolYearLabel
+    : undefined;
 
   return (
     <>
@@ -161,21 +170,26 @@ export function PortalSidebar({
               }}
               className="fb-brand-link"
               aria-label={homeAriaLabel}
-              title={showCollapsed ? 'CRIMSON Home' : undefined}
+              title={showCollapsed ? (schoolYearLabel ? `CRIMSON Home · ${schoolYearLabel}` : 'CRIMSON Home') : schoolYearTitle}
             >
               <img
                 src={logo}
                 alt="CRIMSON Logo"
                 className="fb-brand-img"
               />
-              <span className="fb-brand-text">
+              <span className="fb-brand-text-group">
                 <span
                   className="fb-brand-wordmark"
                   style={{ fontFamily: "'Unbounded', sans-serif", fontWeight: 800, letterSpacing: '0.05em' }}
                 >
                   CRIM<span className="fb-brand-accent">SON</span>
                 </span>
-                {schoolYearLabel && <span className="fb-brand-sy">{schoolYearLabel}</span>}
+                {schoolYearLabel && (
+                  <span className="fb-brand-sy" title={schoolYearTitle}>
+                    <span className="fb-brand-sy-dot" aria-hidden="true"></span>
+                    <span>{schoolYearLabel}</span>
+                  </span>
+                )}
               </span>
             </a>
 

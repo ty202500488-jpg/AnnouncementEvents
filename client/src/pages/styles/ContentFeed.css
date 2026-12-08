@@ -1789,9 +1789,9 @@ Scoped strictly under .content-feed-container & .feed-*
 .content-feed-container .dept-item {
   display: flex;
   align-items: center;
-  gap: 0.625rem;
-  padding: 0.45rem;
-  min-height: 46px;
+  gap: 0.55rem;
+  padding: 0.35rem 0.4rem;
+  min-height: 40px;
   border-radius: 8px;
   text-decoration: none;
   transition: background-color 0.15s ease;
@@ -1802,13 +1802,13 @@ Scoped strictly under .content-feed-container & .feed-*
 }
 
 .content-feed-container .dept-badge {
-  width: 36px;
-  height: 36px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   background: linear-gradient(135deg, #9f1239 0%, #881337 100%);
   border: 1px solid rgba(136, 19, 55, 0.18);
   color: #ffffff;
-  font-size: 0.72rem;
+  font-size: 0.65rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   display: inline-flex;
@@ -1832,8 +1832,9 @@ Scoped strictly under .content-feed-container & .feed-*
 
 .content-feed-container .dept-title {
   color: #0f172a;
-  font-size: 0.9rem;
+  font-size: 0.84rem;
   font-weight: 600;
+  line-height: 1.25;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1841,8 +1842,9 @@ Scoped strictly under .content-feed-container & .feed-*
 
 .content-feed-container .dept-sub {
   color: #475569;
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   font-weight: 500;
+  line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1850,25 +1852,51 @@ Scoped strictly under .content-feed-container & .feed-*
 
 .content-feed-container .see-more-btn {
   width: 100%;
-  min-height: 36px;
-  margin-top: 0.35rem;
-  padding: 0.4rem 0.75rem;
+  box-sizing: border-box;
+  min-height: 40px;
+  margin-top: 2px;
+  padding: 0.35rem 0.4rem;
   border-radius: 8px;
   border: none;
-  background-color: rgba(15, 23, 42, 0.06);
-  color: #1e293b;
-  font-size: 0.8125rem;
+  background-color: transparent;
+  color: #0f172a;
+  font-size: 0.84rem;
   font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
+  justify-content: flex-start;
+  gap: 0.55rem;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .content-feed-container .see-more-btn:hover {
-  background-color: #e2e8f0;
+  background-color: rgba(15, 23, 42, 0.06);
   color: #881337;
+}
+
+.content-feed-container .see-more-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background-color: rgba(15, 23, 42, 0.08);
+  color: #334155;
+  font-size: 0.72rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.content-feed-container .see-more-btn:hover .see-more-icon {
+  background-color: rgba(136, 19, 55, 0.12);
+  color: #881337;
+}
+
+.content-feed-container .see-more-label {
+  line-height: 1.25;
 }
 
 .content-feed-container .csf-guidance-card {

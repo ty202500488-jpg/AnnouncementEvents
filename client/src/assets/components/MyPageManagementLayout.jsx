@@ -254,8 +254,7 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
   });
 
   const mobileManageTabs = [
-    { key: 'registrations', label: 'Registrations', icon: 'fa-solid fa-users-rectangle', to: '/staff/mypage/registrations' },
-    { key: 'attendance', label: 'Attendance', icon: 'fa-solid fa-clipboard-user', to: '/staff/mypage/attendance' },
+    { key: 'registrations', label: 'Participants', icon: 'fa-solid fa-clipboard-user', to: '/staff/mypage/registrations' },
     { key: 'activities', label: 'Activities', icon: 'fa-solid fa-clock-rotate-left', to: '/staff/mypage/activities' },
     { key: 'reports', label: 'Reports', icon: 'fa-solid fa-chart-column', to: '/staff/mypage/reports' },
   ];
@@ -272,16 +271,9 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
     {
       title: 'Management',
       items: [
-        { id: 'registrations', label: 'Registrations', to: '/staff/mypage/registrations', icon: 'fa-solid fa-users-rectangle', isActive: activeTab === 'registrations' },
-        { id: 'attendance', label: 'Attendance', to: '/staff/mypage/attendance', icon: 'fa-solid fa-clipboard-user', isActive: activeTab === 'attendance' },
+        { id: 'registrations', label: 'Participants', to: '/staff/mypage/registrations', icon: 'fa-solid fa-clipboard-user', isActive: activeTab === 'registrations' || activeTab === 'attendance' },
         { id: 'activities', label: 'Activities', to: '/staff/mypage/activities', icon: 'fa-solid fa-clock-rotate-left', isActive: activeTab === 'activities' },
         { id: 'reports', label: 'Reports', to: '/staff/mypage/reports', icon: 'fa-solid fa-chart-column', isActive: activeTab === 'reports' },
-      ],
-    },
-    {
-      title: 'Page',
-      items: [
-        { id: 'following', label: 'Following', to: '/staff/mypage/following', icon: 'fa-solid fa-building-columns', isActive: activeTab === 'following' },
       ],
     },
   ];

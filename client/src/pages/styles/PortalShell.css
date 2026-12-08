@@ -230,8 +230,38 @@
   padding: 0 0.25rem 0.5rem;
 }
 
+.student-dashboard-wrapper.fb-shell-layout .fb-sidebar-brand .fb-brand-text-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+  gap: 2px;
+}
+
 .student-dashboard-wrapper.fb-shell-layout .fb-sidebar-brand .fb-brand-wordmark {
-  font-size: 1.3rem;
+  font-size: 1.25rem;
+  line-height: 1.05;
+}
+
+.student-dashboard-wrapper.fb-shell-layout .fb-sidebar-brand .fb-brand-sy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #64748b;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.student-dashboard-wrapper.fb-shell-layout .fb-sidebar-brand .fb-brand-sy-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background-color: #10b981;
+  flex-shrink: 0;
 }
 
 .student-dashboard-wrapper.fb-shell-layout .fb-header-divider {
@@ -1016,21 +1046,15 @@
 .student-dashboard-wrapper.fb-shell-layout .dept-list {
   display: flex;
   flex-direction: column;
-  gap: 0;
-}
-
-.student-dashboard-wrapper.fb-shell-layout .dept-list > .dept-item + .dept-item {
-  border-top: 1px solid #e2e8f0;
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
+  gap: 2px;
 }
 
 .student-dashboard-wrapper.fb-shell-layout .dept-item {
   display: flex;
   align-items: center;
-  gap: 0.625rem;
-  padding: 0.5rem;
-  min-height: 48px;
+  gap: 0.55rem;
+  padding: 0.35rem 0.4rem;
+  min-height: 40px;
   border-radius: 8px;
   border: none;
   background: transparent;
@@ -1045,13 +1069,13 @@
 }
 
 .student-dashboard-wrapper.fb-shell-layout .dept-badge {
-  width: 36px;
-  height: 36px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   background: linear-gradient(135deg, #9f1239 0%, #881337 100%);
   border: 1px solid rgba(136, 19, 55, 0.18);
   color: #ffffff;
-  font-size: 0.72rem;
+  font-size: 0.65rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   display: inline-flex;
@@ -1069,39 +1093,66 @@
 
 .student-dashboard-wrapper.fb-shell-layout .dept-title {
   color: var(--slate-900);
-  font-size: 1rem;
+  font-size: 0.84rem;
   font-weight: 600;
+  line-height: 1.25;
 }
 
 .student-dashboard-wrapper.fb-shell-layout .dept-sub {
   color: var(--slate-600);
-  font-size: 0.875rem;
+  font-size: 0.74rem;
   font-weight: 500;
+  line-height: 1.2;
 }
 
 .student-dashboard-wrapper.fb-shell-layout .see-more-btn {
   width: 100%;
-  min-height: 38px;
-  margin-top: 0.375rem;
-  padding: 0.45rem 0.75rem;
+  box-sizing: border-box;
+  min-height: 40px;
+  margin-top: 2px;
+  padding: 0.35rem 0.4rem;
   border-radius: 8px;
   border: none;
-  background-color: rgba(15, 23, 42, 0.055);
-  color: var(--slate-800);
-  font-size: 0.9375rem;
+  background-color: transparent;
+  color: var(--slate-900);
+  font-size: 0.84rem;
   font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
+  justify-content: flex-start;
+  gap: 0.55rem;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .student-dashboard-wrapper.fb-shell-layout .see-more-btn:hover {
-  background-color: #e4e6eb;
+  background-color: var(--fb-hover);
   color: #881337;
   transform: none;
+}
+
+.student-dashboard-wrapper.fb-shell-layout .see-more-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background-color: rgba(15, 23, 42, 0.08);
+  color: #334155;
+  font-size: 0.72rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.student-dashboard-wrapper.fb-shell-layout .see-more-btn:hover .see-more-icon {
+  background-color: rgba(136, 19, 55, 0.12);
+  color: #881337;
+}
+
+.student-dashboard-wrapper.fb-shell-layout .see-more-label {
+  line-height: 1.25;
 }
 
 /* Center Feed Container on Mobile/Tablet */
@@ -1733,6 +1784,7 @@
     height: 40px;
   }
 
+  .student-dashboard-wrapper.fb-shell-layout #leftSidebar.is-collapsed:not(.mobile-sidebar-active) .fb-brand-text-group,
   .student-dashboard-wrapper.fb-shell-layout #leftSidebar.is-collapsed:not(.mobile-sidebar-active) .fb-brand-wordmark {
     display: none;
   }
@@ -1849,30 +1901,53 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* Right Card Rail */
+  /* Right Borderless Rail (Matches Admin ContentFeed Spotlight + Department Pages design) */
   .student-dashboard-wrapper.fb-shell-layout .lg-col-3:last-child {
     grid-column: auto;
-    padding: 1.25rem 1.75rem 1.5rem 0.5rem;
+    display: flex;
+    flex-direction: column;
+    padding: 1.25rem 1.5rem 2rem 1.25rem;
     gap: 0.9rem;
     overflow-y: auto;
+    border-left: 1px solid #cbd5e1;
+    background: transparent;
   }
 
   .student-dashboard-wrapper.fb-shell-layout .lg-col-3:last-child .dept-pages-card,
   .student-dashboard-wrapper.fb-shell-layout .lg-col-3:last-child > .card:only-child {
-    background: #ffffff;
-    border: 1px solid #eef0f4;
-    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-    border-radius: 16px;
-    padding: 1rem;
+    background: transparent;
+    border: none;
+    border-top: 1px solid #cbd5e1;
+    box-shadow: none;
+    border-radius: 0;
+    padding: 0.85rem 0 0;
+    margin-top: 0;
     height: auto;
     flex: none;
     overflow: visible;
   }
 
+  .student-dashboard-wrapper.fb-shell-layout .lg-col-3:last-child .dept-pages-card:first-child {
+    border-top: none;
+    padding-top: 0;
+  }
+
+  .student-dashboard-wrapper.fb-shell-layout .lg-col-3:last-child .dept-section-header {
+    border-bottom: none;
+    padding: 0 0.35rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .student-dashboard-wrapper.fb-shell-layout .lg-col-3:last-child .dept-section-header h3 {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #334155;
+  }
+
   .student-dashboard-wrapper.fb-shell-layout .lg-col-3:last-child .uw-spotlight-card {
-    border-radius: 16px;
-    border: 1px solid #eef0f4;
-    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    width: 100%;
+    border-radius: 0.875rem;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
   }
 }
 

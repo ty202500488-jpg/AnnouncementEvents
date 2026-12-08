@@ -1,11 +1,11 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import DashboardLayout from '../../assets/components/DashboardLayout';
 import StaffDashboardLayout from '../../assets/components/StaffDashboardLayout';
 import MyPageDashboardLayout from '../../assets/components/MyPageDashboardLayout';
 import { PostPageAvatar } from '../../assets/components/PortalShellElements';
 
-export default function Following({ role = 'student' }) {
+export default function Following({ role = 'student', embedded = false }) {
   const isMyPage = role === 'mypage';
   const Layout = isMyPage
     ? MyPageDashboardLayout
@@ -14,9 +14,19 @@ export default function Following({ role = 'student' }) {
       : DashboardLayout;
   const pageBasePath = role === 'staff' || isMyPage ? '/staff/page' : '/student/page';
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [pages, setPages] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('following'); // 'following' | 'all'
+  const [activeTab, setActiveTab] = useState(() =>
+    searchParams.get('tab') === 'all' ? 'all' : 'following'
+  ); // 'following' | 'all'
+
+  useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    if (tabParam === 'all' || tabParam === 'following') {
+      setActiveTab(tabParam);
+    }
+  }, [searchParams]);
   const [searchQuery, setSearchQuery] = useState('');
   const [togglingPageId, setTogglingPageId] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
@@ -126,19 +136,19 @@ export default function Following({ role = 'student' }) {
     });
   }, [pages, activeTab, searchQuery]);
 
-  return (
-    <Layout {...(isMyPage ? { activeTab: 'following' } : { activePage: 'following' })}>
-      <main
-        className="lg-col-6"
-        style={{
-          flexShrink: 0,
-          overflow: 'visible',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '0.9rem',
-          paddingBottom: '2.5rem'
-        }}
-      >
+  const content = (
+    <main
+      className={embedded ? '' : 'lg-col-6'}
+      style={{
+        flexShrink: 0,
+        overflow: 'visible',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '0.9rem',
+        paddingBottom: embedded ? '0.5rem' : '2.5rem',
+        width: embedded ? '100%' : undefined
+      }}
+    >
         {/* Facebook-style Pages Header Card */}
         <section
           className="card"
@@ -588,7 +598,14 @@ export default function Following({ role = 'student' }) {
             })}
           </div>
         )}
-      </main>
+    </main>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <Layout {...(isMyPage ? { activeTab: 'following' } : { activePage: 'following' })}>
+      {content}
     </Layout>
   );
 }

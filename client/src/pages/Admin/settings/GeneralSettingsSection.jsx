@@ -172,18 +172,20 @@ const GeneralSettingsSection = ({
             </button>
           </div>
 
-          <div className="form-group" style={{ marginTop: '0.75rem', marginBottom: '0.75rem' }}>
-            <label htmlFor="maintenance_message">Maintenance Message</label>
-            <textarea
-              id="maintenance_message"
-              rows={2}
-              value={settings.maintenance_message || ''}
-              onChange={(e) => onChange('maintenance_message', e.target.value)}
-              placeholder="Explain the maintenance window to students and staff..."
-            />
-            {errors.maintenance_message && (
-              <span className="error-text">{errors.maintenance_message}</span>
-            )}
+          <div className="settings-toggle-field-row">
+            <div className="form-group" style={{ margin: 0 }}>
+              <label htmlFor="maintenance_message">Maintenance Message</label>
+              <textarea
+                id="maintenance_message"
+                rows={3}
+                value={settings.maintenance_message || ''}
+                onChange={(e) => onChange('maintenance_message', e.target.value)}
+                placeholder="Explain the maintenance window to students and staff..."
+              />
+              {errors.maintenance_message && (
+                <span className="error-text">{errors.maintenance_message}</span>
+              )}
+            </div>
           </div>
 
           <label className="settings-toggle-row">

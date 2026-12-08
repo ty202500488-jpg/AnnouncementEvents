@@ -4061,3 +4061,38 @@
   color: #94a3b8;
   cursor: not-allowed;
 }
+
+
+/* Padded field row inside divided FB-style toggle list (fixes Maintenance Message alignment) */
+.system-settings-page .settings-toggle-field-row {
+  padding: 0.95rem 1.15rem;
+  border-bottom: 1px solid #f1f5f9;
+  background: #ffffff;
+}
+
+.system-settings-page .settings-toggle-field-row label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 0.45rem;
+}
+
+.system-settings-page .settings-toggle-field-row textarea {
+  width: 100%;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  font-size: 0.85rem;
+  color: #1e293b;
+  background: #f8fafc;
+  resize: vertical;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.system-settings-page .settings-toggle-field-row textarea:focus {
+  outline: none;
+  background: #ffffff;
+  border-color: #7B0D1E;
+  box-shadow: 0 0 0 3px rgba(123, 13, 30, 0.1);
+}

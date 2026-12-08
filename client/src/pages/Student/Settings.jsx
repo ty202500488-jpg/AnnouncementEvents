@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import DashboardLayout from '../../assets/components/DashboardLayout';
 import { performSecureLogout } from '../../assets/components/ProtectedRoute';
 import { getInitials } from '../../assets/components/PortalShellElements';
+import Following from './Following';
 import '../styles/StudentDashboard.css';
 import '../styles/Profile.css';
 import '../styles/Settings.css';
@@ -37,6 +38,13 @@ const STUDENT_NAV_GROUPS = [
         sub: 'Announcements & event alerts',
         icon: 'fa-solid fa-bell',
         keywords: 'notifications alerts announcements college department events reminders registration followed',
+      },
+      {
+        id: 'following',
+        label: 'Following',
+        sub: 'Followed campus & department pages',
+        icon: 'fa-solid fa-building-columns',
+        keywords: 'following pages department college organizations unfollow follow',
       },
     ],
   },
@@ -587,6 +595,17 @@ export default function Settings() {
                     </div>
                   </div>
                 </div>
+              </>
+            )}
+
+            {/* TAB 2B: FOLLOWING */}
+            {activeTab === 'following' && (
+              <>
+                <header className="fb-settings-section-head">
+                  <h1>Following</h1>
+                  <p>Manage the campus, college, and organization pages you follow.</p>
+                </header>
+                <Following role="student" embedded />
               </>
             )}
 

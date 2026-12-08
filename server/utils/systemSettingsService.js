@@ -872,6 +872,30 @@ async function getPublicSystemConfig(db = pool) {
             pub[key] = all[key];
         }
     }
+
+    pub.active_academic_year = null;
+    try {
+        const ayRes = await db.query(
+            `SELECT academic_year_id AS id, start_year, end_year, semester
+             FROM academic_years
+             WHERE is_active = TRUE
+             ORDER BY academic_year_id DESC
+             LIMIT 1`
+        );
+        const row = ayRes?.rows?.[0];
+        if (row && row.start_year && row.end_year) {
+            pub.active_academic_year = {
+                id: row.id,
+                start_year: row.start_year,
+                end_year: row.end_year,
+                semester: row.semester || null,
+                label: `SY ${row.start_year}–${row.end_year}`
+            };
+        }
+    } catch (_) {
+        // Gracefully leave active_academic_year as null if unavailable
+    }
+
     return pub;
 }
 

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import StaffDashboardLayout from '../../assets/components/StaffDashboardLayout';
 import { performSecureLogout } from '../../assets/components/ProtectedRoute';
 import { getInitials } from '../../assets/components/PortalShellElements';
+import Following from '../Student/Following';
 import '../styles/StaffDashboard.css';
 import '../styles/Profile.css';
 import '../styles/Settings.css';
@@ -37,6 +38,13 @@ const STAFF_NAV_GROUPS = [
         sub: 'Alerts & departmental notices',
         icon: 'fa-solid fa-bell',
         keywords: 'notifications alerts university department page submissions events attendance moderation broadcasts',
+      },
+      {
+        id: 'following',
+        label: 'Following',
+        sub: 'Followed campus & department pages',
+        icon: 'fa-solid fa-building-columns',
+        keywords: 'following pages department college organizations unfollow follow',
       },
     ],
   },
@@ -535,6 +543,17 @@ export default function StaffSettings() {
                 <i className="fa-solid fa-circle-exclamation"></i>
                 <span>{feedback.error}</span>
               </div>
+            )}
+
+            {/* TAB: FOLLOWING */}
+            {activeTab === 'following' && (
+              <>
+                <header className="fb-settings-section-head">
+                  <h1>Following</h1>
+                  <p>Manage the campus, college, and organization pages you follow.</p>
+                </header>
+                <Following role="staff" embedded />
+              </>
             )}
 
             {/* TAB 1: NOTIFICATIONS */}
