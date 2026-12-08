@@ -675,4 +675,22 @@ END $$;
 
 CREATE INDEX IF NOT EXISTS idx_auth_tokens_lookup ON auth_tokens(token_hash, token_type, expires_at);
 
+-- =============================================================================
+-- PHASE 9: PINNED POSTS ON MYPAGE PROFILES (NON-DESTRUCTIVE)
+-- =============================================================================
+ALTER TABLE pages
+    ADD COLUMN IF NOT EXISTS pinned_post_id INTEGER REFERENCES posts(post_id) ON DELETE SET NULL;
+
+ALTER TABLE posts
+    ADD COLUMN IF NOT EXISTS pinned_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS pinned_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_posts_one_pinned_per_page
+    ON posts (page_id)
+    WHERE is_pinned = TRUE;
+
+CREATE INDEX IF NOT EXISTS idx_pages_pinned_post_id
+    ON pages (pinned_post_id)
+    WHERE pinned_post_id IS NOT NULL;
+
 COMMIT;

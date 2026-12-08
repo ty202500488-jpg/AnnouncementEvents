@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import AdminLayout from '../../assets/components/AdminLayout';
+import AdminAccountActions from '../../assets/components/AdminAccountActions';
 import AdminPostCard, { resolveAdminMediaUrl } from '../../assets/components/AdminPostCard';
 import EventRegistrationsManagerModal from '../../assets/components/EventRegistrationsManagerModal';
 import ConfirmationModal from '../../assets/components/ConfirmationModal';
@@ -628,7 +629,7 @@ const ContentFeed = () => {
   );
 
   return (
-    <AdminLayout headerCenter={headerSearchNode} fullBleed>
+    <AdminLayout fullBleed>
       <div className="content-feed-container acf-workspace is-feed-mode">
 
         {/* ================= RESPONSIVE MOBILE SEARCH BAR (< 768px) ================= */}
@@ -663,64 +664,69 @@ const ContentFeed = () => {
           </div>
         </div>
 
+        {/* ================= FULL-WIDTH TOP NAVBAR BAR (TABS + SEARCH + ACTIONS) ================= */}
+        <header className="acf-top-navbar">
+          <nav className="acf-views-tabs" aria-label="Content views" ref={viewTabsRef}>
+            {viewNavItems.map((tab) => {
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  className={`acf-view-tab ${isActive ? 'is-active' : ''}`}
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    setPagination(prev => ({ ...prev, page: 1 }));
+                  }}
+                >
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="acf-inline-search">
+            {headerSearchNode}
+          </div>
+
+          <div className="acf-toolbar-actions">
+            <button
+              type="button"
+              className={`acf-filters-toggle-btn ${showFiltersPanel || activeFilterCount > 0 ? 'is-active' : ''}`}
+              onClick={() => setShowFiltersPanel(prev => !prev)}
+              aria-expanded={showFiltersPanel}
+            >
+              <i className="fa-solid fa-sliders"></i>
+              <span>Filters</span>
+              {activeFilterCount > 0 && (
+                <span className="acf-filter-count-pill">{activeFilterCount}</span>
+              )}
+              <i className={`fa-solid ${showFiltersPanel ? 'fa-chevron-up' : 'fa-chevron-down'}`} style={{ fontSize: '0.68rem' }}></i>
+            </button>
+
+            <button
+              type="button"
+              className="btn-feed-primary acf-create-post-btn"
+              onClick={() => openCreateModal('create_announcement')}
+            >
+              <i className="fa-solid fa-plus" aria-hidden="true"></i>
+              <span>Create Post</span>
+            </button>
+
+            <AdminAccountActions showDivider />
+          </div>
+        </header>
+
         {/* ================= 2-COLUMN WORKSPACE (CENTER STREAM + RIGHT RAIL) ================= */}
         <div className="acf-shell">
 
-          {/* MAIN SCROLLABLE STREAM (TOP CONTROLS + FEED + PAGINATION) */}
+          {/* MAIN SCROLLABLE STREAM (FILTER DRAWER + FEED + PAGINATION) */}
           <section className="acf-center-track" aria-label="Campus Feed stream">
             <div className="acf-center-inner">
 
-              {/* TOP WORKSPACE FILTER & VIEW TABS BAR */}
-              <div className="acf-top-controls">
-                {/* Horizontal Editorial View Tabs + Actions */}
-                <div className="acf-views-toolbar">
-                  <nav className="acf-views-tabs" aria-label="Content views" ref={viewTabsRef}>
-                    {viewNavItems.map((tab) => {
-                      const isActive = activeTab === tab.id;
-                      return (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          className={`acf-view-tab ${isActive ? 'is-active' : ''}`}
-                          onClick={() => {
-                            setActiveTab(tab.id);
-                            setPagination(prev => ({ ...prev, page: 1 }));
-                          }}
-                        >
-                          <span>{tab.label}</span>
-                        </button>
-                      );
-                    })}
-                  </nav>
-
-                  <div className="acf-toolbar-actions">
-                    <button
-                      type="button"
-                      className={`acf-filters-toggle-btn ${showFiltersPanel || activeFilterCount > 0 ? 'is-active' : ''}`}
-                      onClick={() => setShowFiltersPanel(prev => !prev)}
-                      aria-expanded={showFiltersPanel}
-                    >
-                      <i className="fa-solid fa-sliders"></i>
-                      <span>Filters</span>
-                      {activeFilterCount > 0 && (
-                        <span className="acf-filter-count-pill">{activeFilterCount}</span>
-                      )}
-                      <i className={`fa-solid ${showFiltersPanel ? 'fa-chevron-up' : 'fa-chevron-down'}`} style={{ fontSize: '0.68rem' }}></i>
-                    </button>
-
-                    <button
-                      type="button"
-                      className="btn-feed-primary acf-create-post-btn"
-                      onClick={() => openCreateModal('create_announcement')}
-                    >
-                      <i className="fa-solid fa-plus" aria-hidden="true"></i>
-                      <span>Create Post</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Collapsible Filters Panel */}
-                {showFiltersPanel && (
+              {/* Collapsible Filters Panel */}
+              {showFiltersPanel && (
+                <div className="acf-top-controls">
                   <div className="acf-filters-drawer">
                     <div className="acf-filters-drawer-head">
                       <span className="acf-rail-section-label">Filter Content</span>
@@ -859,8 +865,8 @@ const ContentFeed = () => {
                       </div>
                     </div>
                   </div>
-                )}
-              </div>
+                </div>
+              )}
 
               {/* Mobile Spotlight slot (< 1080px) */}
               <div className="acf-mobile-spotlight-slot">
@@ -937,7 +943,7 @@ const ContentFeed = () => {
             </div>
           </section>
 
-          {/* RIGHT BORDERLESS RAIL: UNIVERSITY-WIDE SPOTLIGHT, DEPARTMENT PAGES & MODERATION */}
+          {/* RIGHT BORDERLESS RAIL: UNIVERSITY-WIDE SPOTLIGHT & DEPARTMENT PAGES */}
           <aside className="acf-right-rail">
             <UniversityWideSpotlight
               role="admin"
@@ -1243,7 +1249,24 @@ const ContentFeed = () => {
                         </div>
                         <div>
                           <label htmlFor="event-capacity" style={{ fontSize: '10px', fontWeight: 700, color: '#881337', display: 'block', marginBottom: '2px' }}>CAPACITY</label>
-                          <input id="event-capacity" type="number" min="0" name="capacity" placeholder="Max capacity" value={formData.capacity} onChange={handleInputChange} style={{ width: '100%', padding: '0.4rem 0.5rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', fontSize: '0.75rem', backgroundColor: '#ffffff', color: '#0f172a', boxSizing: 'border-box' }} />
+                          <input
+                            id="event-capacity"
+                            type="number"
+                            min="1"
+                            step="1"
+                            inputMode="numeric"
+                            name="capacity"
+                            placeholder="Max capacity"
+                            value={formData.capacity}
+                            onKeyDown={(e) => {
+                              if (['-', '+', 'e', 'E', '.'].includes(e.key)) e.preventDefault();
+                            }}
+                            onChange={(e) => {
+                              const digitsOnly = e.target.value.replace(/[^0-9]/g, '');
+                              handleInputChange({ target: { name: 'capacity', value: digitsOnly } });
+                            }}
+                            style={{ width: '100%', padding: '0.4rem 0.5rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', fontSize: '0.75rem', backgroundColor: '#ffffff', color: '#0f172a', boxSizing: 'border-box' }}
+                          />
                         </div>
                         <div>
                           <label htmlFor="event-deadline" style={{ fontSize: '10px', fontWeight: 700, color: '#881337', display: 'block', marginBottom: '2px' }}>REG. DEADLINE</label>
@@ -1398,12 +1421,10 @@ const ContentFeed = () => {
                       style={{ width: '100%', padding: '0.625rem', borderRadius: '0.5rem', backgroundColor: '#881337', color: '#ffffff', fontWeight: 700, fontSize: '0.875rem', border: 'none', cursor: submitting ? 'not-allowed' : 'pointer', opacity: submitting ? 0.75 : 1 }}
                     >
                       {submitting
-                        ? 'Submitting...'
+                        ? (isEditMode ? 'Saving...' : 'Posting...')
                         : isEditMode
                           ? 'Save Changes'
-                          : formData.is_university_wide
-                            ? 'Publish to Spotlight'
-                            : 'Post'}
+                          : 'Post'}
                     </button>
                   </form>
                 )}

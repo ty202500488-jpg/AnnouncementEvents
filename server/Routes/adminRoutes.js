@@ -1285,6 +1285,15 @@ router.post('/content-feed', async (req, res) => {
         const postRow = postIns.rows[0];
 
         if (postType === 'event') {
+            let capNum = null;
+            if (capacity !== undefined && capacity !== null && String(capacity).trim() !== '') {
+                const parsedCap = Number(capacity);
+                if (!Number.isInteger(parsedCap) || parsedCap < 1) {
+                    await client.query('ROLLBACK');
+                    return res.status(400).json({ message: 'Event capacity must be a positive whole number (at least 1).' });
+                }
+                capNum = parsedCap;
+            }
             await client.query(
                 `INSERT INTO event_details (
                     post_id, event_date, end_date, location, organizer_info, capacity, registration_deadline
@@ -1295,7 +1304,7 @@ router.post('/content-feed', async (req, res) => {
                     event_end || null,
                     venue || 'University Campus',
                     organizer || null,
-                    capacity ? Number(capacity) : null,
+                    capNum,
                     reg_deadline || null
                 ]
             );
@@ -1416,6 +1425,15 @@ router.put('/content-feed/:id', async (req, res) => {
         );
 
         if (postUpd.rows[0]?.post_type === 'event') {
+            let capNum = null;
+            if (capacity !== undefined && capacity !== null && String(capacity).trim() !== '') {
+                const parsedCap = Number(capacity);
+                if (!Number.isInteger(parsedCap) || parsedCap < 1) {
+                    await client.query('ROLLBACK');
+                    return res.status(400).json({ message: 'Event capacity must be a positive whole number (at least 1).' });
+                }
+                capNum = parsedCap;
+            }
             await client.query(
                 `UPDATE event_details
                  SET event_date = COALESCE($1, event_date),
@@ -1430,7 +1448,7 @@ router.put('/content-feed/:id', async (req, res) => {
                     event_end || null,
                     venue || null,
                     organizer || null,
-                    capacity ? Number(capacity) : null,
+                    capNum,
                     reg_deadline || null,
                     postId
                 ]
@@ -1512,6 +1530,9 @@ const handleContentStatus = async (req, res) => {
                 `UPDATE posts
                  SET previous_status = CASE WHEN status != 'Archived' THEN status ELSE previous_status END,
                      is_archived = TRUE,
+                     is_pinned = FALSE,
+                     pinned_at = NULL,
+                     pinned_by = NULL,
                      status = 'Archived',
                      archived_at = NOW(),
                      archived_by = $1,
@@ -1523,6 +1544,7 @@ const handleContentStatus = async (req, res) => {
             );
             affectedPost = upd.rows[0];
             if (affectedPost) {
+                await pool.query(`UPDATE pages SET pinned_post_id = NULL WHERE pinned_post_id = $1`, [postId]).catch(() => {});
                 await pool.query(
                     `INSERT INTO post_moderation_logs (post_id, reviewer_user_id, decision, reason)
                      VALUES ($1, $2, 'reject', $3)`,
@@ -1534,6 +1556,9 @@ const handleContentStatus = async (req, res) => {
                 `UPDATE posts
                  SET previous_status = CASE WHEN status != 'Archived' THEN status ELSE previous_status END,
                      is_archived = TRUE,
+                     is_pinned = FALSE,
+                     pinned_at = NULL,
+                     pinned_by = NULL,
                      status = 'Archived',
                      moderation_status = 'Rejected',
                      archived_at = NOW(),
@@ -1546,6 +1571,7 @@ const handleContentStatus = async (req, res) => {
             );
             affectedPost = upd.rows[0];
             if (affectedPost) {
+                await pool.query(`UPDATE pages SET pinned_post_id = NULL WHERE pinned_post_id = $1`, [postId]).catch(() => {});
                 await pool.query(
                     `INSERT INTO post_moderation_logs (post_id, reviewer_user_id, decision, reason)
                      VALUES ($1, $2, 'reject', $3)`,
@@ -3132,6 +3158,9 @@ const handlePostDecision = async (req, res) => {
             `UPDATE posts
              SET moderation_status = $1::text,
                  status = CASE WHEN post_type = 'event' AND $2::text = 'Published' THEN 'Upcoming' ELSE $2::text END,
+                 is_pinned = CASE WHEN $1::text != 'Approved' THEN FALSE ELSE is_pinned END,
+                 pinned_at = CASE WHEN $1::text != 'Approved' THEN NULL ELSE pinned_at END,
+                 pinned_by = CASE WHEN $1::text != 'Approved' THEN NULL ELSE pinned_by END,
                  published_at = CASE WHEN $1::text = 'Approved' THEN COALESCE(published_at, NOW()) ELSE published_at END,
                  expires_at = CASE WHEN $4::boolean THEN $5::timestamptz ELSE expires_at END,
                  updated_at = NOW()
@@ -5127,79 +5156,9 @@ router.get('/audit-logs/export', async (req, res) => {
 });
 
 // ============================================================================
-// 9. SYSTEM SETTINGS & SCHOOL YEAR MANAGEMENT (/api/admin/settings, /academic-years)
+// 9. SCHOOL YEAR MANAGEMENT (/api/admin/academic-years)
+// Note: /api/admin/settings/* is handled by dedicated server/Routes/settingsRoutes.js
 // ============================================================================
-router.get('/settings', async (req, res) => {
-    try {
-        const { rows } = await pool.query(
-            `SELECT s.setting_key, s.setting_value, s.updated_at,
-                    u.first_name || ' ' || u.last_name AS updated_by_name
-             FROM system_settings s
-             LEFT JOIN users u ON s.updated_by = u.user_id`
-        );
-
-        const merged = { ...DEFAULT_SETTINGS };
-        let latestAt = null;
-        let latestBy = null;
-
-        for (const row of rows) {
-            merged[row.setting_key] = row.setting_value;
-            if (!latestAt || new Date(row.updated_at) > new Date(latestAt)) {
-                latestAt = row.updated_at;
-                latestBy = row.updated_by_name;
-            }
-        }
-
-        return res.json({
-            settings: merged,
-            metadata: {
-                updatedAt: latestAt,
-                updatedBy: latestBy,
-                emailConfigured: isEmailConfigured()
-            }
-        });
-    } catch (error) {
-        return res.status(500).json({ message: 'Failed to load system settings.' });
-    }
-});
-
-const saveSystemSettings = async (req, res) => {
-    const client = await pool.connect();
-    try {
-        const incoming = req.body.settings || req.body || {};
-        await client.query('BEGIN');
-
-        for (const [key, value] of Object.entries(incoming)) {
-            if (key in DEFAULT_SETTINGS) {
-                await client.query(
-                    `INSERT INTO system_settings (setting_key, setting_value, updated_by, updated_at)
-                     VALUES ($1, $2::jsonb, $3, NOW())
-                     ON CONFLICT (setting_key)
-                     DO UPDATE SET setting_value = EXCLUDED.setting_value, updated_by = EXCLUDED.updated_by, updated_at = NOW()`,
-                    [key, JSON.stringify(value), req.user.user_id]
-                );
-            }
-        }
-
-        await client.query('COMMIT');
-
-        await logAudit(req, {
-            action: 'Updated System Settings',
-            module: 'settings',
-            targetType: 'system_settings'
-        });
-
-        return res.json({ message: 'System settings saved successfully.' });
-    } catch (error) {
-        await client.query('ROLLBACK').catch(() => {});
-        console.error('Save settings error:', error);
-        return res.status(500).json({ message: 'Failed to save system settings.' });
-    } finally {
-        client.release();
-    }
-};
-router.put('/settings', saveSystemSettings);
-router.post('/settings', saveSystemSettings);
 
 /**
  * Helper: Execute a PostgreSQL transactional School Year Switch & Automatic Data Archiving.
@@ -5254,6 +5213,9 @@ async function executeSchoolYearActivationTransaction(client, targetId, adminUse
             `UPDATE posts
              SET previous_status = CASE WHEN status != 'Archived' THEN status ELSE previous_status END,
                  is_archived = TRUE,
+                 is_pinned = FALSE,
+                 pinned_at = NULL,
+                 pinned_by = NULL,
                  archive_status = 'archived',
                  status = 'Archived',
                  archived_at = NOW(),
@@ -5292,6 +5254,9 @@ async function executeSchoolYearActivationTransaction(client, targetId, adminUse
             `UPDATE posts p
              SET previous_status = CASE WHEN p.status != 'Archived' THEN p.status ELSE p.previous_status END,
                  is_archived = TRUE,
+                 is_pinned = FALSE,
+                 pinned_at = NULL,
+                 pinned_by = NULL,
                  archive_status = 'archived',
                  status = 'Archived',
                  archived_at = NOW(),
@@ -5836,7 +5801,25 @@ const handleActivateAcademicYear = async (req, res) => {
             return res.status(400).json({ message: 'Invalid school year ID.' });
         }
 
-        const { reason } = req.body || {};
+        const { reason, bypassTurnoverCheck } = req.body || {};
+
+        // Prevent direct activation from bypassing the controlled Annual Staff Turnover transition workflow
+        if (!bypassTurnoverCheck) {
+            const activePagesCheck = await pool.query(
+                `SELECT
+                    (SELECT COUNT(*)::int FROM academic_years WHERE is_active = TRUE AND academic_year_id != $1) AS has_active_prev,
+                    (SELECT COUNT(*)::int FROM pages WHERE LOWER(COALESCE(status, 'pending')) IN ('approved', 'active') AND LOWER(COALESCE(management_status, 'active')) != 'archived') AS org_pages_cnt`,
+                [targetId]
+            ).catch(() => ({ rows: [{ has_active_prev: 0, org_pages_cnt: 0 }] }));
+
+            const chk = activePagesCheck.rows[0] || {};
+            if (Number(chk.has_active_prev) > 0 && Number(chk.org_pages_cnt) > 0) {
+                return res.status(400).json({
+                    code: 'TRANSITION_REQUIRED',
+                    message: 'Direct school year activation is disabled while active organizational pages exist. Please use the Controlled School Year Transition & Annual Staff Turnover workflow.'
+                });
+            }
+        }
 
         await client.query('BEGIN');
 

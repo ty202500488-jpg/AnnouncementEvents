@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { getDashboardPathForRole, normalizeRole } from '../../utils/authRole';
+import { useSystemConfig } from '../../context/SystemConfigContext';
+import MaintenanceScreen from './MaintenanceScreen';
 
 export { getDashboardPathForRole, normalizeRole };
 
@@ -27,6 +29,7 @@ export async function performSecureLogout() {
 
 export function ProtectedRoute({ allowedRoles = [], requireAssignedPage = false, children }) {
   const location = useLocation();
+  const { config: systemConfig } = useSystemConfig();
   const [retryTick, setRetryTick] = useState(0);
   const [authState, setAuthState] = useState({
     loading: true,
@@ -240,6 +243,11 @@ export function ProtectedRoute({ allowedRoles = [], requireAssignedPage = false,
         replace
       />
     );
+  }
+
+  // Enforce Maintenance Mode for non-admin users while preserving Administrator access
+  if (systemConfig?.maintenance_mode && authState.role !== 'admin') {
+    return <MaintenanceScreen />;
   }
 
   return children;

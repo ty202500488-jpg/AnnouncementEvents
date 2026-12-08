@@ -1,15 +1,20 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import MyPageDashboardLayout from '../../../assets/components/MyPageDashboardLayout';
 import {
   PostPageAvatar,
   PostAudienceBadge,
   PostOwnerActionMenu,
+  PinReplaceConfirmModal,
+  PortalToast,
   ExpandablePostText,
   PortalFeedPostCard,
   PostEditDeleteModals,
   PostApprovalNotice,
   updatePostRequest,
   deletePostRequest,
+  isPostPinEligible,
+  pinPagePostRequest,
+  unpinPagePostRequest,
 } from '../../../assets/components/PortalShellElements';
 import { formatPostTimestamp } from '../../../utils/dateUtils';
 import '../../styles/MyPageDashboard.css';
@@ -25,6 +30,80 @@ export default function MyPageAnnouncements() {
   const [submittingPost, setSubmittingPost] = useState(false);
   const [deletingPost, setDeletingPost] = useState(null);
   const [filter] = useState('all');
+  const [myPageId, setMyPageId] = useState(null);
+  const [currentPinnedPost, setCurrentPinnedPost] = useState(null);
+  const [pinLoadingId, setPinLoadingId] = useState(null);
+  const [pendingPinTarget, setPendingPinTarget] = useState(null);
+  const [toast, setToast] = useState(null);
+  const toastTimerRef = useRef(null);
+  const showToast = (title, message, type = 'success') => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast({ title, message, type });
+    toastTimerRef.current = setTimeout(() => setToast(null), 4000);
+  };
+
+  const executePinPost = async (item) => {
+    if (!myPageId || !item) return;
+    const targetId = item.announcement_id || item.id || item.post_id;
+    setPinLoadingId(targetId);
+    try {
+      const res = await pinPagePostRequest(myPageId, targetId, 'announcement');
+      if (res.ok) {
+        setCurrentPinnedPost({ ...item, id: targetId, post_id: targetId, is_pinned: true });
+        setAnnouncements((prev) =>
+          prev.map((p) => ({
+            ...p,
+            is_pinned: Number(p.announcement_id || p.id || p.post_id) === Number(targetId),
+          }))
+        );
+        showToast(
+          res.replacedPrevious ? 'Pinned Post Replaced' : 'Post Pinned',
+          res.message || 'Announcement pinned to your page profile.',
+          'success'
+        );
+      } else {
+        showToast('Pin Failed', res.message || 'Unable to pin announcement.', 'error');
+      }
+    } catch {
+      showToast('Network Error', 'Network error while pinning announcement.', 'error');
+    } finally {
+      setPinLoadingId(null);
+      setPendingPinTarget(null);
+      setActiveMenuKey(null);
+    }
+  };
+
+  const handleRequestPinPost = (item) => {
+    setActiveMenuKey(null);
+    const targetId = item.announcement_id || item.id || item.post_id;
+    const currentId = currentPinnedPost ? (currentPinnedPost.id || currentPinnedPost.post_id) : null;
+    if (currentPinnedPost && Number(currentId) !== Number(targetId)) {
+      setPendingPinTarget(item);
+      return;
+    }
+    executePinPost(item);
+  };
+
+  const handleUnpinPost = async (item) => {
+    if (!myPageId || !item) return;
+    const targetId = item.announcement_id || item.id || item.post_id;
+    setPinLoadingId(targetId);
+    setActiveMenuKey(null);
+    try {
+      const res = await unpinPagePostRequest(myPageId, targetId);
+      if (res.ok) {
+        setCurrentPinnedPost(null);
+        setAnnouncements((prev) => prev.map((p) => ({ ...p, is_pinned: false })));
+        showToast('Post Unpinned', res.message || 'Announcement unpinned.', 'success');
+      } else {
+        showToast('Unpin Failed', res.message || 'Unable to unpin announcement.', 'error');
+      }
+    } catch {
+      showToast('Network Error', 'Network error while unpinning announcement.', 'error');
+    } finally {
+      setPinLoadingId(null);
+    }
+  };
 
   const handleOpenEditPost = (item) => {
     setEditingPost(item);
@@ -96,16 +175,22 @@ export default function MyPageAnnouncements() {
           return;
         }
 
-        const res = await fetch(
-          `/api/mypage/posts?pageId=${statusData.pageId}`,
-          { headers }
-        );
+        setMyPageId(statusData.pageId);
+
+        const [res, pinRes] = await Promise.all([
+          fetch(`/api/mypage/posts?pageId=${statusData.pageId}`, { headers }),
+          fetch(`/api/pages/${statusData.pageId}/pinned-post`, { headers }),
+        ]);
         if (!res.ok) {
           setError('Failed to load announcements.');
           return;
         }
         const data = await res.json();
         setAnnouncements(data.announcements || []);
+        if (pinRes.ok) {
+          const pinData = await pinRes.json().catch(() => ({}));
+          setCurrentPinnedPost(pinData.pinnedPost || null);
+        }
       } catch (err) {
         console.error('Failed to fetch page announcements:', err);
         setError('Unable to reach the server.');
@@ -175,6 +260,11 @@ export default function MyPageAnnouncements() {
                         const key = item.id || item.post_id || index;
                         setActiveMenuKey((prev) => (prev === key ? null : key));
                       }}
+                      canPin={Boolean(myPageId && isPostPinEligible(item))}
+                      isPinned={Boolean(item.is_pinned)}
+                      pinLoading={pinLoadingId === (item.announcement_id || item.id || item.post_id)}
+                      onPin={() => handleRequestPinPost(item)}
+                      onUnpin={() => handleUnpinPost(item)}
                       onEdit={() => handleOpenEditPost(item)}
                       onDelete={() => {
                         setDeletingPost(item);
@@ -188,6 +278,15 @@ export default function MyPageAnnouncements() {
           </div>
         )}
       </main>
+      <PortalToast toast={toast} onClose={() => setToast(null)} />
+      <PinReplaceConfirmModal
+        isOpen={Boolean(pendingPinTarget)}
+        currentPinnedPost={currentPinnedPost}
+        targetPost={pendingPinTarget}
+        loading={Boolean(pinLoadingId)}
+        onConfirm={() => executePinPost(pendingPinTarget)}
+        onCancel={() => setPendingPinTarget(null)}
+      />
       <PostEditDeleteModals
         editingPost={editingPost}
         postTitle={postTitle}

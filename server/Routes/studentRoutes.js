@@ -105,8 +105,7 @@ const handleStudentDashboard = async (req, res) => {
                        AND TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) IN ('followers', 'followers only', 'only followers')
                    )
                )
-             ORDER BY p.is_pinned DESC,
-                      (CASE WHEN $1::int IS NOT NULL AND pf.follow_id IS NOT NULL THEN 1 ELSE 0 END) DESC,
+             ORDER BY (CASE WHEN $1::int IS NOT NULL AND pf.follow_id IS NOT NULL THEN 1 ELSE 0 END) DESC,
                       p.created_at DESC`,
             [userId, activeAyId]
         );
@@ -177,8 +176,7 @@ const handleStudentDashboard = async (req, res) => {
                    )
                )
              GROUP BY p.post_id, ed.post_id, pg.page_id, pf.follow_id
-             ORDER BY p.is_pinned DESC,
-                      (CASE WHEN $1::int IS NOT NULL AND pf.follow_id IS NOT NULL THEN 1 ELSE 0 END) DESC,
+             ORDER BY (CASE WHEN $1::int IS NOT NULL AND pf.follow_id IS NOT NULL THEN 1 ELSE 0 END) DESC,
                       p.created_at DESC`,
             [userId, activeAyId]
         );

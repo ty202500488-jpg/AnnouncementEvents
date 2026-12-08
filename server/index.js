@@ -12,7 +12,11 @@ const mypageRegistrationRoutes = require('./Routes/mypageRegistrations');
 const mypageAttendanceRoutes = require('./Routes/mypageAttendance');
 const mypageNotificationRoutes = require('./Routes/mypageNotifications');
 const adminRoutes = require('./Routes/adminRoutes');
+const settingsRoutes = require('./Routes/settingsRoutes');
+const turnoverRoutes = require('./Routes/turnoverRoutes');
 const { startAttendanceWorker } = require('./Routes/attendanceWorker');
+const { createMaintenanceMiddleware } = require('./middleware/maintenance');
+const { getPublicSystemConfig } = require('./utils/systemSettingsService');
 
 // ---- Global Security Headers & Middleware ---- //
 app.disable('x-powered-by');
@@ -42,6 +46,20 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '25mb' }));
 
+// ---- Public System Configuration (Branding & Maintenance Status) ---- //
+app.get('/api/system/public-config', async (req, res) => {
+    try {
+        const config = await getPublicSystemConfig(pool);
+        return res.json({ config });
+    } catch (error) {
+        console.error('Public system config error:', error);
+        return res.status(500).json({ message: 'Failed to load public system configuration.' });
+    }
+});
+
+// ---- Backend Maintenance Mode Enforcement ---- //
+app.use(createMaintenanceMiddleware(pool));
+
 // ---- Routes ---- //
 // Mount userRoutes on both /api/users and /users so all frontend fetch paths resolve
 app.use('/api/users', userRoutes);
@@ -51,7 +69,9 @@ app.use('/api/student', studentRoutes);
 app.use('/student', studentRoutes);
 app.use('/api/mypage/attendance', mypageAttendanceRoutes);
 app.use('/api/mypage', mypageRegistrationRoutes);
+app.use('/api/admin/settings', settingsRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api', turnoverRoutes);
 app.use('/api', mypageNotificationRoutes);
 app.use('/api', pageRoutes);
 

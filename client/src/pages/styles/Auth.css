@@ -568,6 +568,7 @@
   font-weight: 600;
   color: #1e293b;
   letter-spacing: 0.01em;
+  text-transform: none;
   display: flex;
   align-items: center;
   gap: 0.25rem;

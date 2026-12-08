@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import AdminLayout from '../../assets/components/AdminLayout';
+import AdminAccountActions from '../../assets/components/AdminAccountActions';
 import Pagination from '../../assets/components/Pagination';
 import ConfirmationModal from '../../assets/components/ConfirmationModal';
 import SearchableUserSelect from '../../assets/components/SearchableUserSelect';
@@ -343,6 +344,7 @@ const VALID_PAGE_TABS = ['all', 'pending', 'active', 'suspended', 'archived', 'r
               <i className="fa-solid fa-plus" aria-hidden="true"></i>
               <span>Create Official Page</span>
             </button>
+            <AdminAccountActions showDivider />
           </div>
         </div>
 
@@ -909,6 +911,7 @@ const VALID_PAGE_TABS = ['all', 'pending', 'active', 'suspended', 'archived', 'r
                   {pageStaffMembers.length === 0 ? (
                     <p className="text-slate-500 font-small">No staff members are currently assigned to manage this page.</p>
                   ) : (
+                    <div className="pm-staff-table-wrap">
                     <table className="pm-data-table">
                       <thead>
                         <tr>
@@ -924,7 +927,7 @@ const VALID_PAGE_TABS = ['all', 'pending', 'active', 'suspended', 'archived', 'r
                           <tr key={st.id}>
                             <td className="font-semibold">{st.first_name} {st.last_name}</td>
                             <td className="text-slate-600">{st.email}</td>
-                            <td><span className="scope-badge">{st.role_scope}</span></td>
+                            <td><span className="scope-badge">{String(st.role_scope || 'Staff').replace(/_/g, ' ')}</span></td>
                             <td className="text-slate-500">{new Date(st.created_at).toLocaleDateString()}</td>
                             <td className="text-right">
                               <button 
@@ -932,6 +935,7 @@ const VALID_PAGE_TABS = ['all', 'pending', 'active', 'suspended', 'archived', 'r
                                 className="btn-table-action danger"
                                 onClick={() => handleRevokePageStaff(st.id)}
                               >
+                                <i className="fa-solid fa-user-minus" aria-hidden="true"></i>
                                 Revoke
                               </button>
                             </td>
@@ -939,6 +943,7 @@ const VALID_PAGE_TABS = ['all', 'pending', 'active', 'suspended', 'archived', 'r
                         ))}
                       </tbody>
                     </table>
+                    </div>
                   )}
                 </div>
               </div>

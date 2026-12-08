@@ -11,6 +11,7 @@ import {
   EventViewRegistrationsButton,
   PostAudienceBadge,
   PostOwnerActionMenu,
+  PinReplaceConfirmModal,
   EventRequirementsPicker,
   normalizeEventRequirements,
   toggleEventRegistrationRequest,
@@ -18,6 +19,9 @@ import {
   PortalToast,
   ExpandablePostText,
   PortalFeedPostCard,
+  isPostPinEligible,
+  pinPagePostRequest,
+  unpinPagePostRequest,
 } from '../../../assets/components/PortalShellElements';
 import EventRegistrationModal from '../../../assets/components/EventRegistrationModal';
 import EventRegistrationsManagerModal from '../../../assets/components/EventRegistrationsManagerModal';
@@ -142,6 +146,9 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
   const [editingPost, setEditingPost] = useState(null);
   const [activeMenuKey, setActiveMenuKey] = useState(null);
   const [deletingPost, setDeletingPost] = useState(null);
+  const [currentPinnedPost, setCurrentPinnedPost] = useState(null);
+  const [pinLoadingId, setPinLoadingId] = useState(null);
+  const [pendingPinTarget, setPendingPinTarget] = useState(null);
 
   const [pageName, setPageName] = useState('Student Affairs Office');
   const [pageCode, setPageCode] = useState('SAO');
@@ -192,7 +199,15 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
           if (resolvedAvatar) {
             setPageAvatarUrl(resolvedAvatar);
           }
-          if (statusData.pageId || statusData.id) setMyPageId(statusData.pageId || statusData.id);
+          const resolvedMyPageId = statusData.pageId || statusData.id;
+          if (resolvedMyPageId) {
+            setMyPageId(resolvedMyPageId);
+            const pinRes = await fetch(`/api/pages/${resolvedMyPageId}/pinned-post`, { headers });
+            if (pinRes.ok) {
+              const pinData = await pinRes.json().catch(() => ({}));
+              setCurrentPinnedPost(pinData.pinnedPost || null);
+            }
+          }
           setPageApprovalStatus(statusData.status || 'Pending');
         }
       }
@@ -294,6 +309,75 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
     if (pageKey && hiddenPageKeys.includes(pageKey)) return false;
     return !hiddenPosts[key]?.dismissed;
   });
+
+  const executePinPost = async (item) => {
+    if (!myPageId || !item) return;
+    const isEv = item._type === 'Event' || item.post_type === 'event';
+    const targetId = item.event_id || item.announcement_id || item.id || item.post_id;
+    setPinLoadingId(targetId);
+    try {
+      const res = await pinPagePostRequest(myPageId, targetId, isEv ? 'event' : 'announcement');
+      if (res.ok) {
+        setCurrentPinnedPost({ ...item, id: targetId, post_id: targetId, is_pinned: true });
+        setFeed((prev) =>
+          prev.map((p) => {
+            if (Number(p.page_id) !== Number(myPageId)) return p;
+            const pId = p.event_id || p.announcement_id || p.id || p.post_id;
+            return { ...p, is_pinned: Number(pId) === Number(targetId) };
+          })
+        );
+        showToast(
+          res.replacedPrevious ? 'Pinned Post Replaced' : 'Post Pinned',
+          res.message || 'Post pinned to your MyPage profile.',
+          'success'
+        );
+      } else {
+        showToast('Pin Failed', res.message || 'Unable to pin this post.', 'error');
+      }
+    } catch {
+      showToast('Network Error', 'Network error while pinning post.', 'error');
+    } finally {
+      setPinLoadingId(null);
+      setPendingPinTarget(null);
+      setActiveMenuKey(null);
+    }
+  };
+
+  const handleRequestPinPost = (item) => {
+    setActiveMenuKey(null);
+    const targetId = item.event_id || item.announcement_id || item.id || item.post_id;
+    const currentId = currentPinnedPost ? (currentPinnedPost.id || currentPinnedPost.post_id) : null;
+    if (currentPinnedPost && Number(currentId) !== Number(targetId)) {
+      setPendingPinTarget(item);
+      return;
+    }
+    executePinPost(item);
+  };
+
+  const handleUnpinPost = async (item) => {
+    if (!myPageId || !item) return;
+    const targetId = item.event_id || item.announcement_id || item.id || item.post_id;
+    setPinLoadingId(targetId);
+    setActiveMenuKey(null);
+    try {
+      const res = await unpinPagePostRequest(myPageId, targetId);
+      if (res.ok) {
+        setCurrentPinnedPost(null);
+        setFeed((prev) =>
+          prev.map((p) =>
+            Number(p.page_id) === Number(myPageId) ? { ...p, is_pinned: false } : p
+          )
+        );
+        showToast('Post Unpinned', res.message || 'Post unpinned from your MyPage profile.', 'success');
+      } else {
+        showToast('Unpin Failed', res.message || 'Unable to unpin this post.', 'error');
+      }
+    } catch {
+      showToast('Network Error', 'Network error while unpinning post.', 'error');
+    } finally {
+      setPinLoadingId(null);
+    }
+  };
 
   const handleDeletePost = async () => {
     const token = localStorage.getItem('token');
@@ -459,6 +543,15 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
       const expMs = spotlightExpiresAt ? new Date(spotlightExpiresAt).getTime() : NaN;
       if (!spotlightExpiresAt || Number.isNaN(expMs) || expMs <= Date.now()) {
         showToast('Invalid Schedule', 'Please choose a valid future "Active Until" date and time for Spotlight.', 'warning');
+        return;
+      }
+    }
+
+    const isSubmittingEvent = editingPost ? editingPost._type === 'Event' : postType === 'event';
+    if (isSubmittingEvent && String(capacity ?? '').trim() !== '') {
+      const parsedCap = Number(capacity);
+      if (!Number.isInteger(parsedCap) || parsedCap < 1) {
+        showToast('Invalid Capacity', 'Event capacity must be a positive whole number (at least 1).', 'warning');
         return;
       }
     }
@@ -894,7 +987,24 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
                       </div>
                       <div>
                         <label htmlFor="event-capacity" style={{ fontSize: '10px', fontWeight: 700, color: '#881337', display: 'block', marginBottom: '2px' }}>CAPACITY</label>
-                        <input id="event-capacity" name="capacity" type="number" placeholder="Max capacity" value={capacity} onChange={(e) => setCapacity(e.target.value)} style={{ width: '100%', padding: '0.4rem 0.5rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', fontSize: '0.75rem', backgroundColor: '#ffffff', color: '#0f172a', boxSizing: 'border-box' }} />
+                        <input
+                          id="event-capacity"
+                          name="capacity"
+                          type="number"
+                          min="1"
+                          step="1"
+                          inputMode="numeric"
+                          placeholder="Max capacity"
+                          value={capacity}
+                          onKeyDown={(e) => {
+                            if (['-', '+', 'e', 'E', '.'].includes(e.key)) e.preventDefault();
+                          }}
+                          onChange={(e) => {
+                            const digitsOnly = e.target.value.replace(/[^0-9]/g, '');
+                            setCapacity(digitsOnly);
+                          }}
+                          style={{ width: '100%', padding: '0.4rem 0.5rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', fontSize: '0.75rem', backgroundColor: '#ffffff', color: '#0f172a', boxSizing: 'border-box' }}
+                        />
                       </div>
                     </div>
 
@@ -1007,13 +1117,7 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
                   type="submit" 
                   style={{ width: '100%', padding: '0.625rem', borderRadius: '0.5rem', backgroundColor: '#881337', color: '#ffffff', fontWeight: 700, fontSize: '0.875rem', border: 'none', cursor: 'pointer' }}
                 >
-                  {editingPost
-                    ? (isUniversityWide ? 'Save & Submit for Spotlight Approval' : 'Save Changes')
-                    : isUniversityWide
-                      ? 'Submit Spotlight Request'
-                      : !['Followers Only', 'Private'].includes(audience)
-                        ? 'Submit for Admin Approval'
-                        : 'Post'}
+                  {editingPost ? 'Save Changes' : 'Post'}
                 </button>
               </form>
               )}
@@ -1093,6 +1197,11 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
                     <PostOwnerActionMenu
                       isOpen={activeMenuKey === postKey}
                       onToggle={() => setActiveMenuKey((prev) => (prev === postKey ? null : postKey))}
+                      canPin={Boolean(isMyOwnPage && myPageId && isPostPinEligible(item))}
+                      isPinned={Boolean(item.is_pinned || (currentPinnedPost && Number(currentPinnedPost.id || currentPinnedPost.post_id) === Number(postId)))}
+                      pinLoading={pinLoadingId === postId}
+                      onPin={() => handleRequestPinPost(item)}
+                      onUnpin={() => handleUnpinPost(item)}
                       onEdit={() => {
                         setActiveMenuKey(null);
                         handleOpenEditModal(item);
@@ -1128,6 +1237,15 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
           })
         )}
       </main>
+
+      <PinReplaceConfirmModal
+        isOpen={Boolean(pendingPinTarget)}
+        currentPinnedPost={currentPinnedPost}
+        targetPost={pendingPinTarget}
+        loading={Boolean(pinLoadingId)}
+        onConfirm={() => executePinPost(pendingPinTarget)}
+        onCancel={() => setPendingPinTarget(null)}
+      />
 
       {registeringModalEvent && (
         <EventRegistrationModal

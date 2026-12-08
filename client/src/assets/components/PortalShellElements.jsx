@@ -40,36 +40,14 @@ export function buildPortalProfileMenuItems({
     });
   }
 
-  const followingHref = isMyPage
-    ? '/staff/mypage/following'
-    : isStaff
-      ? '/staff/following'
-      : '/student/following';
-
   const settingsHref = isMyPage
     ? '/staff/mypage/settings'
     : isStaff
       ? '/staff/settings'
       : '/student/settings';
 
-  const myEventsItem = !isMyPage
-    ? [
-        {
-          label: 'My Events',
-          href: isStaff ? '/staff/my-events' : '/student/my-events',
-          icon: 'fa-solid fa-calendar-check',
-        },
-      ]
-    : [];
-
   items.push(
     ...extraItems,
-    ...myEventsItem,
-    {
-      label: 'Following',
-      href: followingHref,
-      icon: 'fa-solid fa-building-columns',
-    },
     {
       label: 'Settings',
       href: settingsHref,
@@ -484,10 +462,10 @@ export function PortalNavbar({
             type="button"
             className="mobile-menu-btn icon-btn"
             onClick={onToggleMobileMenu}
-            style={{ color: 'var(--slate-600)', background: 'none', border: 'none', cursor: 'pointer', padding: '0.25rem' }}
-            aria-label="Toggle Menu"
+            aria-label={isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={Boolean(isMobileMenuOpen)}
           >
-            <i className="fa-solid fa-bars" style={{ fontSize: '1.25rem' }}></i>
+            <i className={`fa-solid ${isMobileMenuOpen ? 'fa-xmark' : 'fa-bars'}`} style={{ fontSize: '1.15rem' }}></i>
           </button>
           <a
             href={homeHref}
@@ -827,7 +805,7 @@ export function PortalNavbar({
                                 avatarUrl={notif.page_avatar_url}
                                 label={pageName}
                                 fallbackCode={notif.page_code}
-                                size="2.75rem"
+                                size="2.15rem"
                               />
                               <span
                                 className="fb-notif-avatar-badge"
@@ -2723,9 +2701,21 @@ export async function deletePostRequest(post) {
 }
 
 /**
- * Shared 3-dots owner action menu (Edit / Delete) for feed and list cards.
+ * Shared 3-dots owner action menu (Pin/Unpin, Edit, Delete) for feed and list cards.
  */
-export function PostOwnerActionMenu({ isOpen, onToggle, onEdit, onDelete }) {
+export function PostOwnerActionMenu({
+  isOpen,
+  onToggle,
+  onEdit,
+  onDelete,
+  canPin = false,
+  isPinned = false,
+  pinLoading = false,
+  onPin = null,
+  onUnpin = null,
+}) {
+  const showPinAction = Boolean(canPin && (isPinned ? onUnpin : onPin));
+
   return (
     <div style={{ position: 'relative' }}>
       <button
@@ -2746,6 +2736,7 @@ export function PostOwnerActionMenu({ isOpen, onToggle, onEdit, onDelete }) {
           borderRadius: '9999px',
         }}
         title="Manage post"
+        aria-label="Post actions"
       >
         <i className="fa-solid fa-ellipsis-vertical" style={{ fontSize: '0.95rem' }}></i>
       </button>
@@ -2762,54 +2753,318 @@ export function PostOwnerActionMenu({ isOpen, onToggle, onEdit, onDelete }) {
             border: '1px solid #e2e8f0',
             borderRadius: '0.625rem',
             boxShadow: '0 10px 25px rgba(15, 23, 42, 0.12)',
-            minWidth: '130px',
+            minWidth: '150px',
             zIndex: 30,
             overflow: 'hidden',
           }}
         >
-          <button
-            type="button"
-            onClick={onEdit}
-            style={{
-              width: '100%',
-              padding: '0.55rem 0.85rem',
-              background: 'transparent',
-              border: 'none',
-              textAlign: 'left',
-              fontSize: '0.8125rem',
-              fontWeight: 600,
-              color: '#1e293b',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-            }}
-          >
-            <i className="fa-solid fa-pen-to-square"></i> Edit
-          </button>
-          <button
-            type="button"
-            onClick={onDelete}
-            style={{
-              width: '100%',
-              padding: '0.55rem 0.85rem',
-              background: 'transparent',
-              border: 'none',
-              borderTop: '1px solid #f1f5f9',
-              textAlign: 'left',
-              fontSize: '0.8125rem',
-              fontWeight: 600,
-              color: '#b91c1c',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-            }}
-          >
-            <i className="fa-solid fa-trash-can"></i> Delete
-          </button>
+          {showPinAction && (
+            <button
+              type="button"
+              disabled={pinLoading}
+              onClick={() => {
+                if (pinLoading) return;
+                if (isPinned) {
+                  onUnpin?.();
+                } else {
+                  onPin?.();
+                }
+              }}
+              style={{
+                width: '100%',
+                padding: '0.55rem 0.85rem',
+                background: 'transparent',
+                border: 'none',
+                textAlign: 'left',
+                fontSize: '0.8125rem',
+                fontWeight: 600,
+                color: '#7B0D1E',
+                cursor: pinLoading ? 'not-allowed' : 'pointer',
+                opacity: pinLoading ? 0.6 : 1,
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+              }}
+            >
+              <i
+                className={
+                  pinLoading
+                    ? 'fa-solid fa-spinner fa-spin'
+                    : isPinned
+                      ? 'fa-solid fa-thumbtack'
+                      : 'fa-solid fa-thumbtack'
+                }
+                style={isPinned ? { transform: 'rotate(45deg)' } : undefined}
+              ></i>
+              <span>{isPinned ? 'Unpin Post' : 'Pin Post'}</span>
+            </button>
+          )}
+          {onEdit && (
+            <button
+              type="button"
+              onClick={onEdit}
+              style={{
+                width: '100%',
+                padding: '0.55rem 0.85rem',
+                background: 'transparent',
+                border: 'none',
+                borderTop: showPinAction ? '1px solid #f1f5f9' : 'none',
+                textAlign: 'left',
+                fontSize: '0.8125rem',
+                fontWeight: 600,
+                color: '#1e293b',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+              }}
+            >
+              <i className="fa-solid fa-pen-to-square"></i> Edit
+            </button>
+          )}
+          {onDelete && (
+            <button
+              type="button"
+              onClick={onDelete}
+              style={{
+                width: '100%',
+                padding: '0.55rem 0.85rem',
+                background: 'transparent',
+                border: 'none',
+                borderTop: showPinAction || onEdit ? '1px solid #f1f5f9' : 'none',
+                textAlign: 'left',
+                fontSize: '0.8125rem',
+                fontWeight: 600,
+                color: '#b91c1c',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+              }}
+            >
+              <i className="fa-solid fa-trash-can"></i> Delete
+            </button>
+          )}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Determine whether a post is eligible to be pinned on a MyPage profile.
+ * Mirrors backend business rules (approved, non-archived, non-pending/rejected/draft/cancelled).
+ */
+export function isPostPinEligible(post) {
+  if (!post) return false;
+  if (post.is_archived === true) return false;
+  const mod = String(post.moderation_status || 'Approved').trim().toLowerCase();
+  if (mod !== 'approved') return false;
+  const status = String(post.status || 'Published').trim().toLowerCase();
+  if (['draft', 'pending', 'rejected', 'archived', 'cancelled'].includes(status)) return false;
+  return true;
+}
+
+/**
+ * Deduplicate posts by post ID and order them with the single pinned post first,
+ * followed by remaining posts in chronological order (newest first).
+ */
+export function sortPostsWithPinnedFirst(posts) {
+  if (!Array.isArray(posts)) return [];
+  const seen = new Set();
+  const unique = [];
+  for (const post of posts) {
+    if (!post) continue;
+    const rawId = post.post_id ?? post.id ?? post.event_id ?? post.announcement_id;
+    const key = rawId !== undefined && rawId !== null ? String(rawId) : null;
+    if (key) {
+      if (seen.has(key)) continue;
+      seen.add(key);
+    }
+    unique.push(post);
+  }
+  return unique.sort((a, b) => {
+    const aPinned = Boolean(a.is_pinned) ? 1 : 0;
+    const bPinned = Boolean(b.is_pinned) ? 1 : 0;
+    if (bPinned !== aPinned) return bPinned - aPinned;
+    const aTime = new Date(a.created_at || a.published_at || a.date || a.event_date || 0).getTime();
+    const bTime = new Date(b.created_at || b.published_at || b.date || b.event_date || 0).getTime();
+    return bTime - aTime;
+  });
+}
+
+/**
+ * Shared API helper to pin a post to a page.
+ */
+export async function pinPagePostRequest(pageId, postId, postType = null) {
+  const token = localStorage.getItem('token');
+  if (!token) return { ok: false, message: 'Authentication required.' };
+  const res = await fetch(`/api/pages/${pageId}/pin`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({
+      postId: Number(postId),
+      ...(postType ? { postType } : {}),
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, status: res.status, ...data };
+}
+
+/**
+ * Shared API helper to unpin a page's pinned post.
+ */
+export async function unpinPagePostRequest(pageId, postId = null) {
+  const token = localStorage.getItem('token');
+  if (!token) return { ok: false, message: 'Authentication required.' };
+  const res = await fetch(`/api/pages/${pageId}/pin`, {
+    method: 'DELETE',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(postId ? { postId: Number(postId) } : {}),
+  });
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, status: res.status, ...data };
+}
+
+/**
+ * Confirmation modal shown when pinning a post will replace an existing pinned post on the page.
+ */
+export function PinReplaceConfirmModal({
+  isOpen,
+  currentPinnedPost = null,
+  targetPost = null,
+  loading = false,
+  onConfirm,
+  onCancel,
+}) {
+  if (!isOpen || !targetPost) return null;
+
+  const currentTitle = currentPinnedPost?.title || currentPinnedPost?.event_title || 'the current pinned post';
+  const targetTitle = targetPost?.title || targetPost?.event_title || 'this post';
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="pin-replace-modal-title"
+      onClick={() => {
+        if (!loading && onCancel) onCancel();
+      }}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        backgroundColor: 'rgba(15, 23, 42, 0.55)',
+        backdropFilter: 'blur(3px)',
+        display: 'flex',
+        justifyContent: 'center',
+        alignItems: 'center',
+        zIndex: 1200,
+        padding: '1rem',
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          backgroundColor: '#ffffff',
+          borderRadius: '1rem',
+          padding: '1.5rem',
+          maxWidth: '440px',
+          width: '100%',
+          boxShadow: '0 20px 45px rgba(15, 23, 42, 0.2)',
+          border: '1px solid #e2e8f0',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.85rem' }}>
+          <div
+            style={{
+              width: '2.5rem',
+              height: '2.5rem',
+              borderRadius: '0.75rem',
+              backgroundColor: '#fff1f2',
+              border: '1px solid #fecdd3',
+              color: '#7B0D1E',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+              fontSize: '1rem',
+            }}
+          >
+            <i className="fa-solid fa-thumbtack"></i>
+          </div>
+          <h3
+            id="pin-replace-modal-title"
+            style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}
+          >
+            Replace Pinned Post?
+          </h3>
+        </div>
+
+        <p style={{ margin: '0 0 1rem', fontSize: '0.875rem', color: '#475569', lineHeight: 1.55 }}>
+          Each page can only have one pinned post at a time. Pinning{' '}
+          <strong style={{ color: '#0f172a' }}>&ldquo;{targetTitle}&rdquo;</strong> will replace your
+          currently pinned post{' '}
+          <strong style={{ color: '#0f172a' }}>&ldquo;{currentTitle}&rdquo;</strong>, which will return
+          to its original chronological position.
+        </p>
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.625rem', marginTop: '1.25rem' }}>
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={loading}
+            style={{
+              padding: '0.55rem 1rem',
+              borderRadius: '0.5rem',
+              border: '1px solid #cbd5e1',
+              backgroundColor: '#ffffff',
+              color: '#334155',
+              fontSize: '0.84rem',
+              fontWeight: 600,
+              cursor: loading ? 'not-allowed' : 'pointer',
+            }}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={loading}
+            style={{
+              padding: '0.55rem 1.1rem',
+              borderRadius: '0.5rem',
+              border: 'none',
+              backgroundColor: '#7B0D1E',
+              color: '#ffffff',
+              fontSize: '0.84rem',
+              fontWeight: 700,
+              cursor: loading ? 'not-allowed' : 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              opacity: loading ? 0.75 : 1,
+            }}
+          >
+            {loading ? (
+              <>
+                <i className="fa-solid fa-spinner fa-spin"></i>
+                <span>Replacing...</span>
+              </>
+            ) : (
+              <>
+                <i className="fa-solid fa-thumbtack"></i>
+                <span>Replace Pinned Post</span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -3405,15 +3660,15 @@ export function getPostApprovalState(post) {
   const raw = String(post?.moderation_status || '').trim().toLowerCase();
   if (!raw || raw === 'approved') return null;
   if (raw === 'rejected') {
-    return { key: 'rejected', label: 'Rejected', hint: 'An admin rejected this post. It stays hidden and has no activity.' };
+    return { key: 'rejected', label: 'Rejected', hint: 'Rejected by admin. Hidden from public view.' };
   }
   if (raw === 'correction' || raw === 'needs_correction') {
-    return { key: 'correction', label: 'Needs Correction', hint: 'An admin requested changes. It stays hidden and has no activity until approved.' };
+    return { key: 'correction', label: 'Needs Correction', hint: 'Changes requested by admin. Hidden until approved.' };
   }
   return {
     key: 'pending',
     label: 'Pending',
-    hint: 'Waiting for admin approval. Only your page team can see this. Registration and attendance are locked until it is approved.',
+    hint: 'Waiting for admin approval. Only your page team can see this until approved.',
   };
 }
 
@@ -3430,40 +3685,52 @@ export function PostApprovalNotice({ post }) {
   return (
     <div
       role="status"
+      title={state.hint}
       style={{
         display: 'flex',
-        alignItems: 'flex-start',
-        gap: '0.6rem',
+        alignItems: 'center',
+        flexWrap: 'nowrap',
+        gap: '0.5rem',
         margin: '0 1rem 0.5rem 1rem',
-        padding: '0.55rem 0.75rem',
+        padding: '0.5rem 0.75rem',
         borderRadius: '0.6rem',
         backgroundColor: tone.bg,
         border: `1px solid ${tone.border}`,
         color: tone.text,
-        fontSize: '0.78rem',
-        lineHeight: 1.4,
+        fontSize: '0.75rem',
+        lineHeight: 1.3,
+        minWidth: 0,
       }}
     >
-      <i className={`fa-solid ${tone.icon}`} aria-hidden="true" style={{ marginTop: '0.15rem' }}></i>
-      <div>
-        <span
-          style={{
-            display: 'inline-block',
-            fontWeight: 800,
-            fontSize: '0.7rem',
-            textTransform: 'uppercase',
-            letterSpacing: '0.04em',
-            padding: '0.05rem 0.5rem',
-            marginRight: '0.4rem',
-            borderRadius: '9999px',
-            border: `1px solid ${tone.border}`,
-            backgroundColor: '#ffffff',
-          }}
-        >
-          {state.label}
-        </span>
+      <i className={`fa-solid ${tone.icon}`} aria-hidden="true" style={{ flexShrink: 0 }}></i>
+      <span
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          flexShrink: 0,
+          fontWeight: 800,
+          fontSize: '0.68rem',
+          textTransform: 'uppercase',
+          letterSpacing: '0.04em',
+          padding: '0.08rem 0.5rem',
+          borderRadius: '9999px',
+          border: `1px solid ${tone.border}`,
+          backgroundColor: '#ffffff',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {state.label}
+      </span>
+      <span
+        style={{
+          minWidth: 0,
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+        }}
+      >
         {state.hint}
-      </div>
+      </span>
     </div>
   );
 }
@@ -3500,9 +3767,11 @@ export function PortalFeedPostCard({
   onToggleFollow = null,
   headerRightExtra = null,
   showApprovalNotice = false,
+  showPinnedBadge = false,
   actionBar = null,
   uniformGrid = false,
 }) {
+  const isPinnedDisplay = Boolean(showPinnedBadge && item?.is_pinned);
   const resolvedDept =
     deptName || item?.page_name || item?.department_name || 'University Office';
   const postDate = formatPostTimestamp(item?.created_at);
@@ -3534,7 +3803,7 @@ export function PortalFeedPostCard({
   return (
     <article
       id={domId}
-      className={`pf-post-card ${isEvent ? 'is-event' : 'is-announcement'} ${clickableCard ? 'is-clickable' : ''} ${uniformGrid ? 'is-uniform-grid' : ''}`}
+      className={`pf-post-card ${isEvent ? 'is-event' : 'is-announcement'} ${clickableCard ? 'is-clickable' : ''} ${uniformGrid ? 'is-uniform-grid' : ''} ${isPinnedDisplay ? 'is-pinned' : ''}`}
       style={highlightStyle}
       onClick={
         clickableCard
@@ -3545,6 +3814,14 @@ export function PortalFeedPostCard({
           : undefined
       }
     >
+      {/* Facebook-style Pinned Post Header */}
+      {isPinnedDisplay && (
+        <div className="pf-pinned-banner" aria-label="Pinned post">
+          <i className="fa-solid fa-thumbtack" aria-hidden="true"></i>
+          <span>Pinned post</span>
+        </div>
+      )}
+
       {/* Header */}
       <header className="pf-post-header">
         <div

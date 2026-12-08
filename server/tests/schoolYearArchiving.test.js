@@ -43,8 +43,8 @@ test('validateSchoolYearInput rejects invalid end_year and inverted date ranges'
     assert.ok(badRange.errors.some((e) => e.includes('strictly earlier')));
 });
 
-test('normalizeSchoolYearStatus maps legacy statuses to Upcoming / Active / Completed', () => {
-    assert.equal(normalizeSchoolYearStatus('Archived', false), 'Completed');
+test('normalizeSchoolYearStatus maps statuses to Upcoming / Active / Completed / Archived', () => {
+    assert.equal(normalizeSchoolYearStatus('Archived', false), 'Archived');
     assert.equal(normalizeSchoolYearStatus('Inactive', false), 'Completed');
     assert.equal(normalizeSchoolYearStatus('Completed', false), 'Completed');
     assert.equal(normalizeSchoolYearStatus('Upcoming', false), 'Upcoming');

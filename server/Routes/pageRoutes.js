@@ -26,11 +26,19 @@ const {
 } = require('../utils/notificationService');
 const { searchPortalContent } = require('../utils/searchHelper');
 const { getActiveAcademicYearId: getStrictActiveAcademicYearId } = require('../utils/schoolYearHelper');
+const { getAllSettings } = require('../utils/systemSettingsService');
 const {
     ensureEventRegistrationSchema,
     normalizeRegistrationMode,
     normalizeRegistrationRequirements
 } = require('../utils/eventRegistrationHelper');
+const {
+    ensurePinnedPostSchema,
+    pinPostForPage,
+    unpinPostForPage,
+    getPinnedPostForPage,
+    clearPinnedStatusForPost
+} = require('../utils/pinnedPostHelper');
 
 ensureUniversityWideColumn(pool).catch((err) => {
     console.error('Warning: failed to ensure posts.is_university_wide column:', err.message);
@@ -40,6 +48,9 @@ ensureNotificationSchema(pool).catch((err) => {
 });
 ensureEventRegistrationSchema(pool).catch((err) => {
     console.warn('Warning: failed to ensure event registration schema:', err.message);
+});
+ensurePinnedPostSchema(pool).catch((err) => {
+    console.warn('Warning: failed to ensure pinned post schema:', err.message);
 });
 
 function parseBase64Image(dataUrl) {
@@ -246,6 +257,15 @@ router.post('/create-page', async (req, res) => {
     try {
         const user = await assertStaffOrAdmin(req, res);
         if (!user) return;
+
+        const pageSettings = await getAllSettings(pool);
+        const isAdminUser = String(user.role_name || '').toLowerCase() === 'admin';
+        if (!isAdminUser && pageSettings.page_creation_permission === 'admin_only') {
+            return res.status(403).json({
+                code: 'PAGE_CREATION_RESTRICTED',
+                message: 'Page creation is currently restricted to MISTO Administrators.'
+            });
+        }
 
         const {
             pageName,
@@ -792,6 +812,7 @@ router.get('/mypage/posts', async (req, res) => {
                     p.is_university_wide AS is_university,
                     p.expires_at,
                     p.is_pinned,
+                    p.pinned_at,
                     p.moderation_status,
                     p.status,
                     p.created_at,
@@ -800,7 +821,7 @@ router.get('/mypage/posts', async (req, res) => {
              LEFT JOIN pages pg ON p.page_id = pg.page_id
              LEFT JOIN post_categories pc ON p.category_id = pc.category_id
              WHERE p.post_type = 'announcement' AND p.is_archived = FALSE ${pageFilter}
-             ORDER BY p.created_at DESC`,
+             ORDER BY p.is_pinned DESC, p.created_at DESC`,
             params
         );
 
@@ -830,6 +851,8 @@ router.get('/mypage/posts', async (req, res) => {
                     p.is_university_wide,
                     p.is_university_wide AS is_university,
                     p.expires_at,
+                    p.is_pinned,
+                    p.pinned_at,
                     p.moderation_status,
                     p.status,
                     p.created_at,
@@ -851,7 +874,7 @@ router.get('/mypage/posts', async (req, res) => {
              LEFT JOIN pages pg ON p.page_id = pg.page_id
              LEFT JOIN post_categories pc ON p.category_id = pc.category_id
              WHERE p.post_type = 'event' AND p.is_archived = FALSE ${pageFilter}
-             ORDER BY p.created_at DESC`,
+             ORDER BY p.is_pinned DESC, p.created_at DESC`,
             params
         );
 
@@ -1197,7 +1220,7 @@ router.post('/announcements', async (req, res) => {
                 parsedImg ? parsedImg.buffer : null,
                 parsedImg ? parsedImg.mimeType : null,
                 audience || 'All Campus',
-                Boolean(is_pinned),
+                false,
                 spotlight.isUniversityWide,
                 spotlight.expiresAt,
                 initModStatus,
@@ -1344,7 +1367,14 @@ router.post('/events', async (req, res) => {
 
         const eDate = event_date || new Date().toISOString();
         const eLocation = (location || venue || 'University Campus').trim();
-        const capNum = capacity ? Number(capacity) : null;
+        let capNum = null;
+        if (capacity !== undefined && capacity !== null && String(capacity).trim() !== '') {
+            const parsedCap = Number(capacity);
+            if (!Number.isInteger(parsedCap) || parsedCap < 1) {
+                return res.status(400).json({ message: 'Event capacity must be a positive whole number (at least 1).' });
+            }
+            capNum = parsedCap;
+        }
         const requiresReg = requires_registration === undefined ? true : Boolean(requires_registration);
         const regMode = normalizeRegistrationMode(registration_mode);
         const regRequirements = requiresReg ? normalizeRegistrationRequirements(registration_requirements) : [];
@@ -1520,6 +1550,14 @@ router.put('/announcements/:id', async (req, res) => {
         const user = await assertStaffOrAdmin(req, res);
         if (!user) return;
 
+        const editSettings = await getAllSettings(pool);
+        if (String(user.role_name || '').toLowerCase() !== 'admin' && editSettings.allow_staff_edit_announcements === false) {
+            return res.status(403).json({
+                code: 'STAFF_EDIT_DISABLED',
+                message: 'Editing announcements by staff is currently disabled by system policy.'
+            });
+        }
+
         await ensureUniversityWideColumn(pool);
         const postId = Number(req.params.id);
         const authCheck = await assertCanModifyPost(pool, postId, 'announcement', user);
@@ -1568,23 +1606,24 @@ router.put('/announcements/:id', async (req, res) => {
                  content = COALESCE($2, content),
                  category_id = COALESCE($3, category_id),
                  audience = COALESCE($4, audience),
-                 is_pinned = COALESCE($5, is_pinned),
-                 post_image = CASE WHEN $6::boolean THEN NULL ELSE COALESCE($7, post_image) END,
-                 post_image_mime = CASE WHEN $6::boolean THEN NULL ELSE COALESCE($8, post_image_mime) END,
-                 image_url = CASE WHEN $6::boolean OR $7 IS NOT NULL THEN NULL ELSE image_url END,
-                 is_university_wide = CASE WHEN $10::boolean THEN $11::boolean ELSE is_university_wide END,
-                 expires_at = CASE WHEN $10::boolean THEN $12::timestamptz ELSE expires_at END,
-                 moderation_status = CASE WHEN ($10::boolean AND $11::boolean) OR $13::boolean THEN 'Pending' ELSE moderation_status END,
-                 status = CASE WHEN ($10::boolean AND $11::boolean) OR $13::boolean THEN 'Pending' ELSE status END,
-                 published_at = CASE WHEN ($10::boolean AND $11::boolean) OR $13::boolean THEN NULL ELSE published_at END
-             WHERE post_id = $9 AND post_type = 'announcement'
+                 is_pinned = CASE WHEN ($9::boolean AND $10::boolean) OR $12::boolean THEN FALSE ELSE is_pinned END,
+                 pinned_at = CASE WHEN ($9::boolean AND $10::boolean) OR $12::boolean THEN NULL ELSE pinned_at END,
+                 pinned_by = CASE WHEN ($9::boolean AND $10::boolean) OR $12::boolean THEN NULL ELSE pinned_by END,
+                 post_image = CASE WHEN $5::boolean THEN NULL ELSE COALESCE($6, post_image) END,
+                 post_image_mime = CASE WHEN $5::boolean THEN NULL ELSE COALESCE($7, post_image_mime) END,
+                 image_url = CASE WHEN $5::boolean OR $6 IS NOT NULL THEN NULL ELSE image_url END,
+                 is_university_wide = CASE WHEN $9::boolean THEN $10::boolean ELSE is_university_wide END,
+                 expires_at = CASE WHEN $9::boolean THEN $11::timestamptz ELSE expires_at END,
+                 moderation_status = CASE WHEN ($9::boolean AND $10::boolean) OR $12::boolean THEN 'Pending' ELSE moderation_status END,
+                 status = CASE WHEN ($9::boolean AND $10::boolean) OR $12::boolean THEN 'Pending' ELSE status END,
+                 published_at = CASE WHEN ($9::boolean AND $10::boolean) OR $12::boolean THEN NULL ELSE published_at END
+             WHERE post_id = $8 AND post_type = 'announcement'
              RETURNING *, post_id AS id, post_id AS announcement_id, content AS description`,
             [
                 title || null,
                 bodyText || null,
                 category_id ? Number(category_id) : null,
                 audience || null,
-                is_pinned !== undefined ? Boolean(is_pinned) : null,
                 shouldClearImage,
                 parsedImg ? parsedImg.buffer : null,
                 parsedImg ? parsedImg.mimeType : null,
@@ -1698,6 +1737,9 @@ router.put('/events/:id', async (req, res) => {
              SET title = COALESCE($1, title),
                  content = COALESCE($2, content),
                  audience = COALESCE($3, audience),
+                 is_pinned = CASE WHEN ($8::boolean AND $9::boolean) OR $11::boolean THEN FALSE ELSE is_pinned END,
+                 pinned_at = CASE WHEN ($8::boolean AND $9::boolean) OR $11::boolean THEN NULL ELSE pinned_at END,
+                 pinned_by = CASE WHEN ($8::boolean AND $9::boolean) OR $11::boolean THEN NULL ELSE pinned_by END,
                  post_image = CASE WHEN $4::boolean THEN NULL ELSE COALESCE($5, post_image) END,
                  post_image_mime = CASE WHEN $4::boolean THEN NULL ELSE COALESCE($6, post_image_mime) END,
                  image_url = CASE WHEN $4::boolean OR $5 IS NOT NULL THEN NULL ELSE image_url END,
@@ -1724,6 +1766,15 @@ router.put('/events/:id', async (req, res) => {
         );
 
         const hasCapacityField = Object.prototype.hasOwnProperty.call(req.body, 'capacity');
+        let nextCapacity = null;
+        if (hasCapacityField && capacity !== undefined && capacity !== null && String(capacity).trim() !== '') {
+            const parsedCap = Number(capacity);
+            if (!Number.isInteger(parsedCap) || parsedCap < 1) {
+                await client.query('ROLLBACK');
+                return res.status(400).json({ message: 'Event capacity must be a positive whole number (at least 1).' });
+            }
+            nextCapacity = parsedCap;
+        }
         const detailRes = await client.query(
             `UPDATE event_details
              SET event_date = COALESCE($1, event_date),
@@ -1737,7 +1788,7 @@ router.put('/events/:id', async (req, res) => {
             [
                 event_date || null,
                 eLoc,
-                capacity ? Number(capacity) : null,
+                nextCapacity,
                 postId,
                 hasCapacityField,
                 nextRequiresReg,
@@ -1805,6 +1856,13 @@ router.delete('/announcements/:id', async (req, res) => {
     try {
         const user = await assertStaffOrAdmin(req, res);
         if (!user) return;
+        const delSettings = await getAllSettings(pool);
+        if (String(user.role_name || '').toLowerCase() !== 'admin' && delSettings.allow_staff_delete_announcements === false) {
+            return res.status(403).json({
+                code: 'STAFF_DELETE_DISABLED',
+                message: 'Deleting announcements by staff is currently disabled by system policy.'
+            });
+        }
         const postId = Number(req.params.id);
         const authCheck = await assertCanModifyPost(pool, postId, 'announcement', user);
         if (!authCheck.ok) {
@@ -1822,6 +1880,7 @@ router.delete('/announcements/:id', async (req, res) => {
             }
             return res.status(authCheck.status).json({ message: authCheck.message });
         }
+        await clearPinnedStatusForPost(pool, postId);
         await pool.query(`DELETE FROM posts WHERE post_id = $1 AND post_type = 'announcement'`, [postId]);
         return res.status(200).json({ message: 'Announcement deleted successfully' });
     } catch (err) {
@@ -1850,6 +1909,7 @@ router.delete('/events/:id', async (req, res) => {
             }
             return res.status(authCheck.status).json({ message: authCheck.message });
         }
+        await clearPinnedStatusForPost(pool, postId);
         await pool.query(`DELETE FROM posts WHERE post_id = $1 AND post_type = 'event'`, [postId]);
         return res.status(200).json({ message: 'Event deleted successfully' });
     } catch (err) {
@@ -1970,7 +2030,12 @@ async function handleGetPagePosts(req, res) {
             return res.status(400).json({ message: 'Invalid page ID' });
         }
 
-        const userId = await resolveUserId(req);
+        const authUser = await optionalAuthenticateUser(req);
+        const userId = authUser ? Number(authUser.user_id) : null;
+        const isAdminViewer = Boolean(
+            authUser &&
+            (String(authUser.role_name || authUser.role || '').toLowerCase() === 'admin' || Number(authUser.role_id) === 1)
+        );
         const activeAyId = await getActiveAcademicYearId(pool);
 
         const postsRes = await pool.query(
@@ -1987,7 +2052,15 @@ async function handleGetPagePosts(req, res) {
                         ELSE p.image_url
                     END AS image_url,
                     p.audience,
-                    p.is_pinned,
+                    CASE
+                        WHEN p.is_pinned = TRUE
+                             AND p.is_archived = FALSE
+                             AND LOWER(p.moderation_status) = 'approved'
+                             AND LOWER(COALESCE(p.status, 'published')) NOT IN ('draft', 'pending', 'rejected', 'archived', 'cancelled')
+                            THEN TRUE
+                        ELSE FALSE
+                    END AS is_pinned,
+                    p.pinned_at,
                     p.status,
                     p.moderation_status,
                     p.created_at,
@@ -2043,6 +2116,7 @@ async function handleGetPagePosts(req, res) {
                )
                AND (
                    TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) NOT IN ('followers', 'followers only', 'only followers', 'private')
+                   OR $4::boolean = TRUE
                    OR (
                        $2::int IS NOT NULL AND (
                            pg.created_by = $2
@@ -2057,7 +2131,7 @@ async function handleGetPagePosts(req, res) {
                )
              GROUP BY p.post_id, pg.page_id, pc.category_id, ed.post_id
              ORDER BY p.is_pinned DESC, p.created_at DESC`,
-            [pageId, userId, activeAyId]
+            [pageId, userId, activeAyId, isAdminViewer]
         );
 
         return res.status(200).json({ posts: postsRes.rows });
@@ -2218,10 +2292,166 @@ router.post('/my-page/deactivation-request', async (req, res) => {
     }
 });
 
+// -------- PINNED POST ENDPOINTS (POST / DELETE / GET) -------- //
+async function handlePinPagePost(req, res) {
+    try {
+        await ensurePinnedPostSchema(pool);
+        const pageId = Number(req.params.pageId);
+        if (!Number.isSafeInteger(pageId) || pageId <= 0) {
+            return res.status(400).json({ message: 'Invalid page ID.' });
+        }
+
+        // Verify authenticated user & Staff assignment to this specific page (or Admin)
+        const access = await assertMyPageAccess(req, res, { pageId });
+        if (!access) return;
+
+        const rawPostId = req.body?.postId ?? req.body?.post_id;
+        const postId = Number(rawPostId);
+        if (!Number.isSafeInteger(postId) || postId <= 0) {
+            return res.status(400).json({ message: 'A valid postId is required.' });
+        }
+
+        const postType = req.body?.postType ?? req.body?.post_type ?? null;
+        const result = await pinPostForPage(pool, {
+            pageId,
+            postId,
+            actorUser: access.user,
+            postType
+        });
+
+        if (!result.ok) {
+            if (result.status === 403) {
+                await logAudit(req, {
+                    action: 'Unauthorized Post Pin Attempt',
+                    module: 'pages',
+                    actorUserId: access.user.user_id,
+                    actorRole: access.user.role_name,
+                    targetType: 'post',
+                    targetId: postId,
+                    outcome: 'FAILURE',
+                    isSecurityEvent: true,
+                    details: { pageId, postId, code: result.code }
+                });
+            }
+            return res.status(result.status).json({
+                code: result.code,
+                message: result.message
+            });
+        }
+
+        await logAudit(req, {
+            action: result.replacedPrevious ? 'Replaced Pinned Post on Page' : 'Pinned Post on Page',
+            module: 'pages',
+            actorUserId: access.user.user_id,
+            actorRole: access.user.role_name,
+            targetType: 'post',
+            targetId: postId,
+            outcome: 'SUCCESS',
+            details: {
+                pageId,
+                postId,
+                postType: result.pinnedPost?.post_type,
+                previousPinnedPostId: result.previousPinnedPostId
+            }
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: result.message,
+            pinnedPost: result.pinnedPost,
+            previousPinnedPostId: result.previousPinnedPostId,
+            replacedPrevious: result.replacedPrevious
+        });
+    } catch (err) {
+        console.error('Error pinning post:', err);
+        return res.status(500).json({ message: 'Failed to pin post.' });
+    }
+}
+
+async function handleUnpinPagePost(req, res) {
+    try {
+        await ensurePinnedPostSchema(pool);
+        const pageId = Number(req.params.pageId);
+        if (!Number.isSafeInteger(pageId) || pageId <= 0) {
+            return res.status(400).json({ message: 'Invalid page ID.' });
+        }
+
+        // Verify authenticated user & Staff assignment to this specific page (or Admin)
+        const access = await assertMyPageAccess(req, res, { pageId });
+        if (!access) return;
+
+        const rawPostId = req.body?.postId ?? req.body?.post_id ?? req.query?.postId ?? null;
+        const result = await unpinPostForPage(pool, {
+            pageId,
+            postId: rawPostId
+        });
+
+        if (!result.ok) {
+            return res.status(result.status).json({
+                code: result.code,
+                message: result.message
+            });
+        }
+
+        await logAudit(req, {
+            action: 'Unpinned Post from Page',
+            module: 'pages',
+            actorUserId: access.user.user_id,
+            actorRole: access.user.role_name,
+            targetType: 'post',
+            targetId: result.unpinnedPostId || pageId,
+            outcome: 'SUCCESS',
+            details: {
+                pageId,
+                unpinnedPostId: result.unpinnedPostId
+            }
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: result.message,
+            unpinnedPostId: result.unpinnedPostId
+        });
+    } catch (err) {
+        console.error('Error unpinning post:', err);
+        return res.status(500).json({ message: 'Failed to unpin post.' });
+    }
+}
+
+async function handleGetPinnedPost(req, res) {
+    try {
+        await ensurePinnedPostSchema(pool);
+        const pageId = Number(req.params.pageId);
+        if (!Number.isSafeInteger(pageId) || pageId <= 0) {
+            return res.status(400).json({ message: 'Invalid page ID.' });
+        }
+
+        const authUser = await optionalAuthenticateUser(req);
+        const activeAyId = await getActiveAcademicYearId(pool);
+        const result = await getPinnedPostForPage(pool, {
+            pageId,
+            viewerUser: authUser,
+            activeAyId
+        });
+
+        if (!result.ok) {
+            return res.status(result.status).json({ message: result.message });
+        }
+
+        return res.status(200).json({ pinnedPost: result.pinnedPost });
+    } catch (err) {
+        console.error('Error fetching pinned post:', err);
+        return res.status(500).json({ message: 'Failed to fetch pinned post.' });
+    }
+}
+
 // Bind routes with /pages prefix
 router.get('/pages/followed/list', handleGetFollowedPages);
 router.get('/pages/:pageId', handleGetPageDetails);
 router.get('/pages/:pageId/posts', handleGetPagePosts);
+router.get('/pages/:pageId/pinned-post', handleGetPinnedPost);
+router.post('/pages/:pageId/pin', handlePinPagePost);
+router.delete('/pages/:pageId/pin', handleUnpinPagePost);
 router.post('/pages/:pageId/follow', handleFollowPage);
 router.delete('/pages/:pageId/follow', handleUnfollowPage);
 router.delete('/pages/:pageId/unfollow', handleUnfollowPage);

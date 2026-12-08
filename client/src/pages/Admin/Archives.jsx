@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import AdminLayout from '../../assets/components/AdminLayout'; // Import existing AdminLayout
+import AdminAccountActions from '../../assets/components/AdminAccountActions';
 import Pagination from '../../assets/components/Pagination';
 import ConfirmationModal from '../../assets/components/ConfirmationModal';
 import '../styles/Archives.css';
@@ -361,16 +362,6 @@ const Archives = () => {
           <div className="archives-header-actions">
             <button
               type="button"
-              className="archives-btn archives-btn-secondary"
-              onClick={handleRefresh}
-              disabled={recordsLoading}
-              title="Refresh archive data"
-            >
-              <i className={`fa-solid fa-rotate-right ${recordsLoading ? 'fa-spin' : ''}`}></i>
-              <span>Refresh</span>
-            </button>
-            <button
-              type="button"
               className="archives-btn archives-btn-primary"
               onClick={handleExportCSV}
               disabled={pagination.totalRecords === 0}
@@ -379,6 +370,7 @@ const Archives = () => {
               <i className="fa-solid fa-file-export"></i>
               <span>Export CSV</span>
             </button>
+            <AdminAccountActions showDivider />
           </div>
         </header>
 

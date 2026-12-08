@@ -7,9 +7,10 @@ import '../../pages/styles/Overview.css';
 import useSessionGuard from './useSessionGuard';
 import { performSecureLogout } from './ProtectedRoute';
 import { usePortalSearch } from '../../utils/usePortalSearch';
+import { useSidebar } from '../../context/SidebarContext';
+import { PortalSidebar, SIDEBAR_MEGAPHONE_ICON } from './CollapsibleSidebarPrimitives';
 import {
   PortalNavbar,
-  PortalSidebarBrand,
   PortalMobileBottomNav,
   buildPortalProfileMenuItems,
   getInitials,
@@ -18,14 +19,19 @@ import {
 /**
  * Reconstructed Staff MyPage Management layout — visually and structurally
  * consistent with the MyPage Home UI (floating left sidebar card, identical
- * Main / Management / System nav groups, active styles, and top PortalNavbar),
+ * Main / Management / Page nav groups, active styles, and top PortalNavbar),
  * with a full-width management canvas (no right spotlight rail) for wide tables.
  */
 export default function MyPageManagementLayout({ children, activeTab, onSwitchToStaffDashboard }) {
   const navigate = useNavigate();
   useSessionGuard();
 
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const {
+    isCollapsed,
+    isMobileOpen: isMobileMenuOpen,
+    toggleMobile,
+    closeMobile,
+  } = useSidebar();
 
   const [user, setUser] = useState({
     firstName: 'Staff',
@@ -228,47 +234,6 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
     }
   };
 
-  const handleNavigation = (tab) => {
-    setIsMobileMenuOpen(false);
-    switch (tab) {
-      case 'overview':
-        navigate('/staff/mypage/dashboard');
-        break;
-      case 'announcements':
-        navigate('/staff/mypage/announcements');
-        break;
-      case 'events':
-        navigate('/staff/mypage/events');
-        break;
-      case 'registrations':
-        navigate('/staff/mypage/registrations');
-        break;
-      case 'attendance':
-        navigate('/staff/mypage/attendance');
-        break;
-      case 'activities':
-        navigate('/staff/mypage/activities');
-        break;
-      case 'reports':
-        navigate('/staff/mypage/reports');
-        break;
-      case 'notifications':
-        navigate('/staff/mypage/notifications');
-        break;
-      case 'profile':
-        navigate('/staff/mypage/profile');
-        break;
-      case 'following':
-        navigate('/staff/mypage/following');
-        break;
-      case 'settings':
-        navigate('/staff/mypage/settings');
-        break;
-      default:
-        break;
-    }
-  };
-
   const handleLogout = async () => {
     await performSecureLogout();
     window.location.href = '/auth';
@@ -295,8 +260,34 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
     { key: 'reports', label: 'Reports', icon: 'fa-solid fa-chart-column', to: '/staff/mypage/reports' },
   ];
 
+  const myPageSidebarSections = [
+    {
+      title: 'Main',
+      items: [
+        { id: 'overview', label: 'Home', to: '/staff/mypage/dashboard', icon: 'fa-solid fa-house', isActive: activeTab === 'overview' },
+        { id: 'announcements', label: 'Announcements', to: '/staff/mypage/announcements', customIcon: SIDEBAR_MEGAPHONE_ICON, isActive: activeTab === 'announcements' },
+        { id: 'events', label: 'Events', to: '/staff/mypage/events', icon: 'fa-solid fa-calendar-days', isActive: activeTab === 'events' },
+      ],
+    },
+    {
+      title: 'Management',
+      items: [
+        { id: 'registrations', label: 'Registrations', to: '/staff/mypage/registrations', icon: 'fa-solid fa-users-rectangle', isActive: activeTab === 'registrations' },
+        { id: 'attendance', label: 'Attendance', to: '/staff/mypage/attendance', icon: 'fa-solid fa-clipboard-user', isActive: activeTab === 'attendance' },
+        { id: 'activities', label: 'Activities', to: '/staff/mypage/activities', icon: 'fa-solid fa-clock-rotate-left', isActive: activeTab === 'activities' },
+        { id: 'reports', label: 'Reports', to: '/staff/mypage/reports', icon: 'fa-solid fa-chart-column', isActive: activeTab === 'reports' },
+      ],
+    },
+    {
+      title: 'Page',
+      items: [
+        { id: 'following', label: 'Following', to: '/staff/mypage/following', icon: 'fa-solid fa-building-columns', isActive: activeTab === 'following' },
+      ],
+    },
+  ];
+
   return (
-    <div className="staff-dashboard staff-dashboard-wrapper student-dashboard-wrapper fb-shell-layout mypage-shell mypage-manage-shell">
+    <div className={`staff-dashboard staff-dashboard-wrapper student-dashboard-wrapper fb-shell-layout mypage-shell mypage-manage-shell ${isCollapsed ? 'sidebar-collapsed' : 'sidebar-expanded'}`}>
       <style>{`
         .mypage-manage-shell .mp-manage-grid {
           max-width: none;
@@ -308,7 +299,7 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
           gap: 0;
           box-sizing: border-box;
         }
-        @media (min-width: 1024px) {
+        @media (min-width: 768px) {
           .mypage-manage-shell {
             height: 100vh;
             overflow: hidden;
@@ -330,7 +321,7 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
             min-width: 0;
             overflow-y: auto;
             overflow-x: hidden;
-            padding: 1.25rem clamp(1.5rem, 2.5vw, 2.5rem) 2.5rem;
+            padding: 1.25rem clamp(1.25rem, 2.5vw, 2.5rem) 2.5rem;
             box-sizing: border-box;
           }
           .mobile-bottom-nav {
@@ -349,7 +340,7 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
         .mp-manage-mobile-tabs {
           display: none;
         }
-        @media (max-width: 1023px) {
+        @media (max-width: 767px) {
           .mp-manage-mobile-tabs {
             display: flex;
             align-items: center;
@@ -401,7 +392,7 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
         homeHref="/staff/mypage/dashboard"
         homeAriaLabel="CRIMSON MyPage Home"
         isMobileMenuOpen={isMobileMenuOpen}
-        onToggleMobileMenu={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+        onToggleMobileMenu={toggleMobile}
         searchQuery={searchQuery}
         onSearchChange={handleSearchChange}
         filterCategory={filterCategory}
@@ -440,254 +431,21 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
         onLogout={handleLogout}
       />
 
-      {/* MOBILE BACKDROP OVERLAY */}
-      {isMobileMenuOpen && (
-        <div
-          className="mobile-overlay"
-          onClick={() => setIsMobileMenuOpen(false)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.5)',
-            backdropFilter: 'blur(4px)',
-            zIndex: 45,
-          }}
-        />
-      )}
-
       {/* MAIN CONTAINER (Home UI Left Sidebar Card + Full-Width Management Canvas) */}
       <div className="mp-manage-grid">
         {/* LEFT SIDEBAR — 100% consistent with MyPageDashboardLayout Home UI */}
-        <aside
-          id="leftSidebar"
-          className={`lg-col-3 space-y-6 ${isMobileMenuOpen ? 'mobile-sidebar-active' : 'hidden lg-block'}`}
-          aria-label="MyPage Navigation"
-          style={
-            isMobileMenuOpen
-              ? {
-                  display: 'block',
-                  position: 'fixed',
-                  top: 0,
-                  left: 0,
-                  width: '280px',
-                  height: '100vh',
-                  zIndex: 50,
-                  backgroundColor: '#ffffff',
-                  boxShadow: '10px 0 25px rgba(0, 0, 0, 0.15)',
-                  overflowY: 'auto',
-                  padding: '1rem',
-                  transition: 'transform 0.3s ease-in-out',
-                }
-              : {}
-          }
-        >
-          <div className="card space-y-4">
-            <PortalSidebarBrand
-              homeHref="/staff/mypage/dashboard"
-              ariaLabel="CRIMSON MyPage Home"
-              onNavigate={() => setIsMobileMenuOpen(false)}
-            />
-            <div className="fb-sidebar-profile">
-              <div className="fb-sidebar-profile-inner">
-                <span className="fb-avatar-badge" aria-hidden="true" style={{ overflow: 'hidden' }}>
-                  {pageInfo.avatarUrl ? (
-                    <img
-                      src={pageInfo.avatarUrl}
-                      alt={pageInfo.name}
-                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                    />
-                  ) : (
-                    pageInitials
-                  )}
-                </span>
-                <div style={{ minWidth: 0, textAlign: 'left' }}>
-                  <span
-                    style={{
-                      fontWeight: 600,
-                      color: 'var(--slate-900)',
-                      fontSize: '0.875rem',
-                      display: 'block',
-                      lineHeight: 1.2,
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                    }}
-                  >
-                    {pageInfo.name}
-                  </span>
-                  <span
-                    style={{
-                      fontSize: '11px',
-                      color: 'var(--slate-600)',
-                      display: 'block',
-                      marginTop: '2px',
-                      lineHeight: 1.2,
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                    }}
-                  >
-                    {pageInfo.subtitle}
-                  </span>
-                </div>
-              </div>
-              {isMobileMenuOpen && (
-                <button
-                  type="button"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  style={{
-                    color: 'var(--slate-600)',
-                    background: 'none',
-                    border: 'none',
-                    padding: '0.5rem',
-                    cursor: 'pointer',
-                  }}
-                  aria-label="Close navigation menu"
-                >
-                  <i className="fa-solid fa-xmark" style={{ fontSize: '1.2rem' }}></i>
-                </button>
-              )}
-            </div>
-
-            <div className="fb-sidebar-nav-card">
-            <div className="fb-nav-section">
-              <div className="nav-group-title">Main</div>
-              <nav className="space-y-1">
-                <a
-                  href="/staff/mypage/dashboard"
-                  onClick={(e) => { e.preventDefault(); handleNavigation('overview'); }}
-                  className={`nav-item ${activeTab === 'overview' ? 'active btn-nav' : ''}`}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-house nav-icon"></i>
-                    <span>Home</span>
-                  </div>
-                </a>
-                <a
-                  href="/staff/mypage/announcements"
-                  onClick={(e) => { e.preventDefault(); handleNavigation('announcements'); }}
-                  className={`nav-item ${activeTab === 'announcements' ? 'active btn-nav' : ''}`}
-                >
-                  <div className="nav-item-content">
-                    <svg className="nav-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ width: '20px', height: '20px' }}>
-                      <path d="M20.2 3.2c.5-.2 1.1.2 1.1.8v14c0 .6-.6 1-1.1.8l-7.7-3.1H9v3.6c0 .8-.7 1.5-1.5 1.5h-1c-.8 0-1.5-.7-1.5-1.5v-3.6H4.5C3.1 15.7 2 14.6 2 13.2V9.8C2 8.4 3.1 7.3 4.5 7.3h8l7.7-4.1z" />
-                    </svg>
-                    <span>Announcements</span>
-                  </div>
-                </a>
-                <a
-                  href="/staff/mypage/events"
-                  onClick={(e) => { e.preventDefault(); handleNavigation('events'); }}
-                  className={`nav-item ${activeTab === 'events' ? 'active btn-nav' : ''}`}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-calendar-days nav-icon"></i>
-                    <span>Events</span>
-                  </div>
-                </a>
-              </nav>
-            </div>
-
-            <div className="fb-nav-section">
-              <div className="nav-group-title">Management</div>
-              <nav className="space-y-1">
-                <a
-                  href="/staff/mypage/registrations"
-                  onClick={(e) => { e.preventDefault(); handleNavigation('registrations'); }}
-                  className={`nav-item ${activeTab === 'registrations' ? 'active btn-nav' : ''}`}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-users-rectangle nav-icon"></i>
-                    <span>Registrations</span>
-                  </div>
-                </a>
-                <a
-                  href="/staff/mypage/attendance"
-                  onClick={(e) => { e.preventDefault(); handleNavigation('attendance'); }}
-                  className={`nav-item ${activeTab === 'attendance' ? 'active btn-nav' : ''}`}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-clipboard-user nav-icon"></i>
-                    <span>Attendance</span>
-                  </div>
-                </a>
-                <a
-                  href="/staff/mypage/activities"
-                  onClick={(e) => { e.preventDefault(); handleNavigation('activities'); }}
-                  className={`nav-item ${activeTab === 'activities' ? 'active btn-nav' : ''}`}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-clock-rotate-left nav-icon"></i>
-                    <span>Activities</span>
-                  </div>
-                </a>
-                <a
-                  href="/staff/mypage/reports"
-                  onClick={(e) => { e.preventDefault(); handleNavigation('reports'); }}
-                  className={`nav-item ${activeTab === 'reports' ? 'active btn-nav' : ''}`}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-chart-column nav-icon"></i>
-                    <span>Reports</span>
-                  </div>
-                </a>
-              </nav>
-            </div>
-
-            <div className="fb-nav-section">
-              <div className="nav-group-title">Page</div>
-              <nav className="space-y-1">
-                <a
-                  href="/staff/mypage/profile"
-                  onClick={(e) => { e.preventDefault(); handleNavigation('profile'); }}
-                  className={`nav-item ${activeTab === 'profile' ? 'active btn-nav' : ''}`}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-id-badge nav-icon"></i>
-                    <span>Page Profile</span>
-                  </div>
-                </a>
-                <a
-                  href="/staff/mypage/following"
-                  onClick={(e) => { e.preventDefault(); handleNavigation('following'); }}
-                  className={`nav-item ${activeTab === 'following' ? 'active btn-nav' : ''}`}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-building-columns nav-icon"></i>
-                    <span>Following</span>
-                  </div>
-                </a>
-              </nav>
-            </div>
-
-            <div className="fb-nav-section">
-              <div className="nav-group-title">System</div>
-              <nav className="space-y-1">
-                <a
-                  href="/staff/mypage/settings"
-                  onClick={(e) => { e.preventDefault(); handleNavigation('settings'); }}
-                  className={`nav-item ${activeTab === 'settings' ? 'active btn-nav' : ''}`}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-gear nav-icon"></i>
-                    <span>Settings</span>
-                  </div>
-                </a>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="nav-item nav-item-logout"
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-right-from-bracket nav-icon"></i>
-                    <span>Logout</span>
-                  </div>
-                </button>
-              </nav>
-            </div>
-            </div>
-          </div>
-        </aside>
+        <PortalSidebar
+          homeHref="/staff/mypage/dashboard"
+          homeAriaLabel="CRIMSON MyPage Home"
+          navAriaLabel="MyPage Navigation"
+          profile={{
+            initials: pageInitials,
+            title: pageInfo.name,
+            subtitle: pageInfo.subtitle,
+            avatarUrl: pageInfo.avatarUrl,
+          }}
+          sections={myPageSidebarSections}
+        />
 
         {/* FULL-WIDTH MANAGEMENT CONTENT */}
         <main className="mp-manage-main-col">
@@ -698,7 +456,7 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
                 <Link
                   key={item.key}
                   to={item.to}
-                  onClick={() => setIsMobileMenuOpen(false)}
+                  onClick={closeMobile}
                   className={`mp-manage-mobile-tab ${isActive ? 'is-active' : ''}`}
                   aria-current={isActive ? 'page' : undefined}
                 >
@@ -723,7 +481,7 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
         context="mypage"
         activePage={activeTab}
         unreadNotifCount={unreadNotifCount}
-        onNavigate={() => setIsMobileMenuOpen(false)}
+        onNavigate={closeMobile}
       />
     </div>
   );

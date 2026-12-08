@@ -263,7 +263,7 @@ export default function NotificationFeedView({ endpoint }) {
                         avatarUrl={notif.page_avatar_url}
                         label={pageName}
                         fallbackCode={notif.page_code}
-                        size="3.25rem"
+                        size="2.5rem"
                       />
                       <span
                         className="fb-notif-avatar-badge"

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import AdminLayout from '../../assets/components/AdminLayout';
+import AdminAccountActions from '../../assets/components/AdminAccountActions';
 import Pagination from '../../assets/components/Pagination';
 import ConfirmationModal from '../../assets/components/ConfirmationModal';
 import { PostAudienceBadge, PostPageAvatar } from '../../assets/components/PortalShellElements';
@@ -288,15 +289,7 @@ const PostApproval = () => {
           </div>
 
           <div className="pa-header-actions">
-            <button
-              type="button"
-              className="btn-pa-secondary"
-              onClick={fetchApprovalData}
-              disabled={loading}
-            >
-              <i className={`fa-solid fa-rotate-right ${loading ? 'pa-spin-icon' : ''}`} aria-hidden="true"></i>
-              <span>Refresh</span>
-            </button>
+            <AdminAccountActions showDivider={false} />
           </div>
         </div>
 

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import AdminLayout from '../../assets/components/AdminLayout';
+import AdminAccountActions from '../../assets/components/AdminAccountActions';
 import Pagination from '../../assets/components/Pagination';
 import { ReferenceBarChartCard, ReferenceAreaLineChartCard } from '../../assets/components/OverviewCharts';
 import '../styles/Overview.css';
@@ -436,15 +437,6 @@ const AdminDashboard = () => {
               <span>Create Post</span>
             </button>
 
-            <button
-              type="button"
-              className="ov-btn ov-btn-deep"
-              onClick={() => navigate('/admin/post-approval?tab=pending')}
-            >
-              <i className="fa-solid fa-file-circle-check" aria-hidden="true"></i>
-              <span>Post Approvals</span>
-            </button>
-
             <div className="ov-quick-actions-wrap" ref={quickActionsRef}>
               <button
                 type="button"
@@ -477,6 +469,8 @@ const AdminDashboard = () => {
                 </div>
               )}
             </div>
+
+            <AdminAccountActions showDivider />
           </div>
         </div>
 

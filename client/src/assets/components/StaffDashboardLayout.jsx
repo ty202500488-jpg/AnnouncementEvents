@@ -6,16 +6,17 @@ import useSessionGuard from './useSessionGuard';
 import { performSecureLogout } from './ProtectedRoute';
 import UniversityWideSpotlight from './UniversityWideSpotlight';
 import { usePortalSearch } from '../../utils/usePortalSearch';
+import { useSidebar } from '../../context/SidebarContext';
+import { PortalSidebar, SIDEBAR_MEGAPHONE_ICON } from './CollapsibleSidebarPrimitives';
 import {
   PortalNavbar,
-  PortalSidebarBrand,
   PortalMobileBottomNav,
   DepartmentPagesSidebarList,
   buildPortalProfileMenuItems,
   getInitials,
 } from './PortalShellElements';
 
-export default function StaffDashboardLayout({ children, activePage, hideRightSidebar = false }) {
+export default function StaffDashboardLayout({ children, activePage, hideRightSidebar = false, hideLeftSidebar = false }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [shouldReveal] = useState(() => Boolean(location.state?.dashboardReveal));
@@ -37,8 +38,13 @@ export default function StaffDashboardLayout({ children, activePage, hideRightSi
     pageCode: ''
   });
 
-  // MOBILE MENU STATE
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  // SHARED SIDEBAR STATE
+  const {
+    isCollapsed,
+    isMobileOpen: isMobileMenuOpen,
+    toggleMobile,
+    closeMobile,
+  } = useSidebar();
 
   // SEARCH BAR STATE & LOGIC
   const {
@@ -73,7 +79,7 @@ export default function StaffDashboardLayout({ children, activePage, hideRightSi
         setUser({
           firstName: parsed.first_name || parsed.firstName || 'Alex',
           lastName: parsed.last_name || parsed.lastName || 'Rivera',
-          program: parsed.program_name || parsed.course || parsed.program || 'BS Computer Science'
+          program: parsed.department_name || parsed.department || parsed.program_name || parsed.course || parsed.program || 'Campus Staff'
         });
       } catch (err) {
         console.error('Failed to parse user from localStorage', err);
@@ -293,10 +299,29 @@ export default function StaffDashboardLayout({ children, activePage, hideRightSi
     swapTargetInitials: getInitials(pageStatus.pageName, pageStatus.pageCode || 'MP'),
   });
 
+  const staffSidebarSections = [
+    {
+      title: 'Main',
+      items: [
+        { id: 'home', label: 'Home', to: '/staff/dashboard', icon: 'fa-solid fa-house', isActive: activePage === 'home', staggerIndex: 0 },
+        { id: 'announcements', label: 'Announcements', to: '/staff/announcements', customIcon: SIDEBAR_MEGAPHONE_ICON, isActive: activePage === 'announcements', staggerIndex: 1 },
+        { id: 'events', label: 'Events', to: '/staff/events', icon: 'fa-solid fa-calendar-days', isActive: activePage === 'events', staggerIndex: 2 },
+        { id: 'mypage', label: 'My Page', to: '/staff/mypage', icon: 'fa-solid fa-flag', isActive: activePage === 'mypage', staggerIndex: 3 },
+      ],
+    },
+    {
+      title: 'Personal',
+      items: [
+        { id: 'my-events', label: 'My Events', to: '/staff/my-events', icon: 'fa-solid fa-calendar-check', isActive: activePage === 'my-events', staggerIndex: 4 },
+        { id: 'following', label: 'Following', to: '/staff/following', icon: 'fa-solid fa-building-columns', isActive: activePage === 'following', staggerIndex: 5 },
+      ],
+    },
+  ];
+
   return (
-    <div className={`staff-dashboard staff-dashboard-wrapper student-dashboard-wrapper fb-shell-layout ${hideRightSidebar ? 'fb-no-right-sidebar' : ''} ${shouldReveal ? revealStyles.workspaceReveal : ''}`}>
+    <div className={`staff-dashboard staff-dashboard-wrapper student-dashboard-wrapper fb-shell-layout ${isCollapsed ? 'sidebar-collapsed' : 'sidebar-expanded'} ${hideRightSidebar ? 'fb-no-right-sidebar' : ''} ${hideLeftSidebar ? 'fb-standalone-navbar fb-no-left-sidebar' : ''} ${shouldReveal ? revealStyles.workspaceReveal : ''}`}>
       <style>{`
-        @media (min-width: 1024px) {
+        @media (min-width: 768px) {
           .mobile-bottom-nav {
             display: none !important;
           }
@@ -312,8 +337,8 @@ export default function StaffDashboardLayout({ children, activePage, hideRightSi
       <PortalNavbar
         homeHref="/staff/dashboard"
         homeAriaLabel="CRIMSON Staff Home"
-        isMobileMenuOpen={isMobileMenuOpen}
-        onToggleMobileMenu={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+        isMobileMenuOpen={hideLeftSidebar ? false : isMobileMenuOpen}
+        onToggleMobileMenu={hideLeftSidebar ? () => navigate('/staff/dashboard') : toggleMobile}
         searchQuery={searchQuery}
         onSearchChange={handleSearchChange}
         filterCategory={filterCategory}
@@ -351,191 +376,25 @@ export default function StaffDashboardLayout({ children, activePage, hideRightSi
         onLogout={handleLogout}
       />
 
-      {/* MOBILE BACKDROP OVERLAY */}
-      {isMobileMenuOpen && (
-        <div 
-          className="mobile-overlay" 
-          onClick={() => setIsMobileMenuOpen(false)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.5)',
-            backdropFilter: 'blur(4px)',
-            zIndex: 45
-          }}
-        ></div>
-      )}
-
       {/* MAIN CONTAINER GRID */}
       <div className="main-container">
 
         {/* LEFT SIDEBAR */}
-        <aside 
-          id="leftSidebar" 
-          className={`lg-col-3 space-y-6 ${isMobileMenuOpen ? 'mobile-sidebar-active' : 'hidden lg-block'}`}
-          style={isMobileMenuOpen ? {
-            display: 'block',
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            width: '280px',
-            height: '100vh',
-            zIndex: 50,
-            backgroundColor: '#ffffff',
-            boxShadow: '10px 0 25px rgba(0, 0, 0, 0.15)',
-            overflowY: 'auto',
-            padding: '1rem',
-            transition: 'transform 0.3s ease-in-out'
-          } : {}}
-        >
-          <div className="card space-y-4">
-            <PortalSidebarBrand
-              homeHref="/staff/dashboard"
-              ariaLabel="CRIMSON Staff Home"
-              onNavigate={() => setIsMobileMenuOpen(false)}
-            />
-            
-            <div className="fb-sidebar-profile">
-              <div className="fb-sidebar-profile-inner">
-                <span className="fb-avatar-badge" aria-hidden="true">{userInitials}</span>
-                <div style={{ minWidth: 0, textAlign: 'left' }}>
-                  <span style={{ fontWeight: 600, color: 'var(--slate-900)', fontSize: '0.875rem', display: 'block', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {user.firstName} {user.lastName}
-                  </span>
-                  <span style={{ fontSize: '11px', color: 'var(--slate-600)', display: 'block', marginTop: '2px', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {user.program}
-                  </span>
-                </div>
-              </div>
-              {isMobileMenuOpen && (
-                <button 
-                  type="button" 
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  style={{ color: 'var(--slate-600)', background: 'none', border: 'none', padding: '0.5rem', cursor: 'pointer' }}
-                  aria-label="Close navigation menu"
-                >
-                  <i className="fa-solid fa-xmark" style={{ fontSize: '1.2rem' }}></i>
-                </button>
-              )}
-            </div>
-
-            <div className="fb-sidebar-nav-card">
-            <div className="fb-nav-section">
-              <div className="nav-group-title">Main</div>
-              <nav className="space-y-1">
-                <a
-                  href="/staff/dashboard"
-                  className={`nav-item ${activePage === 'home' ? 'active btn-nav' : ''} ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
-                  style={shouldReveal ? { '--dr-stagger-index': 0 } : undefined}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-house nav-icon"></i>
-                    <span>Home</span>
-                  </div>
-                </a>
-                <a
-                  href="/staff/announcements"
-                  className={`nav-item ${activePage === 'announcements' ? 'active btn-nav' : ''} ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
-                  style={shouldReveal ? { '--dr-stagger-index': 1 } : undefined}
-                >
-                  <div className="nav-item-content">
-                    <svg className="nav-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ width: '20px', height: '20px' }}>
-                      <path d="M20.2 3.2c.5-.2 1.1.2 1.1.8v14c0 .6-.6 1-1.1.8l-7.7-3.1H9v3.6c0 .8-.7 1.5-1.5 1.5h-1c-.8 0-1.5-.7-1.5-1.5v-3.6H4.5C3.1 15.7 2 14.6 2 13.2V9.8C2 8.4 3.1 7.3 4.5 7.3h8l7.7-4.1z" />
-                    </svg>
-                    <span>Announcements</span>
-                  </div>
-                </a>
-                <a
-                  href="/staff/events"
-                  className={`nav-item ${activePage === 'events' ? 'active btn-nav' : ''} ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
-                  style={shouldReveal ? { '--dr-stagger-index': 2 } : undefined}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-calendar-days nav-icon"></i>
-                    <span>Events</span>
-                  </div>
-                </a>
-                <a
-                  href="/staff/mypage"
-                  className={`nav-item ${activePage === 'mypage' ? 'active btn-nav' : ''} ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
-                  style={shouldReveal ? { '--dr-stagger-index': 3 } : undefined}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-flag nav-icon"></i>
-                    <span>My Page</span>
-                  </div>
-                </a>
-              </nav>
-            </div>
-
-            <div className="fb-nav-section">
-              <div className="nav-group-title">Personal</div>
-              <nav className="space-y-1">
-                <a
-                  href="/staff/profile"
-                  className={`nav-item ${activePage === 'profile' ? 'active btn-nav' : ''} ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
-                  style={shouldReveal ? { '--dr-stagger-index': 4 } : undefined}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-user nav-icon"></i>
-                    <span>Profile</span>
-                  </div>
-                </a>
-                <a
-                  href="/staff/my-events"
-                  className={`nav-item ${activePage === 'my-events' ? 'active btn-nav' : ''} ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
-                  style={shouldReveal ? { '--dr-stagger-index': 5 } : undefined}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-calendar-check nav-icon"></i>
-                    <span>My Events</span>
-                  </div>
-                </a>
-                <a
-                  href="/staff/following"
-                  className={`nav-item ${activePage === 'following' ? 'active btn-nav' : ''} ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
-                  style={shouldReveal ? { '--dr-stagger-index': 6 } : undefined}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-building-columns nav-icon"></i>
-                    <span>Following</span>
-                  </div>
-                </a>
-              </nav>
-            </div>
-
-            <div className="fb-nav-section">
-              <div className="nav-group-title">System</div>
-              <nav className="space-y-1">
-                <a
-                  href="/staff/settings"
-                  className={`nav-item ${activePage === 'settings' ? 'active btn-nav' : ''} ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
-                  style={shouldReveal ? { '--dr-stagger-index': 7 } : undefined}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-gear nav-icon"></i>
-                    <span>Settings</span>
-                  </div>
-                </a>
-                <a
-                  href="/auth"
-                  className={`nav-item nav-item-logout ${shouldReveal ? revealStyles.staggerSidebarItem : ''}`}
-                  style={shouldReveal ? { '--dr-stagger-index': 8 } : undefined}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleLogout();
-                  }}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-right-from-bracket nav-icon"></i>
-                    <span>Logout</span>
-                  </div>
-                </a>
-              </nav>
-            </div>
-            </div>
-          </div>
-        </aside>
+        {!hideLeftSidebar && (
+          <PortalSidebar
+            homeHref="/staff/dashboard"
+            homeAriaLabel="CRIMSON Staff Home"
+            navAriaLabel="Staff Navigation"
+            profile={{
+              initials: userInitials,
+              title: `${user.firstName} ${user.lastName}`,
+              subtitle: user.program,
+            }}
+            sections={staffSidebarSections}
+            shouldReveal={shouldReveal}
+            revealItemClass={revealStyles.staggerSidebarItem}
+          />
+        )}
 
         {/* DYNAMIC CENTER CONTENT */}
         <div className="fb-center-track">
@@ -566,7 +425,7 @@ export default function StaffDashboardLayout({ children, activePage, hideRightSi
         context="staff"
         activePage={activePage}
         unreadNotifCount={unreadNotifCount}
-        onNavigate={() => setIsMobileMenuOpen(false)}
+        onNavigate={closeMobile}
       />
     </div>
   );

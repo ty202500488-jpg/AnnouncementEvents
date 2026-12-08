@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import AdminLayout from '../../assets/components/AdminLayout';
+import AdminAccountActions from '../../assets/components/AdminAccountActions';
 import Pagination from '../../assets/components/Pagination';
 import ConfirmationModal from '../../assets/components/ConfirmationModal';
 import SearchableUserSelect from '../../assets/components/SearchableUserSelect';
@@ -461,15 +462,7 @@ const UserManagement = () => {
               <i className="fa-solid fa-plus" aria-hidden="true"></i>
               <span>Grant Staff Access</span>
             </button>
-            <button
-              type="button"
-              className="btn-um-secondary"
-              onClick={fetchTabData}
-              disabled={loading}
-            >
-              <i className={`fa-solid fa-rotate-right ${loading ? 'fa-spin' : ''}`} aria-hidden="true"></i>
-              <span>Refresh</span>
-            </button>
+            <AdminAccountActions showDivider />
           </div>
         </div>
 

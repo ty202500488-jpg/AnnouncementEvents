@@ -115,19 +115,22 @@ async function getGlobalNotificationSettings(db) {
     const result = {
         enable_in_app_notifications: true,
         enable_email_notifications: false,
+        notify_new_registration: true,
         notify_pending_approval: true,
-        notify_student_verification: true
+        notify_approval_decision: true,
+        notify_student_verification: true,
+        notify_page_validation: true,
+        notify_ownership_transfer: true,
+        notify_event_registration: true,
+        notify_event_cancellation: true,
+        notify_university_announcements: true
     };
     try {
         const { rows } = await db.query(
             `SELECT setting_key, setting_value
              FROM system_settings
-             WHERE setting_key IN (
-                'enable_in_app_notifications',
-                'enable_email_notifications',
-                'notify_pending_approval',
-                'notify_student_verification'
-             )`
+             WHERE setting_key = ANY($1::varchar[])`,
+            [Object.keys(result)]
         );
         for (const row of rows) {
             if (row.setting_key in result) {
@@ -322,11 +325,16 @@ async function notifyAdminsPendingContent(db, { actorUserId = null, pageId = nul
     try {
         await ensureNotificationSchema(db);
         const globalSettings = await getGlobalNotificationSettings(db);
-        if (!globalSettings.enable_in_app_notifications || !globalSettings.notify_pending_approval) {
+        const kind = String(targetType || 'announcement').toLowerCase();
+        if (!globalSettings.enable_in_app_notifications) {
             return 0;
         }
-
-        const kind = String(targetType || 'announcement').toLowerCase();
+        if ((kind === 'page' || kind === 'page_request') && !globalSettings.notify_page_validation) {
+            return 0;
+        }
+        if (kind !== 'page' && kind !== 'page_request' && !globalSettings.notify_pending_approval) {
+            return 0;
+        }
         let notifType = 'moderation';
         let notifTitle;
         let notifMsg;
@@ -592,7 +600,7 @@ async function notifyEventRegistrationChange(db, {
     try {
         await ensureNotificationSchema(db);
         const globalSettings = await getGlobalNotificationSettings(db);
-        if (!globalSettings.enable_in_app_notifications) return 0;
+        if (!globalSettings.enable_in_app_notifications || !globalSettings.notify_event_registration) return 0;
 
         const normAction = String(action || 'registered').toLowerCase();
         const isCancel = normAction.includes('cancel');
@@ -718,6 +726,7 @@ async function notifyEventUpdated(db, { postId, title, pageId = null, actorUserI
         await ensureNotificationSchema(db);
         const globalSettings = await getGlobalNotificationSettings(db);
         if (!globalSettings.enable_in_app_notifications) return 0;
+        if (isCancelled && !globalSettings.notify_event_cancellation) return 0;
 
         const { rows: registrants } = await db.query(
             `SELECT u.user_id, u.notification_preferences, r.role_name

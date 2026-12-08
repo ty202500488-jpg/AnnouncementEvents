@@ -788,13 +788,20 @@
 .system-settings-page .form-group textarea {
   width: 100%;
   padding: 0.625rem 0.875rem;
+  font-family: inherit;
   font-size: 0.875rem;
+  line-height: 1.5;
   color: #1e293b;
   background-color: #ffffff;
   border: 1px solid #cbd5e1;
-  border-radius: 0.375rem;
+  border-radius: 0.5rem;
   box-sizing: border-box;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.system-settings-page .form-group textarea {
+  resize: vertical;
+  min-height: 84px;
 }
 
 .system-settings-page .form-group input:focus,
@@ -1399,4 +1406,2658 @@
   border-radius: 8px;
   border: 1px solid #cbd5e1;
   font-size: 0.84rem;
+}
+
+
+/* ==========================================================================
+   Admin Crimson Collapsible Settings Rail + Full-Bleed Detail Workspace
+   Consistent with AdminDashboard.css crimson sidebar & collapsible pattern
+   ========================================================================== */
+.system-settings-page.admin-fb-fullbleed {
+  padding: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--wmsu-bg-main, #F0F2F5);
+}
+
+.system-settings-page .settings-body-layout.admin-fb-settings-layout {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  gap: 0;
+  overflow: hidden;
+}
+
+/* Crimson Collapsible Settings Sidebar (Matches Admin Dashboard .sidebar) */
+.system-settings-page .settings-nav.admin-fb-settings-rail {
+  position: relative;
+  width: 268px;
+  flex-shrink: 0;
+  height: 100%;
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0.75rem;
+  padding: 1.15rem 0.875rem 1.25rem;
+  border-radius: 0;
+  border: none;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--admin-sidebar-gradient, linear-gradient(180deg, #881337 0%, #5a0915 100%));
+  color: #ffffff;
+  box-shadow: none;
+  z-index: 35;
+  transition: width 250ms cubic-bezier(0.22, 1, 0.36, 1), padding 250ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: width;
+}
+
+.system-settings-page .admin-fb-settings-rail .admin-fb-rail-brand {
+  padding: 0.2rem 0.45rem 0.95rem;
+  margin-bottom: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.system-settings-page .admin-fb-rail-back {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 10px;
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.system-settings-page .admin-fb-rail-back:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.system-settings-page .admin-fb-rail-search {
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.system-settings-page .admin-fb-rail-search .fb-settings-search-icon {
+  left: 0.78rem;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.system-settings-page .admin-fb-rail-search input {
+  height: 36px;
+  padding: 0 2rem 0 2.2rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.11);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 0.825rem;
+}
+
+.system-settings-page .admin-fb-rail-search input::placeholder {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.system-settings-page .admin-fb-rail-search input:focus {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.42);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.12);
+}
+
+.system-settings-page .admin-fb-rail-search .fb-settings-search-clear {
+  right: 0.5rem;
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+.system-settings-page .admin-fb-rail-search .fb-settings-search-clear:hover {
+  background: rgba(255, 255, 255, 0.34);
+  color: #ffffff;
+}
+
+/* Scrollable Nav Groups inside Crimson Rail */
+.system-settings-page .admin-fb-settings-rail .admin-fb-nav-groups {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  gap: 0.65rem;
+}
+
+.system-settings-page .admin-fb-settings-rail .fb-settings-nav-group {
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  padding-top: 0.65rem;
+  gap: 0.2rem;
+}
+
+.system-settings-page .admin-fb-settings-rail .fb-settings-nav-group:first-child {
+  border-top: none;
+  padding-top: 0.15rem;
+}
+
+.system-settings-page .admin-fb-settings-rail .fb-settings-group-label {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.5);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 0 0.6rem 0.25rem;
+}
+
+.system-settings-page .admin-fb-settings-rail .fb-settings-nav-item {
+  padding: 0.52rem 0.6rem;
+  border-radius: 10px;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.system-settings-page .admin-fb-settings-rail .fb-settings-nav-item:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.system-settings-page .admin-fb-settings-rail .fb-settings-nav-item.active {
+  background-color: #f8fafc;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+.system-settings-page .admin-fb-settings-rail .fb-settings-nav-icon {
+  width: 32px;
+  height: 32px;
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-size: 0.85rem;
+}
+
+.system-settings-page .admin-fb-settings-rail .fb-settings-nav-item:hover .fb-settings-nav-icon {
+  background-color: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+.system-settings-page .admin-fb-settings-rail .fb-settings-nav-item.active .fb-settings-nav-icon {
+  background-color: #881337;
+  color: #ffffff;
+}
+
+.system-settings-page .admin-fb-settings-rail .fb-settings-nav-label {
+  font-size: 0.845rem;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.system-settings-page .admin-fb-settings-rail .fb-settings-nav-sub {
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.system-settings-page .admin-fb-settings-rail .fb-settings-nav-item.active .fb-settings-nav-label {
+  color: #6d0f27;
+  font-weight: 700;
+}
+
+.system-settings-page .admin-fb-settings-rail .fb-settings-nav-item.active .fb-settings-nav-sub {
+  color: #64748b;
+}
+
+.system-settings-page .admin-fb-settings-rail .fb-settings-empty-search {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* Reset Action Footer in Crimson Rail */
+.system-settings-page .admin-fb-settings-rail .admin-fb-reset-box {
+  padding-top: 0.75rem;
+  margin-top: auto;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  border-left: none;
+  padding-left: 0;
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.system-settings-page .admin-fb-settings-rail .admin-fb-reset-box .btn-link-danger {
+  width: 100%;
+  justify-content: center;
+  padding: 0.55rem 0.85rem;
+  border-radius: 10px;
+  background-color: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: rgba(255, 255, 255, 0.92);
+  font-weight: 600;
+  font-size: 0.82rem;
+}
+
+.system-settings-page .admin-fb-settings-rail .admin-fb-reset-box .btn-link-danger:hover {
+  background-color: rgba(220, 38, 38, 0.35);
+  border-color: rgba(254, 202, 202, 0.45);
+  color: #ffffff;
+}
+
+/* Collapsed Icon-Only State (76px, Matching Admin Dashboard) */
+.system-settings-page .settings-nav.admin-fb-settings-rail.is-collapsed {
+  width: 76px;
+  padding: 1.15rem 0.55rem 1.25rem;
+}
+
+.system-settings-page .admin-fb-settings-rail.is-collapsed .admin-fb-rail-brand {
+  padding: 0.2rem 0 0.95rem;
+}
+
+.system-settings-page .admin-fb-settings-rail.is-collapsed .admin-sidebar-brand-link {
+  justify-content: center;
+  gap: 0;
+}
+
+.system-settings-page .admin-fb-settings-rail.is-collapsed .admin-sidebar-brand-text,
+.system-settings-page .admin-fb-settings-rail.is-collapsed .admin-fb-rail-back-text,
+.system-settings-page .admin-fb-settings-rail.is-collapsed .admin-fb-rail-search,
+.system-settings-page .admin-fb-settings-rail.is-collapsed .fb-settings-nav-copy,
+.system-settings-page .admin-fb-settings-rail.is-collapsed .admin-fb-reset-text {
+  display: none;
+}
+
+.system-settings-page .admin-fb-settings-rail.is-collapsed .admin-fb-rail-back {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  margin: 0 auto;
+  justify-content: center;
+  border-radius: 12px;
+}
+
+.system-settings-page .admin-fb-settings-rail.is-collapsed .fb-settings-nav-group {
+  border-top: none;
+  padding-top: 0;
+}
+
+.system-settings-page .admin-fb-settings-rail.is-collapsed .fb-settings-group-label {
+  position: relative;
+  height: 14px;
+  padding: 0;
+  margin: 0.35rem 0 0.25rem;
+  color: transparent;
+  overflow: hidden;
+  user-select: none;
+}
+
+.system-settings-page .admin-fb-settings-rail.is-collapsed .fb-settings-nav-group:first-child .fb-settings-group-label {
+  display: none;
+}
+
+.system-settings-page .admin-fb-settings-rail.is-collapsed .fb-settings-group-label::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 24px;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.22);
+  transform: translate(-50%, -50%);
+}
+
+.system-settings-page .admin-fb-settings-rail.is-collapsed .fb-settings-nav-item {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  margin: 0 auto;
+  justify-content: center;
+  border-radius: 12px;
+}
+
+.system-settings-page .admin-fb-settings-rail.is-collapsed .fb-settings-nav-icon {
+  background: transparent;
+  width: auto;
+  height: auto;
+  font-size: 1.05rem;
+}
+
+.system-settings-page .admin-fb-settings-rail.is-collapsed .fb-settings-nav-item.active .fb-settings-nav-icon {
+  background: transparent;
+  color: #6d0f27;
+}
+
+.system-settings-page .admin-fb-settings-rail.is-collapsed .admin-fb-reset-box .btn-link-danger {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  margin: 0 auto;
+  border-radius: 12px;
+}
+
+/* Right Detail Workspace */
+.system-settings-page .admin-fb-settings-workspace {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  overflow-y: auto;
+  padding: 1.5rem clamp(1.25rem, 3vw, 2.5rem) 4rem;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  background-color: var(--wmsu-bg-main, #F0F2F5);
+}
+
+.system-settings-page .admin-fb-settings-inner {
+  width: 100%;
+  max-width: 1120px;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.system-settings-page .admin-fb-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.system-settings-page .admin-fb-crumb-link {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.system-settings-page .admin-fb-crumb-link:hover {
+  color: #7B0D1E;
+  text-decoration: underline;
+}
+
+.system-settings-page .admin-fb-section-head-copy {
+  flex: 1 1 280px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.system-settings-page .admin-fb-section-head-copy h1 {
+  margin: 0;
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.system-settings-page .admin-fb-section-head-copy > p {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+.system-settings-page .admin-fb-section-head .btn-primary:disabled {
+  background-color: #e2e8f0;
+  border-color: #cbd5e1;
+  color: #64748b;
+  opacity: 1;
+}
+
+.system-settings-page .admin-fb-settings-inner .settings-content-card {
+  width: 100%;
+  padding: 1.75rem 2rem;
+  border-radius: 14px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.system-settings-page .admin-fb-settings-inner .settings-section > .section-desc {
+  padding-bottom: 1.15rem;
+  margin-bottom: 1.35rem;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.system-settings-page .admin-fb-settings-inner .form-group input,
+.system-settings-page .admin-fb-settings-inner .form-group select,
+.system-settings-page .admin-fb-settings-inner .form-group textarea {
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background-color: #ffffff;
+  color: #0f172a;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.system-settings-page .admin-fb-settings-inner .form-group input:hover,
+.system-settings-page .admin-fb-settings-inner .form-group select:hover,
+.system-settings-page .admin-fb-settings-inner .form-group textarea:hover {
+  border-color: #94a3b8;
+}
+
+.system-settings-page .admin-fb-settings-inner .card-toggle-group {
+  padding: 1rem 1.15rem;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.system-settings-page .admin-fb-settings-inner .card-toggle-group:hover {
+  border-color: #cbd5e1;
+  background-color: #f1f5f9;
+}
+
+@media (max-width: 1099px) {
+  .system-settings-page.admin-fb-fullbleed {
+    height: auto;
+  }
+
+  .system-settings-page .settings-body-layout.admin-fb-settings-layout {
+    flex-direction: column;
+    overflow: visible;
+  }
+
+  .system-settings-page .settings-nav.admin-fb-settings-rail,
+  .system-settings-page .settings-nav.admin-fb-settings-rail.is-collapsed {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    border-right: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    padding: 0.9rem 1rem;
+    gap: 0.7rem;
+  }
+
+  .system-settings-page .admin-fb-settings-rail .admin-desktop-collapse-btn,
+  .system-settings-page .admin-fb-settings-rail .admin-fb-nav-groups,
+  .system-settings-page .admin-fb-settings-rail .admin-fb-reset-box {
+    display: none;
+  }
+
+  .system-settings-page .admin-fb-settings-rail.is-collapsed .admin-sidebar-brand-text,
+  .system-settings-page .admin-fb-settings-rail.is-collapsed .admin-fb-rail-back-text,
+  .system-settings-page .admin-fb-settings-rail.is-collapsed .admin-fb-rail-search {
+    display: flex;
+  }
+
+  .system-settings-page .admin-fb-settings-rail .mobile-category-select {
+    display: block;
+    width: 100%;
+  }
+
+  .system-settings-page .admin-fb-settings-workspace {
+    height: auto;
+    overflow: visible;
+    padding: 1.25rem 1rem 4.5rem;
+  }
+}
+
+
+/* ==========================================================================
+   SYSTEM CONFIGURATION CENTER — MODULAR SECTION STYLES
+   WMSU Palette: Primary #7B0D1E | Dark #5A0915 | Deep #3D0610 | Accent #9E1A2E | Gold #F5B400
+   ========================================================================== */
+
+.system-settings-page .settings-overview-wrap,
+.system-settings-page .settings-section-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+/* Status Overview Strip */
+.system-settings-page .settings-overview-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.system-settings-page .settings-status-tile {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.95rem 1rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.system-settings-page .settings-status-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.system-settings-page .settings-status-icon.tone-maroon {
+  background: #fdf2f4;
+  color: #7B0D1E;
+}
+
+.system-settings-page .settings-status-icon.tone-ok {
+  background: #ecfdf5;
+  color: #15803d;
+}
+
+.system-settings-page .settings-status-icon.tone-warn {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.system-settings-page .settings-status-icon.tone-info {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.system-settings-page .settings-status-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.system-settings-page .settings-status-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.system-settings-page .settings-status-value {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Overview Toolbar & Search */
+.system-settings-page .settings-overview-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+}
+
+.system-settings-page .settings-section-heading {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: #3D0610;
+}
+
+.system-settings-page .settings-section-sub {
+  margin: 0.2rem 0 0;
+  font-size: 0.84rem;
+  color: #64748b;
+}
+
+.system-settings-page .settings-overview-search {
+  position: relative;
+  width: 280px;
+  max-width: 100%;
+}
+
+.system-settings-page .settings-overview-search i {
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #94a3b8;
+  font-size: 0.82rem;
+}
+
+.system-settings-page .settings-overview-search input {
+  width: 100%;
+  padding: 0.52rem 0.75rem 0.52rem 2.15rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.system-settings-page .settings-overview-search input:focus {
+  outline: none;
+  border-color: #7B0D1E;
+  box-shadow: 0 0 0 3px rgba(123, 13, 30, 0.1);
+}
+
+/* Category Cards Grid */
+.system-settings-page .settings-category-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.system-settings-page .settings-category-card {
+  text-align: left;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 1.05rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  cursor: pointer;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.15s ease;
+}
+
+.system-settings-page .settings-category-card:hover {
+  border-color: #7B0D1E;
+  box-shadow: 0 6px 18px rgba(123, 13, 30, 0.08);
+  transform: translateY(-1px);
+}
+
+.system-settings-page .settings-category-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.system-settings-page .settings-category-card-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: #fdf2f4;
+  color: #7B0D1E;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+}
+
+.system-settings-page .settings-category-card-title {
+  margin: 0.15rem 0 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.system-settings-page .settings-category-card-desc {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #475569;
+  line-height: 1.48;
+  flex: 1;
+}
+
+.system-settings-page .settings-category-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 0.55rem;
+  margin-top: 0.2rem;
+  border-top: 1px solid #f1f5f9;
+  font-size: 0.76rem;
+  color: #64748b;
+}
+
+.system-settings-page .settings-category-open {
+  color: #7B0D1E;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Settings Cards */
+.system-settings-page .settings-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 1.25rem 1.35rem;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.system-settings-page .settings-card .card-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  padding-bottom: 1rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid #f1f5f9;
+  flex-wrap: wrap;
+}
+
+.system-settings-page .settings-card .card-header-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  background: #fdf2f4;
+  color: #7B0D1E;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.system-settings-page .settings-card .card-header h3 {
+  margin: 0 0 0.2rem;
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #3D0610;
+}
+
+.system-settings-page .settings-card .card-header p {
+  margin: 0;
+  font-size: 0.83rem;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+/* Status Pills */
+.system-settings-page .settings-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.system-settings-page .settings-pill.tone-ok {
+  background: #ecfdf5;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+
+.system-settings-page .settings-pill.tone-warn {
+  background: #fef3c7;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.system-settings-page .settings-pill.tone-info {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+.system-settings-page .settings-pill.tone-maroon {
+  background: #fdf2f4;
+  color: #7B0D1E;
+  border: 1px solid #f1c6cd;
+}
+
+.system-settings-page .settings-pill.tone-neutral {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+}
+
+/* Alert Banners */
+.system-settings-page .settings-alert-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+  padding: 0.9rem 1.05rem;
+  border-radius: 9px;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.system-settings-page .settings-alert-banner i {
+  margin-top: 2px;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.system-settings-page .settings-alert-banner strong {
+  display: block;
+  margin-bottom: 2px;
+}
+
+.system-settings-page .settings-alert-banner p {
+  margin: 0;
+}
+
+.system-settings-page .settings-alert-banner.banner-warning {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+}
+
+.system-settings-page .settings-alert-banner.banner-info {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+}
+
+.system-settings-page .settings-alert-banner.banner-ok {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+}
+
+/* Form Grid */
+.system-settings-page .settings-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.system-settings-page .settings-form-grid .span-2 {
+  grid-column: span 2;
+}
+
+.system-settings-page .settings-form-grid .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+/* Toggle List */
+.system-settings-page .settings-toggle-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.system-settings-page .settings-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.8rem 0.95rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  cursor: pointer;
+}
+
+.system-settings-page .settings-toggle-row.highlight-row {
+  background: #fdf8f9;
+  border-color: #f1c6cd;
+}
+
+.system-settings-page .settings-toggle-row.is-muted {
+  opacity: 0.6;
+}
+
+.system-settings-page .settings-toggle-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.system-settings-page .settings-toggle-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.system-settings-page .settings-toggle-info strong {
+  display: block;
+  font-size: 0.88rem;
+  color: #0f172a;
+}
+
+.system-settings-page .settings-toggle-info p {
+  margin: 0.15rem 0 0;
+  font-size: 0.8rem;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+/* Clean Native Checkbox Switch */
+.system-settings-page .settings-switch {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 42px;
+  height: 23px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  position: relative;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.18s ease;
+}
+
+.system-settings-page .settings-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: transform 0.18s ease;
+}
+
+.system-settings-page .settings-switch:checked {
+  background: #7B0D1E;
+}
+
+.system-settings-page .settings-switch:checked::after {
+  transform: translateX(19px);
+}
+
+.system-settings-page .settings-switch:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* Audience Chips */
+.system-settings-page .settings-subsection-block {
+  margin-top: 1rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid #f1f5f9;
+}
+
+.system-settings-page .settings-subsection-label {
+  display: block;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #334155;
+  margin-bottom: 0.55rem;
+}
+
+.system-settings-page .settings-audience-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.system-settings-page .settings-audience-chip {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  cursor: pointer;
+}
+
+.system-settings-page .settings-audience-chip.is-selected {
+  background: #fdf2f4;
+  border-color: #7B0D1E;
+}
+
+.system-settings-page .settings-audience-chip strong {
+  display: block;
+  font-size: 0.84rem;
+  color: #0f172a;
+}
+
+.system-settings-page .settings-audience-chip span {
+  display: block;
+  font-size: 0.75rem;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+/* Logo Upload Preview Grid */
+.system-settings-page .settings-logo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.system-settings-page .settings-logo-box {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.95rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: #f8fafc;
+}
+
+.system-settings-page .settings-logo-preview {
+  width: 68px;
+  height: 68px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.system-settings-page .settings-logo-preview img {
+  max-width: 54px;
+  max-height: 54px;
+  object-fit: contain;
+}
+
+.system-settings-page .settings-logo-controls {
+  flex: 1;
+  min-width: 0;
+}
+
+.system-settings-page .settings-logo-controls strong {
+  display: block;
+  font-size: 0.88rem;
+  color: #0f172a;
+}
+
+.system-settings-page .settings-logo-controls p {
+  margin: 0.15rem 0 0.55rem;
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.system-settings-page .settings-logo-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+/* Role Overview Grid */
+.system-settings-page .settings-role-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.system-settings-page .settings-role-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  padding: 1rem;
+  background: #f8fafc;
+}
+
+.system-settings-page .settings-role-header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin-bottom: 0.65rem;
+}
+
+.system-settings-page .settings-role-header h4 {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.system-settings-page .settings-role-card ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.8rem;
+  color: #475569;
+  line-height: 1.55;
+}
+
+/* Tables & Mini Stats */
+.system-settings-page .settings-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.system-settings-page .settings-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.system-settings-page .settings-table th {
+  text-align: left;
+  padding: 0.6rem 0.7rem;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  color: #475569;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.system-settings-page .settings-table td {
+  padding: 0.65rem 0.7rem;
+  border-bottom: 1px solid #f1f5f9;
+  color: #1e293b;
+  vertical-align: middle;
+}
+
+.system-settings-page .table-subtext {
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+.system-settings-page .table-truncate {
+  max-width: 220px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.system-settings-page .settings-mini-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.system-settings-page .settings-mini-stat {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0.75rem 0.85rem;
+}
+
+.system-settings-page .settings-mini-stat span {
+  display: block;
+  font-size: 0.74rem;
+  color: #64748b;
+  margin-bottom: 0.25rem;
+}
+
+.system-settings-page .settings-mini-stat strong {
+  font-size: 1rem;
+  color: #0f172a;
+}
+
+/* Recent Modified List */
+.system-settings-page .settings-recent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.system-settings-page .settings-recent-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid #f1f5f9;
+  border-radius: 8px;
+  background: #f8fafc;
+  flex-wrap: wrap;
+}
+
+.system-settings-page .settings-recent-main strong {
+  display: block;
+  font-size: 0.84rem;
+  color: #0f172a;
+  text-transform: capitalize;
+}
+
+.system-settings-page .settings-recent-main span {
+  font-size: 0.76rem;
+  color: #64748b;
+}
+
+.system-settings-page .settings-recent-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.76rem;
+  color: #64748b;
+}
+
+.system-settings-page .settings-empty-note {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.9rem;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 0.84rem;
+}
+
+/* Backup Create Bar */
+.system-settings-page .settings-backup-create-bar {
+  display: flex;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.system-settings-page .settings-backup-create-bar input {
+  flex: 1 1 260px;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+
+.system-settings-page .settings-inline-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+/* Consistent Action Buttons */
+.system-settings-page .btn-primary-maroon {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  background: #7B0D1E;
+  color: #ffffff;
+  border: 1px solid #7B0D1E;
+  border-radius: 8px;
+  padding: 0.52rem 0.95rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.system-settings-page .btn-primary-maroon:hover:not(:disabled) {
+  background: #5A0915;
+}
+
+.system-settings-page .btn-secondary-outline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: #ffffff;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 0.48rem 0.85rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.system-settings-page .btn-secondary-outline:hover:not(:disabled) {
+  border-color: #7B0D1E;
+  color: #7B0D1E;
+}
+
+.system-settings-page .btn-danger-outline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: #ffffff;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  padding: 0.48rem 0.85rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.system-settings-page .btn-danger-outline:hover:not(:disabled) {
+  background: #fef2f2;
+  border-color: #ef4444;
+}
+
+.system-settings-page .btn-danger-solid {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: #b91c1c;
+  color: #ffffff;
+  border: 1px solid #b91c1c;
+  border-radius: 8px;
+  padding: 0.52rem 0.95rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.system-settings-page .btn-xs {
+  padding: 0.28rem 0.58rem;
+  font-size: 0.76rem;
+}
+
+.system-settings-page .btn-link-muted {
+  background: transparent;
+  border: none;
+  color: #64748b;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+/* Modal Backdrop for Sensitive Confirmation & Restricted Restore */
+.system-settings-page .settings-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: rgba(15, 23, 42, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.system-settings-page .settings-modal-box {
+  width: 100%;
+  max-width: 480px;
+  background: #ffffff;
+  border-radius: 12px;
+  border-top: 4px solid #7B0D1E;
+  padding: 1.4rem 1.5rem;
+  box-shadow: 0 20px 45px rgba(15, 23, 42, 0.22);
+}
+
+.system-settings-page .settings-modal-box h3 {
+  margin: 0 0 0.45rem;
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: #3D0610;
+}
+
+.system-settings-page .settings-modal-box p {
+  margin: 0 0 0.85rem;
+  font-size: 0.85rem;
+  color: #475569;
+  line-height: 1.55;
+}
+
+.system-settings-page .settings-confirm-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.system-settings-page .settings-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
+/* Responsive Breakpoints (Tablet & Mobile) */
+@media (max-width: 1120px) {
+  .system-settings-page .settings-overview-strip,
+  .system-settings-page .settings-mini-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .system-settings-page .settings-role-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .system-settings-page .settings-overview-strip,
+  .system-settings-page .settings-category-grid,
+  .system-settings-page .settings-form-grid,
+  .system-settings-page .settings-audience-grid,
+  .system-settings-page .settings-logo-grid,
+  .system-settings-page .settings-mini-stats {
+    grid-template-columns: 1fr;
+  }
+  .system-settings-page .settings-form-grid .span-2 {
+    grid-column: span 1;
+  }
+}
+
+
+/* ==========================================================================
+   FB-REFERENCE SETTINGS UI + POST APPROVALS REFERENCE TABLE DESIGN
+   ========================================================================== */
+
+/* Clean FB-style Settings Canvas & Card Rhythm */
+.system-settings-page .admin-fb-settings-workspace {
+  background-color: #f4f6fa;
+}
+
+.system-settings-page .settings-content-card {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+.system-settings-page .settings-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 1.35rem 1.5rem;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.035);
+}
+
+/* FB-Style Divided Toggle List (clean rows with subtle hairline dividers) */
+.system-settings-page .settings-toggle-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.system-settings-page .settings-toggle-row {
+  border: none;
+  border-bottom: 1px solid #f1f5f9;
+  border-radius: 0;
+  padding: 0.95rem 1.15rem;
+  transition: background-color 0.14s ease;
+}
+
+.system-settings-page .settings-toggle-row:last-child {
+  border-bottom: none;
+}
+
+.system-settings-page .settings-toggle-row:hover {
+  background-color: #f8fafc;
+}
+
+.system-settings-page .settings-toggle-row.highlight-row {
+  background-color: #fffafb;
+  border-bottom: 1px solid #fce7f3;
+}
+
+/* Post Approvals Reference KPI Summary Strip */
+.system-settings-page .wmsu-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.system-settings-page .wmsu-kpi-card {
+  text-align: left;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 1.1rem 1.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.system-settings-page .wmsu-kpi-card.is-accent {
+  border-color: #7B0D1E;
+  box-shadow: 0 3px 12px rgba(123, 13, 30, 0.08);
+}
+
+.system-settings-page .wmsu-kpi-card:hover {
+  transform: translateY(-2px);
+  border-color: #7B0D1E;
+  box-shadow: 0 8px 20px rgba(123, 13, 30, 0.09);
+}
+
+.system-settings-page .wmsu-kpi-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+}
+
+.system-settings-page .wmsu-kpi-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #64748b;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.system-settings-page .wmsu-kpi-value {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.2;
+}
+
+.system-settings-page .wmsu-kpi-value.text-emerald {
+  color: #059669;
+}
+
+.system-settings-page .wmsu-kpi-value.text-amber {
+  color: #b45309;
+}
+
+.system-settings-page .wmsu-kpi-sub {
+  font-size: 0.75rem;
+  color: #94a3b8;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.system-settings-page .wmsu-kpi-icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+.system-settings-page .wmsu-kpi-icon-box.tone-maroon {
+  background: #fff1f2;
+  color: #7B0D1E;
+}
+
+.system-settings-page .wmsu-kpi-icon-box.tone-emerald {
+  background: #ecfdf5;
+  color: #059669;
+}
+
+.system-settings-page .wmsu-kpi-icon-box.tone-amber {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.system-settings-page .wmsu-kpi-icon-box.tone-blue {
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.system-settings-page .wmsu-kpi-icon-box.tone-slate {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+/* Search Toolbar Card (Matches Post Approvals Filter Bar) */
+.system-settings-page .wmsu-search-toolbar-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 0.85rem 1.1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+  flex-wrap: wrap;
+}
+
+.system-settings-page .wmsu-search-toolbar-input {
+  position: relative;
+  flex: 1 1 280px;
+  display: flex;
+  align-items: center;
+}
+
+.system-settings-page .wmsu-search-toolbar-input > i {
+  position: absolute;
+  left: 0.9rem;
+  color: #94a3b8;
+  font-size: 0.86rem;
+  pointer-events: none;
+}
+
+.system-settings-page .wmsu-search-toolbar-input input {
+  width: 100%;
+  height: 40px;
+  padding: 0 2.2rem 0 2.45rem;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #0f172a;
+  font-size: 0.86rem;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.system-settings-page .wmsu-search-toolbar-input input:focus {
+  outline: none;
+  background: #ffffff;
+  border-color: #7B0D1E;
+  box-shadow: 0 0 0 3px rgba(123, 13, 30, 0.1);
+}
+
+.system-settings-page .wmsu-search-clear-btn {
+  position: absolute;
+  right: 0.65rem;
+  background: #e2e8f0;
+  border: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: #475569;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+}
+
+/* FB-Style Overview Category Grid */
+.system-settings-page .fb-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.system-settings-page .fb-overview-card {
+  text-align: left;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 1.05rem 1.2rem;
+  display: flex;
+  align-items: center;
+  gap: 0.95rem;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease, transform 0.14s ease;
+}
+
+.system-settings-page .fb-overview-card:hover {
+  border-color: #7B0D1E;
+  background: #fffdfd;
+  box-shadow: 0 6px 18px rgba(123, 13, 30, 0.08);
+  transform: translateY(-1px);
+}
+
+.system-settings-page .fb-overview-card-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #f0f2f5;
+  color: #334155;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.05rem;
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.system-settings-page .fb-overview-card:hover .fb-overview-card-icon {
+  background: #7B0D1E;
+  color: #ffffff;
+}
+
+.system-settings-page .fb-overview-card-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.system-settings-page .fb-overview-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.system-settings-page .fb-overview-card-top h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.system-settings-page .fb-overview-card-body p {
+  margin: 0.25rem 0 0.35rem;
+  font-size: 0.8rem;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+.system-settings-page .fb-overview-card-group {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #7B0D1E;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.system-settings-page .fb-overview-card-chevron {
+  color: #94a3b8;
+  font-size: 0.82rem;
+  flex-shrink: 0;
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.system-settings-page .fb-overview-card:hover .fb-overview-card-chevron {
+  color: #7B0D1E;
+  transform: translateX(2px);
+}
+
+/* ==========================================================================
+   POST APPROVALS REFERENCE TABLE CARD (SOLID MAROON HEADER + FOOTER PAGER)
+   Applies to SettingsTableCard AND all existing Settings tables
+   ========================================================================== */
+.system-settings-page .wmsu-ref-table-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.035);
+  overflow: hidden;
+}
+
+.system-settings-page .wmsu-ref-table-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  background: #ffffff;
+  flex-wrap: wrap;
+}
+
+.system-settings-page .wmsu-ref-table-title-group {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.system-settings-page .wmsu-ref-table-icon {
+  color: #7B0D1E;
+  font-size: 1rem;
+}
+
+.system-settings-page .wmsu-ref-table-title-group h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.system-settings-page .wmsu-ref-table-header-right {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.system-settings-page .wmsu-ref-count-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.28rem 0.75rem;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.system-settings-page .wmsu-ref-table-responsive {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.system-settings-page .wmsu-ref-table,
+.system-settings-page table.sy-table,
+.system-settings-page table.history-table,
+.system-settings-page table.taxonomy-table,
+.system-settings-page table.settings-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.825rem;
+}
+
+/* Solid WMSU Maroon Header Row Matching Screenshot */
+.system-settings-page .wmsu-ref-table thead tr,
+.system-settings-page table.sy-table thead tr,
+.system-settings-page table.history-table thead tr,
+.system-settings-page table.taxonomy-table thead tr,
+.system-settings-page table.settings-table thead tr {
+  background-color: #7B0D1E !important;
+}
+
+.system-settings-page .wmsu-ref-table thead th,
+.system-settings-page table.sy-table thead th,
+.system-settings-page table.history-table thead th,
+.system-settings-page table.taxonomy-table thead th,
+.system-settings-page table.settings-table thead th {
+  background-color: #7B0D1E !important;
+  color: #ffffff !important;
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.045em !important;
+  padding: 0.9rem 1.15rem !important;
+  border: none !important;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.system-settings-page .wmsu-ref-table tbody td,
+.system-settings-page table.sy-table tbody td,
+.system-settings-page table.history-table tbody td,
+.system-settings-page table.taxonomy-table tbody td,
+.system-settings-page table.settings-table tbody td {
+  padding: 0.9rem 1.15rem;
+  border-bottom: 1px solid #f1f5f9;
+  color: #1e293b;
+  vertical-align: middle;
+}
+
+.system-settings-page .wmsu-ref-table tbody tr:hover,
+.system-settings-page table.sy-table tbody tr:hover,
+.system-settings-page table.history-table tbody tr:hover,
+.system-settings-page table.taxonomy-table tbody tr:hover,
+.system-settings-page table.settings-table tbody tr:hover {
+  background-color: #f8fafc;
+}
+
+/* Centered Empty State (Matches "Review Queue Clear" in Screenshot) */
+.system-settings-page .wmsu-ref-empty-cell {
+  padding: 3.25rem 1.5rem !important;
+  text-align: center !important;
+  border-bottom: none !important;
+  background: #ffffff !important;
+}
+
+.system-settings-page .wmsu-ref-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+.system-settings-page .wmsu-ref-empty-badge {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  margin-bottom: 0.2rem;
+}
+
+.system-settings-page .wmsu-ref-empty-badge.tone-emerald {
+  background: #059669;
+  color: #ffffff;
+}
+
+.system-settings-page .wmsu-ref-empty-badge.tone-maroon {
+  background: #7B0D1E;
+  color: #ffffff;
+}
+
+.system-settings-page .wmsu-ref-empty-badge.tone-slate {
+  background: #64748b;
+  color: #ffffff;
+}
+
+.system-settings-page .wmsu-ref-empty-state h4 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.system-settings-page .wmsu-ref-empty-state p {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #64748b;
+  line-height: 1.5;
+}
+
+/* Table Footer with Showing X–Y of Z + Maroon Active Page */
+.system-settings-page .wmsu-ref-table-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 1.25rem;
+  border-top: 1px solid #f1f5f9;
+  background: #ffffff;
+  flex-wrap: wrap;
+}
+
+.system-settings-page .wmsu-ref-showing-text {
+  font-size: 0.82rem;
+  color: #64748b;
+}
+
+.system-settings-page .wmsu-ref-showing-text strong {
+  color: #0f172a;
+}
+
+.system-settings-page .wmsu-ref-pagination-wrap .pagination-container {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.system-settings-page .wmsu-ref-static-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.system-settings-page .wmsu-ref-static-pager button {
+  padding: 0.38rem 0.72rem;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #94a3b8;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: not-allowed;
+}
+
+.system-settings-page .wmsu-ref-page-num.active {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #7B0D1E;
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+@media (max-width: 1120px) {
+  .system-settings-page .wmsu-kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .system-settings-page .wmsu-kpi-strip,
+  .system-settings-page .fb-overview-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* ==========================================================================
+   WHITE FB-STYLE ADMIN SETTINGS RAIL (MATCHES USER/STAFF SETTINGS SIDEBAR)
+   & SIMPLIFIED ACADEMIC YEAR 2-TAB LAYOUT
+   ========================================================================== */
+.system-settings-page .admin-fb-light-layout {
+  display: flex;
+  align-items: stretch;
+  min-height: 100vh;
+  background-color: #f4f6fa;
+}
+
+.system-settings-page .admin-fb-light-rail {
+  width: 312px !important;
+  flex-shrink: 0;
+  height: 100vh !important;
+  position: sticky;
+  top: 0;
+  background: #ffffff !important;
+  border-right: 1px solid #e2e8f0 !important;
+  padding: 1.35rem 0.95rem 1.75rem !important;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  overflow-y: auto;
+  box-shadow: 2px 0 12px rgba(15, 23, 42, 0.03);
+}
+
+.system-settings-page .admin-fb-light-rail .fb-settings-nav-item {
+  color: #0f172a;
+}
+
+.system-settings-page .admin-fb-light-rail .fb-settings-nav-item.active {
+  background-color: #fff1f2 !important;
+}
+
+.system-settings-page .admin-fb-light-rail .fb-settings-nav-item.active .fb-settings-nav-label {
+  color: #7B0D1E !important;
+  font-weight: 700;
+}
+
+.system-settings-page .admin-fb-light-rail .fb-settings-nav-item.active .fb-settings-nav-sub {
+  color: #9f1239 !important;
+}
+
+.system-settings-page .admin-fb-light-rail .fb-settings-nav-item.active .fb-settings-nav-icon {
+  background-color: #7B0D1E !important;
+  color: #ffffff !important;
+}
+
+.system-settings-page .admin-fb-light-reset-box {
+  margin-top: auto;
+  padding-top: 0.85rem;
+  border-top: 1px solid #f1f5f9;
+}
+
+.system-settings-page .admin-fb-light-reset-box .btn-link-danger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid #fecaca;
+  background: #fff5f5;
+  color: #b91c1c;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.system-settings-page .admin-fb-light-reset-box .btn-link-danger:hover {
+  background: #fee2e2;
+  border-color: #f87171;
+}
+
+/* Simplified Academic Year 2-Tab Bar & Hero Card */
+.system-settings-page .sy-subtab-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.system-settings-page .sy-subtab-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 0.3rem;
+}
+
+.system-settings-page .sy-subtab-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.95rem;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 0.83rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.system-settings-page .sy-subtab-pill:hover {
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+.system-settings-page .sy-subtab-pill.active {
+  background: #7B0D1E;
+  color: #ffffff;
+}
+
+.system-settings-page .sy-active-hero-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  border-left: 4px solid #7B0D1E;
+}
+
+.system-settings-page .sy-active-hero-title {
+  margin: 0.25rem 0 0.3rem;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #3D0610;
+}
+
+.system-settings-page .sy-active-hero-meta {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #475569;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+@media (max-width: 960px) {
+  .system-settings-page .admin-fb-light-layout {
+    flex-direction: column;
+  }
+  .system-settings-page .admin-fb-light-rail {
+    width: 100% !important;
+    height: auto !important;
+    position: static;
+    border-right: none !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+  }
+}
+
+
+/* ==========================================================================
+   REVERTED WMSU CRIMSON ADMIN SIDEBAR (WITH USER-STYLE RETURN ARROW + HIGH CONTRAST)
+   & VISUAL POLISH FOR HEADINGS, ACTIVE SY CARD, PAGINATION, AND TURNOVER TAB
+   ========================================================================== */
+
+/* Revert Admin Section Page Title to WMSU Maroon (matching Post Approvals) */
+.system-settings-page .admin-fb-section-head h1 {
+  color: #7B0D1E !important;
+  font-weight: 800;
+}
+
+.system-settings-page .admin-crimson-settings-layout {
+  display: flex;
+  align-items: stretch;
+  min-height: 100vh;
+  background-color: #f4f6fa;
+}
+
+/* WMSU Crimson Left Settings Rail */
+.system-settings-page .admin-crimson-settings-rail {
+  width: 300px !important;
+  flex-shrink: 0;
+  height: 100vh !important;
+  position: sticky;
+  top: 0;
+  background: linear-gradient(180deg, #7B0D1E 0%, #5A0915 100%) !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.12) !important;
+  padding: 1.35rem 0.95rem 1.5rem !important;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+
+/* Return Arrow + Title Row (Same Location as User Settings) */
+.system-settings-page .admin-crimson-rail-header {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0 0.2rem;
+}
+
+.system-settings-page .admin-crimson-back-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.92rem;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, transform 0.14s ease;
+}
+
+.system-settings-page .admin-crimson-back-btn:hover {
+  background: rgba(255, 255, 255, 0.26);
+  transform: translateX(-2px);
+}
+
+.system-settings-page .admin-crimson-rail-title {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+/* Frosted Pill Search on Crimson Rail */
+.system-settings-page .admin-crimson-search input {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  color: #ffffff !important;
+}
+
+.system-settings-page .admin-crimson-search input::placeholder {
+  color: rgba(255, 255, 255, 0.72) !important;
+}
+
+.system-settings-page .admin-crimson-search input:focus {
+  background: rgba(255, 255, 255, 0.22) !important;
+  border-color: rgba(255, 255, 255, 0.5) !important;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.12) !important;
+}
+
+.system-settings-page .admin-crimson-search .fb-settings-search-icon {
+  color: rgba(255, 255, 255, 0.75) !important;
+}
+
+/* Admin Identity Card on Crimson Rail */
+.system-settings-page .admin-crimson-identity-card {
+  width: 100%;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  padding: 0.7rem 0.8rem;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.system-settings-page .admin-crimson-identity-card:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.system-settings-page .admin-crimson-identity-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  padding: 4px;
+}
+
+.system-settings-page .admin-crimson-identity-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.system-settings-page .admin-crimson-identity-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.system-settings-page .admin-crimson-identity-name {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.25;
+}
+
+.system-settings-page .admin-crimson-identity-sub {
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+/* Grouped Nav Items on Crimson Rail (Zero external .active class collisions!) */
+.system-settings-page .admin-crimson-nav-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.system-settings-page .admin-crimson-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.system-settings-page .admin-crimson-nav-group:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.system-settings-page .admin-crimson-group-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.62);
+  padding: 0 0.55rem 0.25rem;
+}
+
+.system-settings-page .admin-crimson-nav-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.52rem 0.6rem;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.15s ease;
+}
+
+.system-settings-page .admin-crimson-nav-item:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.system-settings-page .admin-crimson-nav-item.is-selected {
+  background: #ffffff !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+}
+
+.system-settings-page .admin-crimson-nav-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.86rem;
+  flex-shrink: 0;
+}
+
+.system-settings-page .admin-crimson-nav-item.is-selected .admin-crimson-nav-icon {
+  background: #7B0D1E !important;
+  color: #ffffff !important;
+}
+
+.system-settings-page .admin-crimson-nav-copy {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.system-settings-page .admin-crimson-nav-label {
+  font-size: 0.87rem;
+  font-weight: 600;
+  color: #ffffff;
+  line-height: 1.25;
+}
+
+.system-settings-page .admin-crimson-nav-item.is-selected .admin-crimson-nav-label {
+  color: #7B0D1E !important;
+  font-weight: 800;
+}
+
+.system-settings-page .admin-crimson-nav-sub {
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.72);
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.system-settings-page .admin-crimson-nav-item.is-selected .admin-crimson-nav-sub {
+  color: #64748b !important;
+}
+
+.system-settings-page .admin-crimson-empty-search {
+  padding: 1rem 0.5rem;
+  text-align: center;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.system-settings-page .admin-crimson-reset-box {
+  margin-top: auto;
+  padding-top: 0.8rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.system-settings-page .admin-crimson-reset-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.system-settings-page .admin-crimson-reset-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* Fix Image 2: Clean Active School Year Card (no awkward curved left border) */
+.system-settings-page .sy-active-hero-card {
+  border-left: 1px solid #f1c6cd !important;
+  border: 1px solid #f1c6cd !important;
+  background: linear-gradient(90deg, #fffafb 0%, #ffffff 100%) !important;
+}
+
+/* Fix Image 3: Single Clean Footer Pagination Bar (no duplicate Showing text or stray line) */
+.system-settings-page .wmsu-ref-pagination-full {
+  width: 100%;
+}
+
+.system-settings-page .wmsu-ref-pagination-full .pagination-container,
+.system-settings-page .wmsu-ref-pagination-full .pagination-bar {
+  width: 100%;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  border-top: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+
+/* Fix Image 4: Clean Annual Turnover wrapper without stray top divider */
+.system-settings-page .sy-turnover-clean-wrap {
+  width: 100%;
+}
+
+.system-settings-page .sy-turnover-clean-wrap .sy-turnover-section {
+  margin-top: 0 !important;
+  padding-top: 0 !important;
+  border-top: none !important;
+}
+
+@media (max-width: 960px) {
+  .system-settings-page .admin-crimson-settings-layout {
+    flex-direction: column;
+  }
+  .system-settings-page .admin-crimson-settings-rail {
+    width: 100% !important;
+    height: auto !important;
+    position: static;
+  }
+}
+
+
+/* ==========================================================================
+   FINAL POLISH: LOGO AVATAR, TABLE ALIGNMENT & DOUBLE-BORDER REMOVAL
+   ========================================================================== */
+.system-settings-page .admin-crimson-identity-avatar {
+  width: 40px;
+  height: 40px;
+  padding: 0 !important;
+  background: transparent !important;
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.system-settings-page .admin-crimson-identity-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
+}
+
+.system-settings-page .wmsu-ref-table tbody tr:last-child td {
+  border-bottom: none !important;
+}
+
+.system-settings-page .wmsu-ref-table-footer {
+  border-top: 1px solid #e2e8f0;
+  padding: 0.85rem 1.25rem;
+}
+
+.system-settings-page .admin-fb-section-head {
+  padding-bottom: 0.9rem;
+  margin-bottom: 1.15rem;
+}
+
+
+/* ==========================================================================
+   FIX TABLE FOOTER DOUBLE LINE (.admin-global-pagination) & TABLE POLISH
+   ========================================================================== */
+.system-settings-page .wmsu-ref-pagination-full .admin-global-pagination {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  border-top: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  width: 100%;
+}
+
+.system-settings-page .wmsu-ref-table-footer {
+  border-top: 1px solid #f1f5f9 !important;
+  padding: 0.9rem 1.25rem !important;
+  background: #ffffff;
+}
+
+.system-settings-page .wmsu-ref-table thead th:last-child,
+.system-settings-page .wmsu-ref-table tbody td:last-child {
+  padding-right: 1.35rem !important;
+}
+
+.system-settings-page .wmsu-ref-table thead th:first-child,
+.system-settings-page .wmsu-ref-table tbody td:first-child {
+  padding-left: 1.35rem !important;
+}
+
+/* Turnover inner tables wrapped cleanly to match Post Approvals reference */
+.system-settings-page .sy-turnover-root .table-responsive {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.035);
+}
+
+.system-settings-page .sy-turnover-root table.history-table tbody tr:last-child td {
+  border-bottom: none !important;
+}
+
+
+/* ==========================================================================
+   ANNUAL STAFF TURNOVER TAB BAR & TRANSITION LAUNCH CARD
+   ========================================================================== */
+.system-settings-page .sy-turnover-tab-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 0.35rem;
+  margin-bottom: 1.1rem;
+  overflow-x: auto;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.system-settings-page .sy-turnover-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 0.81rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.system-settings-page .sy-turnover-tab-btn:hover {
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+.system-settings-page .sy-turnover-tab-btn.is-active {
+  background: #7B0D1E;
+  color: #ffffff;
+}
+
+.system-settings-page .sy-transition-launch-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.system-settings-page .sy-transition-launch-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+  flex: 1 1 360px;
+  min-width: 0;
+}
+
+.system-settings-page .sy-transition-launch-copy h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #3D0610;
+}
+
+.system-settings-page .sy-transition-launch-copy p {
+  margin: 0;
+  font-size: 0.83rem;
+  color: #64748b;
+  line-height: 1.5;
+  max-width: 560px;
+}
+
+.system-settings-page .sy-transition-launch-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.system-settings-page .sy-transition-select {
+  height: 40px;
+  min-width: 230px;
+  padding: 0 0.85rem;
+  border-radius: 9px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+
+.system-settings-page .sy-transition-select:focus {
+  outline: none;
+  border-color: #7B0D1E;
+  box-shadow: 0 0 0 3px rgba(123, 13, 30, 0.1);
+}
+
+.system-settings-page .sy-transition-start-btn {
+  height: 40px;
+  padding: 0 1.1rem;
+  border-radius: 9px;
+  white-space: nowrap;
+}
+
+.system-settings-page .sy-transition-start-btn:disabled {
+  background: #e2e8f0;
+  border-color: #e2e8f0;
+  color: #94a3b8;
+  cursor: not-allowed;
 }

@@ -1,5 +1,5 @@
 const VALID_SEMESTERS = ['1st Semester', '2nd Semester', 'Summer'];
-const VALID_STATUSES = ['Upcoming', 'Active', 'Completed'];
+const VALID_STATUSES = ['Upcoming', 'Active', 'Completed', 'Archived'];
 
 let schemaEnsuredPromise = null;
 
@@ -47,7 +47,7 @@ async function ensureSchoolYearSchema(db) {
                 END IF;
                 ALTER TABLE academic_years
                     ADD CONSTRAINT chk_academic_year_status
-                    CHECK (status IN ('Upcoming', 'Active', 'Completed'));
+                    CHECK (status IN ('Upcoming', 'Active', 'Completed', 'Archived'));
             EXCEPTION WHEN duplicate_object THEN NULL;
             END $$
         `);
@@ -150,7 +150,8 @@ function normalizeSchoolYearStatus(rawStatus, isActive = false) {
     const lower = String(rawStatus || '').trim().toLowerCase();
     if (lower === 'active') return 'Active';
     if (lower === 'upcoming') return 'Upcoming';
-    if (lower === 'completed' || lower === 'archived' || lower === 'inactive') return 'Completed';
+    if (lower === 'archived') return 'Archived';
+    if (lower === 'completed' || lower === 'inactive') return 'Completed';
     return 'Upcoming';
 }
 

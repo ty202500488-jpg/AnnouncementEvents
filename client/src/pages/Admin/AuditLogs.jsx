@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import AdminLayout from '../../assets/components/AdminLayout'; // Adjust path if AdminLayout is in components
+import AdminAccountActions from '../../assets/components/AdminAccountActions';
 import Pagination from '../../assets/components/Pagination';
 import ConfirmationModal from '../../assets/components/ConfirmationModal';
 import '../styles/AuditLogs.css';
@@ -351,6 +352,7 @@ const AuditLogs = () => {
               <i className={`fa-solid ${isExporting ? 'fa-spinner fa-spin' : 'fa-file-csv'}`} aria-hidden="true"></i>
               <span>{isExporting ? 'Exporting...' : 'Export CSV'}</span>
             </button>
+            <AdminAccountActions showDivider />
           </div>
         </div>
 

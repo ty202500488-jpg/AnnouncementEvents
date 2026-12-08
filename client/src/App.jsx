@@ -48,10 +48,14 @@ import SystemSettings from './pages/Admin/SystemSettings.jsx';
 import AdminProfile from './pages/Admin/AdminProfile.jsx';
 import PageView from './pages/Common/PageView';
 import { ProtectedRoute, PublicOnlyRoute } from './assets/components/ProtectedRoute';
+import { SidebarProvider } from './context/SidebarContext';
+import { SystemConfigProvider } from './context/SystemConfigContext';
 
 function App() {
   return (
     <Router>
+      <SystemConfigProvider>
+      <SidebarProvider>
       <Routes>
         {/* Public Routes */}
         <Route path="/" element={<LandingPage />} />
@@ -158,6 +162,8 @@ function App() {
         {/* Fallback Catch-All Route */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </SidebarProvider>
+      </SystemConfigProvider>
     </Router>
   );
 }

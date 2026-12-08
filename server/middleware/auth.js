@@ -426,14 +426,26 @@ async function getAssignedActivePages(db, userId) {
         return [];
     }
     const res = await (db || pool).query(
-        `SELECT DISTINCT p.page_id, p.page_name, p.page_code, p.status
+        `SELECT DISTINCT p.page_id, p.page_name, p.page_code, p.status, p.management_status
          FROM pages p
          LEFT JOIN page_members pm
            ON p.page_id = pm.page_id
           AND pm.user_id = $1
           AND LOWER(pm.status) = 'active'
-         WHERE (p.created_by = $1 OR pm.user_id = $1)
+         WHERE (
+                pm.user_id = $1
+                OR (
+                    p.created_by = $1
+                    AND NOT EXISTS (
+                        SELECT 1 FROM page_members pm_end
+                        WHERE pm_end.page_id = p.page_id
+                          AND pm_end.user_id = $1
+                          AND LOWER(pm_end.status) != 'active'
+                    )
+                )
+           )
            AND LOWER(COALESCE(p.status, 'pending')) IN ('approved', 'active')
+           AND LOWER(COALESCE(p.management_status, 'active')) NOT IN ('vacant', 'suspended', 'archived')
          ORDER BY p.page_id DESC`,
         [Number(userId)]
     );
@@ -442,8 +454,8 @@ async function getAssignedActivePages(db, userId) {
 
 /**
  * Verify whether an authenticated user (Admin or assigned Staff) has permission to manage a specific pageId.
- * For non-Admin staff, requires active page assignment (page_members or created_by) and, by default,
- * an approved/active page status.
+ * For non-Admin staff, requires active page assignment (page_members or unrevoked created_by),
+ * an approved/active page status, and non-Vacant management_status.
  */
 async function canManagePage(db, user, pageId, options = {}) {
     if (!user || !pageId || !Number.isInteger(Number(pageId)) || Number(pageId) <= 0) {
@@ -459,15 +471,27 @@ async function canManagePage(db, user, pageId, options = {}) {
 
     const requireApproved = options.requireApproved !== false;
     const check = await (db || pool).query(
-        `SELECT p.page_id, p.status
+        `SELECT p.page_id, p.status, p.management_status
          FROM pages p
          LEFT JOIN page_members pm
            ON p.page_id = pm.page_id
           AND pm.user_id = $2
           AND LOWER(pm.status) = 'active'
          WHERE p.page_id = $1
-           AND (p.created_by = $2 OR pm.user_id = $2)
+           AND (
+                pm.user_id = $2
+                OR (
+                    p.created_by = $2
+                    AND NOT EXISTS (
+                        SELECT 1 FROM page_members pm_end
+                        WHERE pm_end.page_id = p.page_id
+                          AND pm_end.user_id = $2
+                          AND LOWER(pm_end.status) != 'active'
+                    )
+                )
+           )
            ${requireApproved ? "AND LOWER(COALESCE(p.status, 'pending')) IN ('approved', 'active')" : ''}
+           AND LOWER(COALESCE(p.management_status, 'active')) NOT IN ('vacant', 'suspended', 'archived')
          LIMIT 1`,
         [Number(pageId), Number(user.user_id)]
     );

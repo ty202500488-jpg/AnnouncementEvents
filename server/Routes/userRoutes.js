@@ -33,6 +33,7 @@ const {
     ensureAttendanceSchema,
     mapMyEventRowWithAttendance
 } = require('../utils/attendanceHelper');
+const { getAllSettings } = require('../utils/systemSettingsService');
 
 ensureSecuritySchema(pool).catch((err) => {
     console.warn('Warning: failed to ensure security schema:', err.message);
@@ -313,17 +314,33 @@ router.post('/', registerLimiter, async (req, res) => {
             return res.status(400).json({ message: 'You must accept the Terms and Conditions.' });
         }
 
+        const sysSettings = await getAllSettings(pool);
+        if (sysSettings.registration_open === false) {
+            return res.status(403).json({
+                code: 'REGISTRATION_CLOSED',
+                message: 'Student registration is currently closed by the Administrator.'
+            });
+        }
+
         const normalizedEmail = email.trim().toLowerCase();
-        if (!/^[^\s@]+@wmsu\.edu\.ph$/.test(normalizedEmail)) {
-            return res.status(400).json({ message: 'Use a valid @wmsu.edu.ph email address.' });
+        const domain = String(sysSettings.permitted_email_domain || 'wmsu.edu.ph').trim().toLowerCase().replace(/^@/, '');
+        if (sysSettings.require_wmsu_email !== false) {
+            const escapedDomain = domain.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const domainRegex = new RegExp(`^[^\\s@]+@${escapedDomain}$`);
+            if (!domainRegex.test(normalizedEmail)) {
+                return res.status(400).json({ message: `Use a valid @${domain} email address.` });
+            }
+        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+            return res.status(400).json({ message: 'Please enter a valid email address.' });
         }
 
         if (password !== confirm_password) {
             return res.status(400).json({ message: 'Passwords do not match.' });
         }
 
-        if (password.length < 8) {
-            return res.status(400).json({ message: 'Password must be at least 8 characters long.' });
+        const minPwdLen = Math.max(8, Number(sysSettings.min_password_length) || 8);
+        if (password.length < minPwdLen) {
+            return res.status(400).json({ message: `Password must be at least ${minPwdLen} characters long.` });
         }
 
         await client.query('BEGIN');
@@ -1420,18 +1437,22 @@ router.post('/login', loginLimiter, async (req, res) => {
         }
 
         // Verify password FIRST before disclosing account status or verification state
+        const sysSettings = await getAllSettings(pool);
+        const maxAttempts = Math.max(3, Math.min(20, Number(sysSettings.max_login_attempts) || 5));
+        const lockoutMinutes = Math.max(1, Math.min(240, Number(sysSettings.lockout_duration_minutes) || 15));
+
         const passwordMatch = await bcrypt.compare(password, user.password_hash);
         if (!passwordMatch) {
             const lockoutExpired = Boolean(user.locked_until && new Date(user.locked_until) <= new Date());
             const priorFailed = lockoutExpired ? 0 : Number(user.failed_login_attempts || 0);
             const nextFailed = priorFailed + 1;
-            const shouldLock = nextFailed >= 5;
+            const shouldLock = nextFailed >= maxAttempts;
             await pool.query(
                 `UPDATE users
                  SET failed_login_attempts = $1,
-                     locked_until = CASE WHEN $2::boolean THEN NOW() + INTERVAL '15 minutes' ELSE NULL END
+                     locked_until = CASE WHEN $2::boolean THEN NOW() + ($4::int * INTERVAL '1 minute') ELSE NULL END
                  WHERE user_id = $3`,
-                [nextFailed, shouldLock, user.user_id]
+                [nextFailed, shouldLock, user.user_id, lockoutMinutes]
             );
 
             await logAudit(req, {
@@ -1443,12 +1464,12 @@ router.post('/login', loginLimiter, async (req, res) => {
                 targetId: user.user_id,
                 outcome: 'FAILURE',
                 isSecurityEvent: true,
-                details: { email: trimmedEmail, reason: 'Incorrect password', failedAttempts: nextFailed }
+                details: { email: trimmedEmail, reason: 'Incorrect password', failedAttempts: nextFailed, maxAttempts }
             });
             if (shouldLock) {
                 return res.status(429).json({
                     code: 'ACCOUNT_LOCKED',
-                    message: 'Too many failed login attempts. Your account has been temporarily locked for 15 minutes.'
+                    message: `Too many failed login attempts. Your account has been temporarily locked for ${lockoutMinutes} minutes.`
                 });
             }
             return res.status(401).json({ message: 'Invalid email or password.' });
@@ -1541,11 +1562,24 @@ router.post('/login', loginLimiter, async (req, res) => {
         resetLoginRateLimitForRequest(req);
 
         const tokenVersion = Number(user.token_version || 1);
+        const sessionMinutes = Math.max(5, Math.min(480, Number(sysSettings.session_timeout_minutes) || 30));
         const token = jwt.sign(
             { userId: user.user_id, roleId: user.role_id, role: user.role_name, tokenVersion },
             JWT_SECRET,
-            { expiresIn: '8h' }
+            { expiresIn: `${sessionMinutes}m` }
         );
+
+        // Track active session in user_sessions (non-blocking)
+        const sessionTokenHash = crypto.createHash('sha256').update(token).digest('hex');
+        const sessionExpiresAt = new Date(Date.now() + sessionMinutes * 60 * 1000);
+        const clientIp = req.ip || req.headers?.['x-forwarded-for'] || '127.0.0.1';
+        const clientUa = String(req.headers?.['user-agent'] || '').slice(0, 300);
+        await pool.query(
+            `INSERT INTO user_sessions (user_id, token_hash, ip_address, user_agent, expires_at)
+             VALUES ($1, $2, $3, $4, $5)
+             ON CONFLICT (token_hash) DO NOTHING`,
+            [user.user_id, sessionTokenHash, clientIp, clientUa, sessionExpiresAt]
+        ).catch(() => {});
 
         delete user.password_hash;
         delete user.failed_login_attempts;
@@ -1732,6 +1766,11 @@ router.post('/logout', async (req, res) => {
 
         if (req.authToken) {
             await revokeToken(req.authToken, authUser.user_id, pool);
+            const logoutTokenHash = crypto.createHash('sha256').update(String(req.authToken)).digest('hex');
+            await pool.query(
+                `UPDATE user_sessions SET revoked_at = NOW(), revoked_by = $1 WHERE token_hash = $2 AND revoked_at IS NULL`,
+                [authUser.user_id, logoutTokenHash]
+            ).catch(() => {});
         }
 
         await pool.query(
@@ -1770,8 +1809,10 @@ router.post('/change-password', loginLimiter, async (req, res) => {
         if (confirmPassword !== undefined && newPassword !== confirmPassword) {
             return res.status(400).json({ message: 'New password and confirmation do not match.' });
         }
-        if (String(newPassword).length < 8) {
-            return res.status(400).json({ message: 'New password must be at least 8 characters long.' });
+        const pwdSettings = await getAllSettings(pool);
+        const minPwdLen = Math.max(8, Number(pwdSettings.min_password_length) || 8);
+        if (String(newPassword).length < minPwdLen) {
+            return res.status(400).json({ message: `New password must be at least ${minPwdLen} characters long.` });
         }
 
         const userRes = await pool.query(
@@ -2405,8 +2446,7 @@ const handleDashboardData = async (req, res) => {
                    SELECT 1 FROM user_hidden_posts uhp
                    WHERE uhp.user_id = $1 AND uhp.post_id = p.post_id
                ))
-             ORDER BY p.is_pinned DESC,
-                      (CASE WHEN $1::int IS NOT NULL AND pf.follow_id IS NOT NULL THEN 1 ELSE 0 END) DESC,
+             ORDER BY (CASE WHEN $1::int IS NOT NULL AND pf.follow_id IS NOT NULL THEN 1 ELSE 0 END) DESC,
                       p.created_at DESC`,
             [userId]
         );
@@ -2438,6 +2478,7 @@ const handleDashboardData = async (req, res) => {
                     p.is_university_wide AS is_university,
                     p.audience,
                     p.expires_at,
+                    p.is_pinned,
                     p.status,
                     p.created_at,
                     ed.event_date,
@@ -2504,8 +2545,7 @@ const handleDashboardData = async (req, res) => {
                    WHERE uhp.user_id = $1 AND uhp.post_id = p.post_id
                ))
              GROUP BY p.post_id, ed.post_id, pg.page_id, d.department_id, o.organization_id, pc.category_id, pf.follow_id
-             ORDER BY p.is_pinned DESC,
-                      (CASE WHEN $1::int IS NOT NULL AND pf.follow_id IS NOT NULL THEN 1 ELSE 0 END) DESC,
+             ORDER BY (CASE WHEN $1::int IS NOT NULL AND pf.follow_id IS NOT NULL THEN 1 ELSE 0 END) DESC,
                       p.created_at DESC`,
             [userId]
         );
@@ -2618,6 +2658,7 @@ router.get('/events-data', async (req, res) => {
                     p.is_university_wide AS is_university,
                     p.audience,
                     p.expires_at,
+                    p.is_pinned,
                     p.status,
                     p.created_at,
                     ed.event_date,
@@ -2797,6 +2838,14 @@ router.post('/events/:id/register', async (req, res) => {
     try {
         const authUser = await authenticateUser(req, res);
         if (!authUser) return;
+
+        const regSettings = await getAllSettings(pool);
+        if (regSettings.enable_event_registration_default === false && String(authUser.role_name || '').toLowerCase() !== 'admin') {
+            return res.status(403).json({
+                code: 'EVENT_REGISTRATION_DISABLED',
+                message: 'Event registration is currently disabled by the Administrator.'
+            });
+        }
         if (!(await assertNoIdorOnUserScope(req, res, authUser))) return;
         const userId = authUser.user_id;
 

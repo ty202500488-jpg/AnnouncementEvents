@@ -220,7 +220,7 @@ export default function AdminProfile() {
   else if (activeTab === 'events') filteredPosts = eventsList;
 
   return (
-    <AdminLayout fullBleed>
+    <AdminLayout fullBleed showFloatingAccountActions>
       <div className="pageview-wrapper" style={{ height: '100%', overflowY: 'auto' }}>
         {saveMessage && (
           <div

@@ -4,7 +4,7 @@ import '../../styles/PageView.css';
 import '../../styles/StudentDashboard.css';
 import StaffDashboardLayout from '../../../assets/components/StaffDashboardLayout';
 import MyPageDashboardLayout from '../../../assets/components/MyPageDashboardLayout';
-import { PortalNavbar, PortalMobileBottomNav, PortalToast, PortalFeedPostCard, PostOwnerActionMenu, EventDetailsModal, buildPortalProfileMenuItems, EventPostActionBar, getInitials, getPostApprovalState } from '../../../assets/components/PortalShellElements';
+import { PortalNavbar, PortalMobileBottomNav, PortalToast, PortalFeedPostCard, PostOwnerActionMenu, PinReplaceConfirmModal, EventDetailsModal, buildPortalProfileMenuItems, EventPostActionBar, getInitials, getPostApprovalState, isPostPinEligible, sortPostsWithPinnedFirst, pinPagePostRequest, unpinPagePostRequest } from '../../../assets/components/PortalShellElements';
 import EventRegistrationsManagerModal from '../../../assets/components/EventRegistrationsManagerModal';
 import PostComposerModal from '../../../assets/components/PostComposerModal';
 import { formatPostTimestamp } from '../../../utils/dateUtils';
@@ -49,6 +49,8 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
 
   // Post Delete & Create State
   const [deletingPost, setDeletingPost] = useState(null);
+  const [pinLoadingId, setPinLoadingId] = useState(null);
+  const [pendingPinTarget, setPendingPinTarget] = useState(null);
   const [viewingRegistrationsEvent, setViewingRegistrationsEvent] = useState(null);
   const [selectedEventModal, setSelectedEventModal] = useState(null);
   const [isCreatingPost, setIsCreatingPost] = useState(false);
@@ -189,15 +191,10 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
       });
       if (res.ok) {
         const postData = await res.json();
-        const announcements = (postData.announcements || []).map((a) => ({ ...a, type: 'Announcement' }));
-        const events = (postData.events || []).map((e) => ({ ...e, type: 'Event' }));
+        const announcements = (postData.announcements || []).map((a) => ({ ...a, type: 'Announcement', post_type: 'announcement' }));
+        const events = (postData.events || []).map((e) => ({ ...e, type: 'Event', post_type: 'event' }));
         const postList = Array.isArray(postData) ? postData : [...announcements, ...events];
-        const sorted = postList.sort(
-          (a, b) =>
-            new Date(b.created_at || b.date || b.eventDate || b.event_date) -
-            new Date(a.created_at || a.date || a.eventDate || a.event_date)
-        );
-        setPosts(sorted);
+        setPosts(sortPostsWithPinnedFirst(postList));
       } else {
         setPosts([]);
       }
@@ -245,6 +242,78 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
       setIsEditingPage(false);
     } finally {
       setSubmittingPage(false);
+    }
+  };
+
+  const currentPinnedPost = posts.find((p) => Boolean(p.is_pinned)) || null;
+
+  const executePinPost = async (item) => {
+    if (!pageData?.pageId || !item) return;
+    const isEventPost = item.type === 'Event' || Boolean(item.event_id || item.event_title);
+    const targetId = isEventPost ? (item.event_id || item.id || item.post_id) : (item.announcement_id || item.id || item.post_id);
+    setPinLoadingId(targetId);
+    try {
+      const res = await pinPagePostRequest(pageData.pageId, targetId, isEventPost ? 'event' : 'announcement');
+      if (res.ok) {
+        setPosts((prev) =>
+          sortPostsWithPinnedFirst(
+            prev.map((p) => {
+              const pId = p.id || p.post_id || p.event_id || p.announcement_id;
+              return { ...p, is_pinned: Number(pId) === Number(targetId) };
+            })
+          )
+        );
+        showToast(
+          res.replacedPrevious ? 'Pinned Post Replaced' : 'Post Pinned',
+          res.message || 'Post pinned to your page profile.',
+          'success'
+        );
+      } else {
+        showToast('Pin Failed', res.message || 'Unable to pin this post.', 'error');
+      }
+    } catch {
+      showToast('Network Error', 'Network error while pinning post.', 'error');
+    } finally {
+      setPinLoadingId(null);
+      setPendingPinTarget(null);
+      setActiveMenuId(null);
+    }
+  };
+
+  const handleRequestPinPost = (item) => {
+    setActiveMenuId(null);
+    const targetId = item.id || item.post_id || item.event_id || item.announcement_id;
+    const currentId = currentPinnedPost
+      ? (currentPinnedPost.id || currentPinnedPost.post_id || currentPinnedPost.event_id || currentPinnedPost.announcement_id)
+      : null;
+    if (currentPinnedPost && Number(currentId) !== Number(targetId)) {
+      setPendingPinTarget(item);
+      return;
+    }
+    executePinPost(item);
+  };
+
+  const handleUnpinPost = async (item) => {
+    if (!pageData?.pageId || !item) return;
+    const targetId = item.id || item.post_id || item.event_id || item.announcement_id;
+    setPinLoadingId(targetId);
+    setActiveMenuId(null);
+    try {
+      const res = await unpinPagePostRequest(pageData.pageId, targetId);
+      if (res.ok) {
+        setPosts((prev) =>
+          sortPostsWithPinnedFirst(
+            prev.map((p) => ({ ...p, is_pinned: false }))
+          )
+        );
+        showToast('Post Unpinned', res.message || 'Post unpinned from your page profile.', 'success');
+      } else {
+        showToast('Unpin Failed', res.message || 'Unable to unpin this post.', 'error');
+      }
+    } catch {
+      showToast('Network Error', 'Network error while unpinning post.', 'error');
+    } finally {
+      setPinLoadingId(null);
     }
   };
 
@@ -744,11 +813,17 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
                     fallbackCode={avatarFallback}
                     onOpenEventDetails={isEvent ? () => setSelectedEventModal(item) : null}
                     showApprovalNotice={true}
+                    showPinnedBadge={true}
                     headerRightExtra={
                       !fromStaffDashboard ? (
                         <PostOwnerActionMenu
                           isOpen={activeMenuId === postId}
                           onToggle={() => setActiveMenuId((prev) => (prev === postId ? null : postId))}
+                          canPin={isPostPinEligible(item)}
+                          isPinned={Boolean(item.is_pinned)}
+                          pinLoading={pinLoadingId === postId}
+                          onPin={() => handleRequestPinPost(item)}
+                          onUnpin={() => handleUnpinPost(item)}
                           onEdit={() => handleOpenEditPost(item)}
                           onDelete={() => {
                             setDeletingPost(item);
@@ -995,6 +1070,16 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
           }}
         />
       )}
+
+      {/* Replace Pinned Post Confirmation Modal */}
+      <PinReplaceConfirmModal
+        isOpen={Boolean(pendingPinTarget)}
+        currentPinnedPost={currentPinnedPost}
+        targetPost={pendingPinTarget}
+        loading={Boolean(pinLoadingId)}
+        onConfirm={() => executePinPost(pendingPinTarget)}
+        onCancel={() => setPendingPinTarget(null)}
+      />
 
       {/* Delete Confirmation Modal */}
       {deletingPost && (

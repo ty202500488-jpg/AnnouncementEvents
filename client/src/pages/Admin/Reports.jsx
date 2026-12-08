@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import AdminLayout from '../../assets/components/AdminLayout';
+import AdminAccountActions from '../../assets/components/AdminAccountActions';
 import Pagination from '../../assets/components/Pagination';
 import '../styles/Reports.css';
 
@@ -528,28 +529,31 @@ const Reports = () => {
             </h1>
           </div>
 
-          {activeReportView && (
-            <div className="header-meta-group" style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="reports-csv-btn"
-                onClick={() => window.print()}
-              >
-                <i className="fa-solid fa-print" aria-hidden="true"></i>
-                <span>Print Report</span>
-              </button>
-              <button
-                type="button"
-                className="reports-open-btn"
-                style={{ flex: 'none' }}
-                onClick={() => handleExportCSV(activeReportView)}
-                disabled={exporting || loading}
-              >
-                <i className={`fa-solid ${exporting ? 'fa-spinner fa-spin' : 'fa-file-csv'}`} aria-hidden="true"></i>
-                <span>{exporting ? 'Exporting...' : 'Export CSV'}</span>
-              </button>
-            </div>
-          )}
+          <div className="header-meta-group" style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+            {activeReportView && (
+              <>
+                <button
+                  type="button"
+                  className="reports-csv-btn"
+                  onClick={() => window.print()}
+                >
+                  <i className="fa-solid fa-print" aria-hidden="true"></i>
+                  <span>Print Report</span>
+                </button>
+                <button
+                  type="button"
+                  className="reports-open-btn"
+                  style={{ flex: 'none' }}
+                  onClick={() => handleExportCSV(activeReportView)}
+                  disabled={exporting || loading}
+                >
+                  <i className={`fa-solid ${exporting ? 'fa-spinner fa-spin' : 'fa-file-csv'}`} aria-hidden="true"></i>
+                  <span>{exporting ? 'Exporting...' : 'Export CSV'}</span>
+                </button>
+              </>
+            )}
+            <AdminAccountActions showDivider={Boolean(activeReportView)} />
+          </div>
         </header>
 
         {/* ==================== B. REPORTS HUB GRID (WHEN NO REPORT IS OPEN) ==================== */}

@@ -5,7 +5,7 @@ import '../styles/StudentDashboard.css';
 import AdminLayout from '../../assets/components/AdminLayout';
 import DashboardLayout from '../../assets/components/DashboardLayout';
 import StaffDashboardLayout from '../../assets/components/StaffDashboardLayout';
-import { PortalNavbar, PortalMobileBottomNav, PortalFeedPostCard, buildPortalProfileMenuItems, EventPostActionBar, EventDetailsModal, getInitials, applyEventRegistrationUpdate } from '../../assets/components/PortalShellElements';
+import { PortalNavbar, PortalMobileBottomNav, PortalFeedPostCard, PostOwnerActionMenu, PinReplaceConfirmModal, buildPortalProfileMenuItems, EventPostActionBar, EventDetailsModal, getInitials, applyEventRegistrationUpdate, isPostPinEligible, sortPostsWithPinnedFirst, pinPagePostRequest, unpinPagePostRequest } from '../../assets/components/PortalShellElements';
 import EventRegistrationModal from '../../assets/components/EventRegistrationModal';
 import EventRegistrationsManagerModal from '../../assets/components/EventRegistrationsManagerModal';
 import { formatPostTimestamp } from '../../utils/dateUtils';
@@ -36,6 +36,8 @@ export default function PageView({ role = 'guest' }) {
   const [removePostImage, setRemovePostImage] = useState(false);
   const [submittingPost, setSubmittingPost] = useState(false);
   const [deletingPost, setDeletingPost] = useState(null);
+  const [pinLoadingId, setPinLoadingId] = useState(null);
+  const [pendingPinTarget, setPendingPinTarget] = useState(null);
 
   const token = localStorage.getItem('token');
   const [verifiedUser, setVerifiedUser] = useState(() => {
@@ -289,7 +291,7 @@ export default function PageView({ role = 'guest' }) {
       const postsData = await postsRes.json();
 
       if (postsRes.ok && postsData.posts) {
-        setPosts(postsData.posts);
+        setPosts(sortPostsWithPinnedFirst(postsData.posts));
       }
     } catch (err) {
       console.error('Failed to load page view:', err);
@@ -345,6 +347,70 @@ export default function PageView({ role = 'guest' }) {
       showToast('Network error updating follow state.');
     } finally {
       setIsSubmittingFollow(false);
+    }
+  };
+
+  const currentPinnedPost = posts.find((p) => Boolean(p.is_pinned)) || null;
+
+  const executePinPost = async (item) => {
+    if (!page?.page_id || !item) return;
+    const targetId = item.id || item.post_id;
+    setPinLoadingId(targetId);
+    try {
+      const res = await pinPagePostRequest(page.page_id, targetId, item.post_type);
+      if (res.ok) {
+        setPosts((prev) =>
+          sortPostsWithPinnedFirst(
+            prev.map((p) => {
+              const pId = p.id || p.post_id;
+              return { ...p, is_pinned: Number(pId) === Number(targetId) };
+            })
+          )
+        );
+        showToast(res.message || 'Post pinned to page profile.');
+      } else {
+        showToast(res.message || 'Failed to pin post.');
+      }
+    } catch {
+      showToast('Network error while pinning post.');
+    } finally {
+      setPinLoadingId(null);
+      setPendingPinTarget(null);
+      setActiveMenuId(null);
+    }
+  };
+
+  const handleRequestPinPost = (item) => {
+    setActiveMenuId(null);
+    const targetId = item.id || item.post_id;
+    if (currentPinnedPost && Number(currentPinnedPost.id || currentPinnedPost.post_id) !== Number(targetId)) {
+      setPendingPinTarget(item);
+      return;
+    }
+    executePinPost(item);
+  };
+
+  const handleUnpinPost = async (item) => {
+    if (!page?.page_id || !item) return;
+    const targetId = item.id || item.post_id;
+    setPinLoadingId(targetId);
+    setActiveMenuId(null);
+    try {
+      const res = await unpinPagePostRequest(page.page_id, targetId);
+      if (res.ok) {
+        setPosts((prev) =>
+          sortPostsWithPinnedFirst(
+            prev.map((p) => ({ ...p, is_pinned: false }))
+          )
+        );
+        showToast(res.message || 'Post unpinned from page profile.');
+      } else {
+        showToast(res.message || 'Failed to unpin post.');
+      }
+    } catch {
+      showToast('Network error while unpinning post.');
+    } finally {
+      setPinLoadingId(null);
     }
   };
 
@@ -522,7 +588,7 @@ export default function PageView({ role = 'guest' }) {
     effectiveShellRole === 'admin';
   const wrapWithPortalShell = (content) => {
     if (effectiveShellRole === 'admin') {
-      return <AdminLayout fullBleed>{content}</AdminLayout>;
+      return <AdminLayout fullBleed showFloatingAccountActions>{content}</AdminLayout>;
     }
     if (effectiveShellRole === 'staff') {
       return <StaffDashboardLayout activePage="" hideRightSidebar>{content}</StaffDashboardLayout>;
@@ -871,16 +937,37 @@ export default function PageView({ role = 'guest' }) {
                 const isEvent = item.post_type === 'event';
                 const isRegistered = !!item.is_registered;
                 const currentRegistered = item.registered_count || 0;
+                const postId = item.id || item.post_id || idx;
+                const canManageThisPage = Boolean(token && (page.is_owner || isAdmin));
 
                 return (
                   <PortalFeedPostCard
-                    key={item.id || item.post_id || idx}
+                    key={postId}
                     item={item}
                     isEvent={isEvent}
                     deptName={page.page_name}
                     avatarUrl={page.avatar_url || null}
                     fallbackCode={pageAvatarText}
+                    showPinnedBadge={true}
                     onOpenEventDetails={isEvent ? () => setSelectedEventModal(item) : null}
+                    headerRightExtra={
+                      canManageThisPage ? (
+                        <PostOwnerActionMenu
+                          isOpen={activeMenuId === postId}
+                          onToggle={() => setActiveMenuId((prev) => (prev === postId ? null : postId))}
+                          canPin={isPostPinEligible(item)}
+                          isPinned={Boolean(item.is_pinned)}
+                          pinLoading={pinLoadingId === postId}
+                          onPin={() => handleRequestPinPost(item)}
+                          onUnpin={() => handleUnpinPost(item)}
+                          onEdit={() => handleOpenEditPost(item)}
+                          onDelete={() => {
+                            setDeletingPost(item);
+                            setActiveMenuId(null);
+                          }}
+                        />
+                      ) : null
+                    }
                     actionBar={
                       isEvent ? (
                         <EventPostActionBar
@@ -1219,6 +1306,16 @@ export default function PageView({ role = 'guest' }) {
           }}
         />
       )}
+
+      {/* REPLACE PINNED POST CONFIRMATION MODAL */}
+      <PinReplaceConfirmModal
+        isOpen={Boolean(pendingPinTarget)}
+        currentPinnedPost={currentPinnedPost}
+        targetPost={pendingPinTarget}
+        loading={Boolean(pinLoadingId)}
+        onConfirm={() => executePinPost(pendingPinTarget)}
+        onCancel={() => setPendingPinTarget(null)}
+      />
 
       {/* 4. TOAST NOTIFICATION */}
       {toastMessage && (

@@ -6,16 +6,17 @@ import useSessionGuard from './useSessionGuard';
 import { performSecureLogout } from './ProtectedRoute';
 import UniversityWideSpotlight from './UniversityWideSpotlight';
 import { usePortalSearch } from '../../utils/usePortalSearch';
+import { useSidebar } from '../../context/SidebarContext';
+import { PortalSidebar, SIDEBAR_MEGAPHONE_ICON } from './CollapsibleSidebarPrimitives';
 import {
   PortalNavbar,
-  PortalSidebarBrand,
   PortalMobileBottomNav,
   DepartmentPagesSidebarList,
   buildPortalProfileMenuItems,
   getInitials,
 } from './PortalShellElements';
 
-export default function MyPageDashboardLayout({ children, activeTab, onTabChange, onSwitchToStaffDashboard, onCreatePost = null, hideRightSidebar = false }) {
+export default function MyPageDashboardLayout({ children, activeTab, onTabChange, onSwitchToStaffDashboard, onCreatePost = null, hideRightSidebar = false, hideLeftSidebar = false }) {
   const navigate = useNavigate();
   useSessionGuard();
 
@@ -28,8 +29,13 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
   const [departments, setDepartments] = useState([]);
   const [loadingDepts, setLoadingDepts] = useState(true);
 
-  // MOBILE MENU STATE
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  // SHARED SIDEBAR STATE
+  const {
+    isCollapsed,
+    isMobileOpen: isMobileMenuOpen,
+    toggleMobile,
+    closeMobile,
+  } = useSidebar();
 
   // SEARCH BAR STATE & LOGIC
   const {
@@ -272,51 +278,6 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
     }
   };
 
-  const handleNavigation = (tab) => {
-    setIsMobileMenuOpen(false);
-    if (onTabChange) {
-      onTabChange(tab);
-    }
-    
-    switch (tab) {
-      case 'overview':
-        navigate('/staff/mypage/dashboard');
-        break;
-      case 'profile':
-        navigate('/staff/mypage/profile');
-        break;
-      case 'notifications':
-        navigate('/staff/mypage/notifications');
-        break;
-      case 'announcements':
-        navigate('/staff/mypage/announcements');
-        break;
-      case 'events':
-        navigate('/staff/mypage/events');
-        break;
-      case 'registrations':
-        navigate('/staff/mypage/registrations');
-        break;
-      case 'attendance':
-        navigate('/staff/mypage/attendance');
-        break;
-      case 'activities':
-        navigate('/staff/mypage/activities');
-        break;
-      case 'reports':
-        navigate('/staff/mypage/reports');
-        break;
-      case 'following':
-        navigate('/staff/mypage/following');
-        break;
-      case 'settings':
-        navigate('/staff/mypage/settings');
-        break;
-      default:
-        break;
-    }
-  };
-
   const handleLogout = async () => {
     await performSecureLogout();
     window.location.href = '/auth';
@@ -336,10 +297,36 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
     },
   });
 
+  const myPageSidebarSections = [
+    {
+      title: 'Main',
+      items: [
+        { id: 'overview', label: 'Home', to: '/staff/mypage/dashboard', icon: 'fa-solid fa-house', isActive: activeTab === 'overview', onClick: () => onTabChange?.('overview') },
+        { id: 'announcements', label: 'Announcements', to: '/staff/mypage/announcements', customIcon: SIDEBAR_MEGAPHONE_ICON, isActive: activeTab === 'announcements', onClick: () => onTabChange?.('announcements') },
+        { id: 'events', label: 'Events', to: '/staff/mypage/events', icon: 'fa-solid fa-calendar-days', isActive: activeTab === 'events', onClick: () => onTabChange?.('events') },
+      ],
+    },
+    {
+      title: 'Management',
+      items: [
+        { id: 'registrations', label: 'Registrations', to: '/staff/mypage/registrations', icon: 'fa-solid fa-users-rectangle', isActive: activeTab === 'registrations', onClick: () => onTabChange?.('registrations') },
+        { id: 'attendance', label: 'Attendance', to: '/staff/mypage/attendance', icon: 'fa-solid fa-clipboard-user', isActive: activeTab === 'attendance', onClick: () => onTabChange?.('attendance') },
+        { id: 'activities', label: 'Activities', to: '/staff/mypage/activities', icon: 'fa-solid fa-clock-rotate-left', isActive: activeTab === 'activities', onClick: () => onTabChange?.('activities') },
+        { id: 'reports', label: 'Reports', to: '/staff/mypage/reports', icon: 'fa-solid fa-chart-column', isActive: activeTab === 'reports', onClick: () => onTabChange?.('reports') },
+      ],
+    },
+    {
+      title: 'Page',
+      items: [
+        { id: 'following', label: 'Following', to: '/staff/mypage/following', icon: 'fa-solid fa-building-columns', isActive: activeTab === 'following', onClick: () => onTabChange?.('following') },
+      ],
+    },
+  ];
+
   return (
-    <div className={`staff-dashboard staff-dashboard-wrapper student-dashboard-wrapper fb-shell-layout mypage-shell ${hideRightSidebar ? 'fb-no-right-sidebar' : ''}`}>
+    <div className={`staff-dashboard staff-dashboard-wrapper student-dashboard-wrapper fb-shell-layout mypage-shell ${isCollapsed ? 'sidebar-collapsed' : 'sidebar-expanded'} ${hideRightSidebar ? 'fb-no-right-sidebar' : ''} ${hideLeftSidebar ? 'fb-standalone-navbar fb-no-left-sidebar' : ''}`}>
       <style>{`
-        @media (min-width: 1024px) {
+        @media (min-width: 768px) {
           .mobile-bottom-nav {
             display: none !important;
           }
@@ -355,8 +342,8 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
       <PortalNavbar
         homeHref="/staff/mypage/dashboard"
         homeAriaLabel="CRIMSON MyPage Home"
-        isMobileMenuOpen={isMobileMenuOpen}
-        onToggleMobileMenu={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+        isMobileMenuOpen={hideLeftSidebar ? false : isMobileMenuOpen}
+        onToggleMobileMenu={hideLeftSidebar ? () => navigate('/staff/mypage/dashboard') : toggleMobile}
         searchQuery={searchQuery}
         onSearchChange={handleSearchChange}
         filterCategory={filterCategory}
@@ -396,213 +383,23 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
         onCreatePost={onCreatePost}
       />
 
-      {/* MOBILE BACKDROP OVERLAY */}
-      {isMobileMenuOpen && (
-        <div 
-          className="mobile-overlay" 
-          onClick={() => setIsMobileMenuOpen(false)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.5)',
-            backdropFilter: 'blur(4px)',
-            zIndex: 45
-          }}
-        ></div>
-      )}
-
       {/* MAIN CONTAINER GRID */}
       <div className="main-container">
 
         {/* LEFT SIDEBAR */}
-        <aside 
-          id="leftSidebar" 
-          className={`lg-col-3 space-y-6 ${isMobileMenuOpen ? 'mobile-sidebar-active' : 'hidden lg-block'}`}
-          style={isMobileMenuOpen ? {
-            display: 'block',
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            width: '280px',
-            height: '100vh',
-            zIndex: 50,
-            backgroundColor: '#ffffff',
-            boxShadow: '10px 0 25px rgba(0, 0, 0, 0.15)',
-            overflowY: 'auto',
-            padding: '1rem',
-            transition: 'transform 0.3s ease-in-out'
-          } : {}}
-        >
-          <div className="card space-y-4">
-            <PortalSidebarBrand
-              homeHref="/staff/mypage/dashboard"
-              ariaLabel="CRIMSON MyPage Home"
-              onNavigate={() => setIsMobileMenuOpen(false)}
-            />
-            
-            <div className="fb-sidebar-profile">
-              <div className="fb-sidebar-profile-inner">
-                <span className="fb-avatar-badge" aria-hidden="true">{pageInitials}</span>
-                <div style={{ minWidth: 0, textAlign: 'left' }}>
-                  <span style={{ fontWeight: 600, color: 'var(--slate-900)', fontSize: '0.875rem', display: 'block', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {pageInfo.name}
-                  </span>
-                  <span style={{ fontSize: '11px', color: 'var(--slate-600)', display: 'block', marginTop: '2px', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {pageInfo.subtitle}
-                  </span>
-                </div>
-              </div>
-              {isMobileMenuOpen && (
-                <button 
-                  type="button" 
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  style={{ color: 'var(--slate-600)', background: 'none', border: 'none', padding: '0.5rem', cursor: 'pointer' }}
-                  aria-label="Close navigation menu"
-                >
-                  <i className="fa-solid fa-xmark" style={{ fontSize: '1.2rem' }}></i>
-                </button>
-              )}
-            </div>
-
-            <div className="fb-sidebar-nav-card">
-            <div className="fb-nav-section">
-              <div className="nav-group-title">Main</div>
-              <nav className="space-y-1">
-                <a 
-                  href="/staff/mypage/dashboard" 
-                  onClick={(e) => { e.preventDefault(); handleNavigation('overview'); }}
-                  className={`nav-item ${activeTab === 'overview' ? 'active btn-nav' : ''}`}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-house nav-icon"></i>
-                    <span>Home</span>
-                  </div>
-                </a>
-                <a 
-                  href="/staff/mypage/announcements" 
-                  onClick={(e) => { e.preventDefault(); handleNavigation('announcements'); }}
-                  className={`nav-item ${activeTab === 'announcements' ? 'active btn-nav' : ''}`}
-                >
-                  <div className="nav-item-content">
-                    <svg className="nav-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ width: '20px', height: '20px' }}>
-                      <path d="M20.2 3.2c.5-.2 1.1.2 1.1.8v14c0 .6-.6 1-1.1.8l-7.7-3.1H9v3.6c0 .8-.7 1.5-1.5 1.5h-1c-.8 0-1.5-.7-1.5-1.5v-3.6H4.5C3.1 15.7 2 14.6 2 13.2V9.8C2 8.4 3.1 7.3 4.5 7.3h8l7.7-4.1z" />
-                    </svg>
-                    <span>Announcements</span>
-                  </div>
-                </a>
-                <a 
-                  href="/staff/mypage/events" 
-                  onClick={(e) => { e.preventDefault(); handleNavigation('events'); }}
-                  className={`nav-item ${activeTab === 'events' ? 'active btn-nav' : ''}`}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-calendar-days nav-icon"></i>
-                    <span>Events</span>
-                  </div>
-                </a>
-              </nav>
-            </div>
-
-            <div className="fb-nav-section">
-              <div className="nav-group-title">Management</div>
-              <nav className="space-y-1">
-                <a 
-                  href="/staff/mypage/registrations" 
-                  onClick={(e) => { e.preventDefault(); handleNavigation('registrations'); }}
-                  className={`nav-item ${activeTab === 'registrations' ? 'active btn-nav' : ''}`}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-users-rectangle nav-icon"></i>
-                    <span>Registrations</span>
-                  </div>
-                </a>
-                <a 
-                  href="/staff/mypage/attendance" 
-                  onClick={(e) => { e.preventDefault(); handleNavigation('attendance'); }}
-                  className={`nav-item ${activeTab === 'attendance' ? 'active btn-nav' : ''}`}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-clipboard-user nav-icon"></i>
-                    <span>Attendance</span>
-                  </div>
-                </a>
-                <a 
-                  href="/staff/mypage/activities" 
-                  onClick={(e) => { e.preventDefault(); handleNavigation('activities'); }}
-                  className={`nav-item ${activeTab === 'activities' ? 'active btn-nav' : ''}`}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-clock-rotate-left nav-icon"></i>
-                    <span>Activities</span>
-                  </div>
-                </a>
-                <a 
-                  href="/staff/mypage/reports" 
-                  onClick={(e) => { e.preventDefault(); handleNavigation('reports'); }}
-                  className={`nav-item ${activeTab === 'reports' ? 'active btn-nav' : ''}`}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-chart-column nav-icon"></i>
-                    <span>Reports</span>
-                  </div>
-                </a>
-              </nav>
-            </div>
-
-            <div className="fb-nav-section">
-              <div className="nav-group-title">Page</div>
-              <nav className="space-y-1">
-                <a 
-                  href="/staff/mypage/profile" 
-                  onClick={(e) => { e.preventDefault(); handleNavigation('profile'); }}
-                  className={`nav-item ${activeTab === 'profile' ? 'active btn-nav' : ''}`}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-id-badge nav-icon"></i>
-                    <span>Page Profile</span>
-                  </div>
-                </a>
-                <a 
-                  href="/staff/mypage/following" 
-                  onClick={(e) => { e.preventDefault(); handleNavigation('following'); }}
-                  className={`nav-item ${activeTab === 'following' ? 'active btn-nav' : ''}`}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-building-columns nav-icon"></i>
-                    <span>Following</span>
-                  </div>
-                </a>
-              </nav>
-            </div>
-
-            <div className="fb-nav-section">
-              <div className="nav-group-title">System</div>
-              <nav className="space-y-1">
-                <a 
-                  href="/staff/mypage/settings"
-                  onClick={(e) => { e.preventDefault(); handleNavigation('settings'); }}
-                  className={`nav-item ${activeTab === 'settings' ? 'active btn-nav' : ''}`}
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-gear nav-icon"></i>
-                    <span>Settings</span>
-                  </div>
-                </a>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="nav-item nav-item-logout"
-                >
-                  <div className="nav-item-content">
-                    <i className="fa-solid fa-right-from-bracket nav-icon"></i>
-                    <span>Logout</span>
-                  </div>
-                </button>
-              </nav>
-            </div>
-            </div>
-          </div>
-        </aside>
+        {!hideLeftSidebar && (
+          <PortalSidebar
+            homeHref="/staff/mypage/dashboard"
+            homeAriaLabel="CRIMSON MyPage Home"
+            navAriaLabel="MyPage Navigation"
+            profile={{
+              initials: pageInitials,
+              title: pageInfo.name,
+              subtitle: pageInfo.subtitle,
+            }}
+            sections={myPageSidebarSections}
+          />
+        )}
 
         {/* DYNAMIC CENTER CONTENT */}
         <div className="fb-center-track">
@@ -634,7 +431,7 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
         activePage={activeTab}
         unreadNotifCount={unreadNotifCount}
         onCreatePost={onCreatePost}
-        onNavigate={() => setIsMobileMenuOpen(false)}
+        onNavigate={closeMobile}
       />
     </div>
   );
