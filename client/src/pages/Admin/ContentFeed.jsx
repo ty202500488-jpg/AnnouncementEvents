@@ -956,6 +956,7 @@ const ContentFeed = () => {
                 departments={approvedPages}
                 loadingDepts={loadingPages}
                 pageBasePath="/page"
+                seeMoreHref="/admin/pages"
               />
             </div>
           </aside>

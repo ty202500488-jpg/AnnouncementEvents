@@ -278,12 +278,6 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
         { id: 'reports', label: 'Reports', to: '/staff/mypage/reports', icon: 'fa-solid fa-chart-column', isActive: activeTab === 'reports' },
       ],
     },
-    {
-      title: 'Page',
-      items: [
-        { id: 'following', label: 'Following', to: '/staff/mypage/following', icon: 'fa-solid fa-building-columns', isActive: activeTab === 'following' },
-      ],
-    },
   ];
 
   return (

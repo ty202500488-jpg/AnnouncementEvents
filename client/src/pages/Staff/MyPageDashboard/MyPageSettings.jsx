@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import MyPageDashboardLayout from '../../../assets/components/MyPageDashboardLayout';
 import PageTurnoverPanel from '../../../assets/components/PageTurnoverPanel';
 import { getInitials } from '../../../assets/components/PortalShellElements';
+import Following from '../../Student/Following';
 import '../../styles/MyPageDashboard.css';
 import '../../styles/Settings.css';
 import '../../styles/MyPageSettings.css';
@@ -43,6 +44,13 @@ const NAV_GROUPS = [
         sub: 'Alerts & audience controls',
         icon: 'fa-solid fa-bell',
         keywords: 'notifications alerts email followers comments registration publishing',
+      },
+      {
+        id: 'following',
+        label: 'Following',
+        sub: 'Followed campus & department pages',
+        icon: 'fa-solid fa-building-columns',
+        keywords: 'following pages department college organizations unfollow follow',
       },
     ],
   },
@@ -468,6 +476,17 @@ export default function MyPageSettings({ onSwitchToStaffDashboard }) {
                     </div>
                   </div>
                 </form>
+              </>
+            )}
+
+            {/* TAB: FOLLOWING */}
+            {activeTab === 'following' && (
+              <>
+                <header className="fb-settings-section-head">
+                  <h1>Following</h1>
+                  <p>Manage the campus, college, and organization pages you follow.</p>
+                </header>
+                <Following role="mypage" embedded />
               </>
             )}
 

@@ -247,11 +247,19 @@ export function DepartmentPagesSidebarList({
   departments = [],
   loadingDepts = false,
   pageBasePath = '/student/page',
+  seeMoreHref,
 }) {
   const [showAll, setShowAll] = useState(false);
   const hasOverflow = departments.length > MAX_COLLAPSED_DEPTS;
   const visibleDepartments =
     hasOverflow && !showAll ? departments.slice(0, MAX_COLLAPSED_DEPTS) : departments;
+  const resolvedSeeMoreHref =
+    seeMoreHref ||
+    (pageBasePath === '/staff/page'
+      ? '/staff/following?tab=all'
+      : pageBasePath === '/student/page'
+        ? '/student/following?tab=all'
+        : '/admin/pages');
 
   return (
     <div className="card dept-pages-card">
@@ -307,18 +315,13 @@ export function DepartmentPagesSidebarList({
           })
         )}
 
-        {hasOverflow && (
-          <button
-            type="button"
-            className="see-more-btn"
-            onClick={() => setShowAll((prev) => !prev)}
-          >
-            <span>{showAll ? 'Show Less' : 'See More'}</span>
-            <i
-              className={`fa-solid ${showAll ? 'fa-chevron-up' : 'fa-chevron-down'}`}
-              aria-hidden="true"
-            ></i>
-          </button>
+        {!loadingDepts && departments.length > 0 && (
+          <Link to={resolvedSeeMoreHref} className="see-more-btn">
+            <span className="see-more-icon" aria-hidden="true">
+              <i className="fa-solid fa-chevron-down"></i>
+            </span>
+            <span className="see-more-label">See more</span>
+          </Link>
         )}
       </div>
     </div>

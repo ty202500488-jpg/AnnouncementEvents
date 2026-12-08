@@ -313,7 +313,6 @@ export default function StaffDashboardLayout({ children, activePage, hideRightSi
       title: 'Personal',
       items: [
         { id: 'my-events', label: 'My Events', to: '/staff/my-events', icon: 'fa-solid fa-calendar-check', isActive: activePage === 'my-events', staggerIndex: 4 },
-        { id: 'following', label: 'Following', to: '/staff/following', icon: 'fa-solid fa-building-columns', isActive: activePage === 'following', staggerIndex: 5 },
       ],
     },
   ];
@@ -414,6 +413,7 @@ export default function StaffDashboardLayout({ children, activePage, hideRightSi
               departments={departments}
               loadingDepts={loadingDepts}
               pageBasePath="/staff/page"
+              seeMoreHref="/staff/following?tab=all"
             />
           </aside>
         )}

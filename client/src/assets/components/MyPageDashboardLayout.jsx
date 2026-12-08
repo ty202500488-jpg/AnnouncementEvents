@@ -315,12 +315,6 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
         { id: 'reports', label: 'Reports', to: '/staff/mypage/reports', icon: 'fa-solid fa-chart-column', isActive: activeTab === 'reports', onClick: () => onTabChange?.('reports') },
       ],
     },
-    {
-      title: 'Page',
-      items: [
-        { id: 'following', label: 'Following', to: '/staff/mypage/following', icon: 'fa-solid fa-building-columns', isActive: activeTab === 'following', onClick: () => onTabChange?.('following') },
-      ],
-    },
   ];
 
   return (
@@ -419,6 +413,7 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
               departments={departments}
               loadingDepts={loadingDepts}
               pageBasePath="/staff/page"
+              seeMoreHref="/staff/mypage/following?tab=all"
             />
           </aside>
         )}

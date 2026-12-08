@@ -251,13 +251,23 @@ const SystemSettings = () => {
     const tabParam = params.get('tab');
     if (tabParam === 'academic-year' || tabParam === 'academic_year' || tabParam === 'school-year') {
       setActiveTab('academic_year');
+    } else if (tabParam === 'university') {
+      setActiveTab('general');
+      setGeneralSubTab('university');
     } else if (tabParam === 'announcements' || tabParam === 'events' || tabParam === 'pages') {
       setActiveTab('content');
     } else if (tabParam === 'registration') {
       setActiveTab('users');
+      setUsersSubTab('users');
+    } else if (tabParam === 'notifications') {
+      setActiveTab('users');
+      setUsersSubTab('notifications');
+    } else if (tabParam === 'data') {
+      setActiveTab('security');
+      setSecuritySubTab('data');
     } else if (
       tabParam &&
-      ['overview', 'general', 'university', 'content', 'taxonomy', 'users', 'notifications', 'security', 'data'].includes(tabParam)
+      ['overview', 'general', 'content', 'taxonomy', 'users', 'security'].includes(tabParam)
     ) {
       setActiveTab(tabParam);
     }
@@ -1141,7 +1151,10 @@ const SystemSettings = () => {
                           <span className="admin-crimson-nav-icon" aria-hidden="true">
                             <i className={tab.icon}></i>
                           </span>
-                          <span className="admin-crimson-nav-label">{tab.label}</span>
+                          <span className="admin-crimson-nav-copy">
+                            <span className="admin-crimson-nav-label">{tab.label}</span>
+                            <span className="admin-crimson-nav-sub">{tab.desc}</span>
+                          </span>
                         </button>
                       );
                     })}
@@ -1235,29 +1248,53 @@ const SystemSettings = () => {
                 overview={overview}
                 settings={settings}
                 activeSchoolYear={activeSchoolYear}
-                onSelectCategory={(catId) => setActiveTab(catId)}
+                onSelectCategory={handleSelectCategory}
                 searchQuery={navSearch}
                 onSearchChange={setNavSearch}
               />
             )}
 
-            {/* 1. GENERAL SETTINGS */}
+            {/* 1. GENERAL & BRANDING (2-TAB: GENERAL SETTINGS | UNIVERSITY INFORMATION) */}
             {activeTab === 'general' && (
-              <GeneralSettingsSection
-                settings={settings}
-                errors={errors}
-                onChange={handleChange}
-                onToggleMaintenance={handleToggleMaintenance}
-              />
-            )}
+              <div className="settings-section-stack">
+                <div className="sy-subtab-bar">
+                  <div className="sy-subtab-pills" role="tablist" aria-label="General and Branding sections">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={generalSubTab === 'general'}
+                      className={`sy-subtab-pill ${generalSubTab === 'general' ? 'active' : ''}`}
+                      onClick={() => setGeneralSubTab('general')}
+                    >
+                      <i className="fa-solid fa-gear" /> General Settings
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={generalSubTab === 'university'}
+                      className={`sy-subtab-pill ${generalSubTab === 'university' ? 'active' : ''}`}
+                      onClick={() => setGeneralSubTab('university')}
+                    >
+                      <i className="fa-solid fa-building-columns" /> University Information
+                    </button>
+                  </div>
+                </div>
 
-            {/* 3. UNIVERSITY INFORMATION */}
-            {activeTab === 'university' && (
-              <UniversityInfoSection
-                settings={settings}
-                errors={errors}
-                onChange={handleChange}
-              />
+                {generalSubTab === 'general' ? (
+                  <GeneralSettingsSection
+                    settings={settings}
+                    errors={errors}
+                    onChange={handleChange}
+                    onToggleMaintenance={handleToggleMaintenance}
+                  />
+                ) : (
+                  <UniversityInfoSection
+                    settings={settings}
+                    errors={errors}
+                    onChange={handleChange}
+                  />
+                )}
+              </div>
             )}
 
             {/* 2. SCHOOL YEAR MANAGEMENT & AUTO-ARCHIVING (SIMPLIFIED 2-TAB LAYOUT) */}
@@ -1674,45 +1711,93 @@ const SystemSettings = () => {
               />
             )}
 
-            {/* 5. USER & ACCESS MANAGEMENT */}
+            {/* 5. USERS & NOTIFICATIONS (2-TAB: USER & ACCESS | NOTIFICATION SETTINGS) */}
             {activeTab === 'users' && (
-              <UserAccessSection
-                settings={settings}
-                errors={errors}
-                onChange={handleChange}
-              />
+              <div className="settings-section-stack">
+                <div className="sy-subtab-bar">
+                  <div className="sy-subtab-pills" role="tablist" aria-label="Users and Notifications sections">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={usersSubTab === 'users'}
+                      className={`sy-subtab-pill ${usersSubTab === 'users' ? 'active' : ''}`}
+                      onClick={() => setUsersSubTab('users')}
+                    >
+                      <i className="fa-solid fa-users-gear" /> User &amp; Access Management
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={usersSubTab === 'notifications'}
+                      className={`sy-subtab-pill ${usersSubTab === 'notifications' ? 'active' : ''}`}
+                      onClick={() => setUsersSubTab('notifications')}
+                    >
+                      <i className="fa-solid fa-bell" /> Notification Settings
+                    </button>
+                  </div>
+                </div>
+
+                {usersSubTab === 'users' ? (
+                  <UserAccessSection
+                    settings={settings}
+                    errors={errors}
+                    onChange={handleChange}
+                  />
+                ) : (
+                  <NotificationSettingsSection
+                    settings={settings}
+                    metadata={metadata}
+                    errors={errors}
+                    onChange={handleChange}
+                  />
+                )}
+              </div>
             )}
 
-            {/* 6. NOTIFICATION SETTINGS */}
-            {activeTab === 'notifications' && (
-              <NotificationSettingsSection
-                settings={settings}
-                metadata={metadata}
-                errors={errors}
-                onChange={handleChange}
-              />
-            )}
-
-            {/* 7. SECURITY SETTINGS */}
+            {/* 7. SECURITY & DATA (2-TAB: SECURITY SETTINGS | DATA MANAGEMENT) */}
             {activeTab === 'security' && (
-              <SecuritySettingsSection
-                settings={settings}
-                errors={errors}
-                onChange={handleChange}
-                getHeaders={getHeaders}
-                showNotification={showNotification}
-              />
-            )}
+              <div className="settings-section-stack">
+                <div className="sy-subtab-bar">
+                  <div className="sy-subtab-pills" role="tablist" aria-label="Security and Data sections">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={securitySubTab === 'security'}
+                      className={`sy-subtab-pill ${securitySubTab === 'security' ? 'active' : ''}`}
+                      onClick={() => setSecuritySubTab('security')}
+                    >
+                      <i className="fa-solid fa-shield-halved" /> Security Settings
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={securitySubTab === 'data'}
+                      className={`sy-subtab-pill ${securitySubTab === 'data' ? 'active' : ''}`}
+                      onClick={() => setSecuritySubTab('data')}
+                    >
+                      <i className="fa-solid fa-database" /> Data Management
+                    </button>
+                  </div>
+                </div>
 
-            {/* 8. DATA MANAGEMENT */}
-            {activeTab === 'data' && (
-              <DataManagementSection
-                settings={settings}
-                onChange={handleChange}
-                getHeaders={getHeaders}
-                showNotification={showNotification}
-                onSettingsRestored={fetchSettings}
-              />
+                {securitySubTab === 'security' ? (
+                  <SecuritySettingsSection
+                    settings={settings}
+                    errors={errors}
+                    onChange={handleChange}
+                    getHeaders={getHeaders}
+                    showNotification={showNotification}
+                  />
+                ) : (
+                  <DataManagementSection
+                    settings={settings}
+                    onChange={handleChange}
+                    getHeaders={getHeaders}
+                    showNotification={showNotification}
+                    onSettingsRestored={fetchSettings}
+                  />
+                )}
+              </div>
             )}
               </main>
 
