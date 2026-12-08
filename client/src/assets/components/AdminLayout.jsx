@@ -4,6 +4,7 @@ import logo from '../../assets/images/wmsu-logo.png';
 import { PortalMobileBottomNav } from './PortalShellElements';
 import AdminAccountActions from './AdminAccountActions';
 import { useSidebar } from '../../context/SidebarContext';
+import { useActiveSchoolYear } from '../../utils/useActiveSchoolYear';
 import { SidebarCollapseToggle, SidebarTooltip } from './CollapsibleSidebarPrimitives';
 import '../../pages/styles/AdminDashboard.css';
 import revealStyles from '../../styles/DashboardReveal.module.css';
@@ -21,6 +22,7 @@ const AdminLayout = ({ children, fullBleed = false, showFloatingAccountActions =
     closeMobile,
   } = useSidebar();
   const showCollapsed = isCollapsed && !isMobileMenuOpen;
+  const schoolYearLabel = useActiveSchoolYear();
 
   // Sidebar Pending Counts State
   const [sidebarCounts, setSidebarCounts] = useState({
@@ -159,6 +161,7 @@ const AdminLayout = ({ children, fullBleed = false, showFloatingAccountActions =
               </span>
               <div className="admin-sidebar-brand-text">
                 <span className="admin-sidebar-brand-wordmark">CRIMSON</span>
+                {schoolYearLabel && <span className="admin-sidebar-brand-sy">{schoolYearLabel}</span>}
               </div>
             </Link>
           </div>

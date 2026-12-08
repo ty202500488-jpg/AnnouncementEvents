@@ -336,6 +336,7 @@ export default function StaffDashboardLayout({ children, activePage, hideRightSi
       {/* TOP NAVBAR */}
       <PortalNavbar
         homeHref="/staff/dashboard"
+        hideSearch={!['home', 'announcements', 'events', 'following'].includes(activePage)}
         homeAriaLabel="CRIMSON Staff Home"
         isMobileMenuOpen={hideLeftSidebar ? false : isMobileMenuOpen}
         onToggleMobileMenu={hideLeftSidebar ? () => navigate('/staff/dashboard') : toggleMobile}

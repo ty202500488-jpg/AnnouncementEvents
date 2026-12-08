@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import logo from '../images/wmsu-logo.png';
 import { useSidebar } from '../../context/SidebarContext';
+import { useActiveSchoolYear } from '../../utils/useActiveSchoolYear';
 
 /**
  * Reusable edge-mounted circular chevron collapse/expand toggle button for all dashboards.
@@ -123,6 +124,7 @@ export function PortalSidebar({
 }) {
   const navigate = useNavigate();
   const { isCollapsed, toggleCollapsed, isMobileOpen, closeMobile } = useSidebar();
+  const schoolYearLabel = useActiveSchoolYear();
   const showCollapsed = isCollapsed && !isMobileOpen;
 
   return (
@@ -166,11 +168,14 @@ export function PortalSidebar({
                 alt="CRIMSON Logo"
                 className="fb-brand-img"
               />
-              <span
-                className="fb-brand-wordmark"
-                style={{ fontFamily: "'Unbounded', sans-serif", fontWeight: 800, letterSpacing: '0.05em' }}
-              >
-                CRIM<span className="fb-brand-accent">SON</span>
+              <span className="fb-brand-text">
+                <span
+                  className="fb-brand-wordmark"
+                  style={{ fontFamily: "'Unbounded', sans-serif", fontWeight: 800, letterSpacing: '0.05em' }}
+                >
+                  CRIM<span className="fb-brand-accent">SON</span>
+                </span>
+                {schoolYearLabel && <span className="fb-brand-sy">{schoolYearLabel}</span>}
               </span>
             </a>
 

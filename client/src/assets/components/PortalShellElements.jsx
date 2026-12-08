@@ -9,6 +9,7 @@ import NotificationRowActions from './NotificationRowActions';
 import { formatPostTimestamp } from '../../utils/dateUtils';
 import { formatNotificationDisplay, getNotificationBadgeMeta, dispatchNotificationsUpdated } from '../../utils/notificationUtils';
 import { getAttendanceButtonState } from '../../utils/attendanceUtils';
+import { useActiveSchoolYear } from '../../utils/useActiveSchoolYear';
 
 const MAX_COLLAPSED_DEPTS = 5;
 
@@ -120,6 +121,7 @@ export function PortalMobileBottomNav({
   pendingPagesCount = 0,
   onNavigate,
   onCreatePost = null,
+  hideSearch = false,
 }) {
   const navigate = useNavigate();
   const navConfigs = {
@@ -330,6 +332,7 @@ export function DepartmentPagesSidebarList({
  */
 export function PortalSidebarBrand({ homeHref = '/', ariaLabel = 'CRIMSON Home', onNavigate }) {
   const navigate = useNavigate();
+  const schoolYearLabel = useActiveSchoolYear();
   return (
     <div className="fb-sidebar-brand">
       <a
@@ -348,11 +351,14 @@ export function PortalSidebarBrand({ homeHref = '/', ariaLabel = 'CRIMSON Home',
           className="fb-brand-img"
           style={{ height: '48px', width: '48px', objectFit: 'contain', borderRadius: '50%' }}
         />
-        <span
-          className="fb-brand-wordmark"
-          style={{ fontFamily: "'Unbounded', sans-serif", fontWeight: 800, letterSpacing: '0.05em' }}
-        >
-          CRIM<span className="fb-brand-accent">SON</span>
+        <span className="fb-brand-text">
+          <span
+            className="fb-brand-wordmark"
+            style={{ fontFamily: "'Unbounded', sans-serif", fontWeight: 800, letterSpacing: '0.05em' }}
+          >
+            CRIM<span className="fb-brand-accent">SON</span>
+          </span>
+          {schoolYearLabel && <span className="fb-brand-sy">{schoolYearLabel}</span>}
         </span>
       </a>
     </div>
@@ -443,6 +449,8 @@ export function PortalNavbar({
     return () => document.removeEventListener('mousedown', handleOutside);
   }, [showNotifMenu]);
 
+  const schoolYearLabel = useActiveSchoolYear();
+
   useEffect(() => {
     if (!showQrModal) return undefined;
     const onKeyDown = (e) => {
@@ -482,16 +490,22 @@ export function PortalNavbar({
               className="fb-brand-img"
               style={{ height: '48px', width: '48px', objectFit: 'contain', borderRadius: '50%' }}
             />
-            <span
-              className="fb-brand-wordmark"
-              style={{ fontFamily: "'Unbounded', sans-serif", fontWeight: 800, letterSpacing: '0.05em' }}
-            >
-              CRIM<span className="fb-brand-accent">SON</span>
+            <span className="fb-brand-text">
+              <span
+                className="fb-brand-wordmark"
+                style={{ fontFamily: "'Unbounded', sans-serif", fontWeight: 800, letterSpacing: '0.05em' }}
+              >
+                CRIM<span className="fb-brand-accent">SON</span>
+              </span>
+              {schoolYearLabel && <span className="fb-brand-sy">{schoolYearLabel}</span>}
             </span>
           </a>
         </div>
 
-        {/* Center: Search Bar */}
+        {/* Center: Search Bar (only rendered where applicable) */}
+        {hideSearch ? (
+          <div className="search-container search-container--empty" aria-hidden="true" />
+        ) : (
         <div className="search-container" ref={searchContainerRef}>
           <div className="search-wrapper">
             <i className="fa-solid fa-magnifying-glass search-icon" aria-hidden="true"></i>
@@ -569,6 +583,7 @@ export function PortalNavbar({
             </div>
           )}
         </div>
+        )}
 
         {/* Right: Actions & Profile Dropdown */}
         <div className="fb-header-actions">

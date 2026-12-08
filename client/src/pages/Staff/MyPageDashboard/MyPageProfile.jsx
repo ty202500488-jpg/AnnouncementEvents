@@ -551,6 +551,7 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
     >
       <PortalNavbar
         homeHref={fromStaffDashboard ? '/staff/dashboard' : '/staff/mypage/dashboard'}
+        hideSearch
         homeAriaLabel={fromStaffDashboard ? 'Staff Dashboard' : 'MyPage Home'}
         isMobileMenuOpen={false}
         onToggleMobileMenu={() => navigate(fromStaffDashboard ? '/staff/dashboard' : '/staff/mypage/dashboard')}

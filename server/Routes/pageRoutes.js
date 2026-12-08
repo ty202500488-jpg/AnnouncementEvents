@@ -25,7 +25,7 @@ const {
     notifyEventUpdated
 } = require('../utils/notificationService');
 const { searchPortalContent } = require('../utils/searchHelper');
-const { getActiveAcademicYearId: getStrictActiveAcademicYearId } = require('../utils/schoolYearHelper');
+const { getActiveAcademicYear, getActiveAcademicYearId: getStrictActiveAcademicYearId } = require('../utils/schoolYearHelper');
 const { getAllSettings } = require('../utils/systemSettingsService');
 const {
     ensureEventRegistrationSchema,
@@ -1090,6 +1090,28 @@ router.get('/mypage/activities', async (req, res) => {
     } catch (err) {
         console.error('Error fetching mypage activities:', err);
         return res.status(500).json({ message: 'Failed to load staff activities.' });
+    }
+});
+
+// -------- GET /api/active-school-year (Public Active School Year for Sidebar Branding) -------- //
+router.get('/active-school-year', async (req, res) => {
+    try {
+        const active = await getActiveAcademicYear(pool);
+        if (!active) {
+            return res.status(200).json({ academicYear: null });
+        }
+        return res.status(200).json({
+            academicYear: {
+                id: active.academic_year_id,
+                start_year: active.start_year,
+                end_year: active.end_year,
+                semester: active.semester || null,
+                label: `S.Y. ${active.start_year}-${active.end_year}`
+            }
+        });
+    } catch (err) {
+        console.error('Error fetching active school year:', err.message);
+        return res.status(200).json({ academicYear: null });
     }
 });
 

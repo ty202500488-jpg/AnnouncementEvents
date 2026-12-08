@@ -297,6 +297,7 @@ export default function DashboardLayout({ children, activePage, hideRightSidebar
       {/* TOP NAVBAR */}
       <PortalNavbar
         homeHref="/student/dashboard"
+        hideSearch={!['home', 'announcements', 'events', 'following'].includes(activePage)}
         homeAriaLabel="CRIMSON Student Home"
         isMobileMenuOpen={hideLeftSidebar ? false : isMobileMenuOpen}
         onToggleMobileMenu={hideLeftSidebar ? () => navigate('/student/dashboard') : toggleMobile}

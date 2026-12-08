@@ -1067,7 +1067,9 @@ router.get('/content-feed', async (req, res) => {
         }
 
         const whereSql = clauses.length ? clauses.join(' AND ') : '1=1';
-        const orderSql = sort === 'oldest' ? 'p.created_at ASC' : 'p.created_at DESC';
+        const orderSql = normTab === 'archived'
+            ? (sort === 'oldest' ? 'COALESCE(p.archived_at, p.updated_at, p.created_at) ASC NULLS LAST, p.post_id ASC' : 'COALESCE(p.archived_at, p.updated_at, p.created_at) DESC NULLS LAST, p.post_id DESC')
+            : (sort === 'oldest' ? 'p.created_at ASC' : 'p.created_at DESC');
 
         const countRes = await pool.query(
             `SELECT COUNT(*)::int AS total
@@ -3597,7 +3599,7 @@ router.get('/archives', async (req, res) => {
                 ? 'pg.updated_at ASC, pg.page_id ASC'
                 : effSort === 'alphabetical'
                     ? 'pg.page_name ASC, pg.page_id DESC'
-                    : 'pg.updated_at DESC, pg.page_id DESC';
+                    : 'pg.updated_at DESC NULLS LAST, pg.page_id DESC';
 
             const rowsRes = await pool.query(
                 `SELECT pg.page_id AS id,
@@ -3677,7 +3679,7 @@ router.get('/archives', async (req, res) => {
                  LEFT JOIN pages pg ON p.page_id = pg.page_id
                  LEFT JOIN users u ON m.reviewer_user_id = u.user_id
                  ${whereSql}
-                 ORDER BY m.created_at DESC
+                 ORDER BY ${effSort === 'oldest' ? 'm.created_at ASC NULLS LAST, m.moderation_id ASC' : effSort === 'alphabetical' ? 'p.title ASC, m.moderation_id DESC' : 'm.created_at DESC NULLS LAST, m.moderation_id DESC'}
                  LIMIT $${params.length - 1} OFFSET $${params.length}`,
                 params
             );
@@ -3758,7 +3760,7 @@ router.get('/archives', async (req, res) => {
             ? 'COALESCE(p.archived_at, p.updated_at, p.created_at) ASC, p.post_id ASC'
             : effSort === 'alphabetical'
                 ? 'p.title ASC, p.post_id DESC'
-                : 'COALESCE(p.archived_at, p.updated_at, p.created_at) DESC, p.post_id DESC';
+                : 'COALESCE(p.archived_at, p.updated_at, p.created_at) DESC NULLS LAST, p.post_id DESC';
 
         if (typeFilter === 'ALL') {
             const postRowsRes = await pool.query(
@@ -3901,9 +3903,16 @@ router.get('/archives', async (req, res) => {
                 if (effSort === 'alphabetical') {
                     return String(a.title || '').localeCompare(String(b.title || ''));
                 }
-                const ta = new Date(a.archivedAt || a.archived_at || 0).getTime();
-                const tb = new Date(b.archivedAt || b.archived_at || 0).getTime();
-                return effSort === 'oldest' ? ta - tb : tb - ta;
+                const rawA = new Date(a.archivedAt || a.archived_at || 0).getTime();
+                const rawB = new Date(b.archivedAt || b.archived_at || 0).getTime();
+                const ta = Number.isFinite(rawA) ? rawA : 0;
+                const tb = Number.isFinite(rawB) ? rawB : 0;
+                if (tb !== ta) {
+                    return effSort === 'oldest' ? ta - tb : tb - ta;
+                }
+                return effSort === 'oldest'
+                    ? (Number(a.id) || 0) - (Number(b.id) || 0)
+                    : (Number(b.id) || 0) - (Number(a.id) || 0);
             });
 
             const totalRecords = combined.length;

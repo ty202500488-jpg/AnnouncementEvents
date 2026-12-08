@@ -342,6 +342,7 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
       <PortalNavbar
         homeHref="/staff/mypage/dashboard"
         homeAriaLabel="CRIMSON MyPage Home"
+        hideSearch={!['overview', 'announcements', 'events', 'following'].includes(activeTab)}
         isMobileMenuOpen={hideLeftSidebar ? false : isMobileMenuOpen}
         onToggleMobileMenu={hideLeftSidebar ? () => navigate('/staff/mypage/dashboard') : toggleMobile}
         searchQuery={searchQuery}

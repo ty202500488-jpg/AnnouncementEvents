@@ -391,6 +391,7 @@ export default function MyPageManagementLayout({ children, activeTab, onSwitchTo
       <PortalNavbar
         homeHref="/staff/mypage/dashboard"
         homeAriaLabel="CRIMSON MyPage Home"
+        hideSearch
         isMobileMenuOpen={isMobileMenuOpen}
         onToggleMobileMenu={toggleMobile}
         searchQuery={searchQuery}
