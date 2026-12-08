@@ -4,6 +4,7 @@ import logo from '../../assets/images/wmsu-logo.png';
 import { PortalMobileBottomNav } from './PortalShellElements';
 import AdminAccountActions from './AdminAccountActions';
 import { useSidebar } from '../../context/SidebarContext';
+import { useSystemConfig } from '../../context/SystemConfigContext';
 import { SidebarCollapseToggle, SidebarTooltip } from './CollapsibleSidebarPrimitives';
 import '../../pages/styles/AdminDashboard.css';
 import revealStyles from '../../styles/DashboardReveal.module.css';
@@ -11,6 +12,11 @@ import revealStyles from '../../styles/DashboardReveal.module.css';
 const AdminLayout = ({ children, fullBleed = false, showFloatingAccountActions = false, hideSidebar = false }) => {
   const location = useLocation();
   const [shouldReveal] = useState(() => Boolean(location.state?.dashboardReveal));
+  const { config } = useSystemConfig();
+  const activeSy = config?.active_academic_year;
+  const schoolYearLabel = activeSy?.start_year && activeSy?.end_year
+    ? `SY ${activeSy.start_year}–${activeSy.end_year}`
+    : null;
 
   // Shared sidebar collapse & mobile drawer state
   const {
@@ -159,6 +165,11 @@ const AdminLayout = ({ children, fullBleed = false, showFloatingAccountActions =
               </span>
               <div className="admin-sidebar-brand-text">
                 <span className="admin-sidebar-brand-wordmark">CRIMSON</span>
+                {schoolYearLabel && (
+                  <span className="admin-sidebar-brand-sub">
+                    {schoolYearLabel}
+                  </span>
+                )}
               </div>
             </Link>
           </div>

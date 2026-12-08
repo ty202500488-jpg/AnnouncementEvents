@@ -25,6 +25,7 @@ const DEFAULT_PUBLIC_CONFIG = {
   require_student_id_cor_verification: true,
   require_wmsu_email: true,
   permitted_email_domain: 'wmsu.edu.ph',
+  active_academic_year: null,
 };
 
 const SystemConfigContext = createContext({

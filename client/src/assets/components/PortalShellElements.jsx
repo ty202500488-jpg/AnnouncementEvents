@@ -141,7 +141,7 @@ export function PortalMobileBottomNav({
       { id: 'announcements', label: 'Updates', to: '/staff/mypage/announcements', customIcon: MEGAPHONE_SVG },
       { id: 'create', label: 'Create', isCreateAction: true },
       { id: 'events', label: 'Events', to: '/staff/mypage/events', icon: 'fa-solid fa-calendar-days' },
-      { id: 'attendance', aliases: ['registrations', 'reports'], label: 'Manage', to: '/staff/mypage/attendance', icon: 'fa-solid fa-clipboard-user' },
+      { id: 'registrations', aliases: ['attendance', 'reports'], label: 'Manage', to: '/staff/mypage/registrations', icon: 'fa-solid fa-clipboard-user' },
     ],
     admin: [
       { id: 'dashboard', aliases: ['overview'], label: 'Overview', to: '/admin/dashboard', icon: 'fa-solid fa-gauge-high' },

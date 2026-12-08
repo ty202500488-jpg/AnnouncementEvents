@@ -230,8 +230,38 @@
   padding: 0 0.25rem 0.5rem;
 }
 
+.student-dashboard-wrapper.fb-shell-layout .fb-sidebar-brand .fb-brand-text-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+  gap: 2px;
+}
+
 .student-dashboard-wrapper.fb-shell-layout .fb-sidebar-brand .fb-brand-wordmark {
-  font-size: 1.3rem;
+  font-size: 1.25rem;
+  line-height: 1.05;
+}
+
+.student-dashboard-wrapper.fb-shell-layout .fb-sidebar-brand .fb-brand-sy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #64748b;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.student-dashboard-wrapper.fb-shell-layout .fb-sidebar-brand .fb-brand-sy-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background-color: #10b981;
+  flex-shrink: 0;
 }
 
 .student-dashboard-wrapper.fb-shell-layout .fb-header-divider {
@@ -1754,6 +1784,7 @@
     height: 40px;
   }
 
+  .student-dashboard-wrapper.fb-shell-layout #leftSidebar.is-collapsed:not(.mobile-sidebar-active) .fb-brand-text-group,
   .student-dashboard-wrapper.fb-shell-layout #leftSidebar.is-collapsed:not(.mobile-sidebar-active) .fb-brand-wordmark {
     display: none;
   }

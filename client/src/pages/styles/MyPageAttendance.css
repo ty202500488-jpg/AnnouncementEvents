@@ -776,3 +776,68 @@
     padding: 0.75rem 1rem;
   }
 }
+
+
+/* ==========================================================================
+   UNIFIED REGISTRATIONS & ATTENDANCE SEGMENTED TABS
+   ========================================================================== */
+.att-unified-section-bar {
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.att-view-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 10px;
+  background-color: #f1f5f9;
+  border: 1px solid #e2e8f0;
+}
+
+.att-view-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+  white-space: nowrap;
+}
+
+.att-view-tab:hover:not(.is-active) {
+  color: #0f172a;
+  background-color: rgba(255, 255, 255, 0.6);
+}
+
+.att-view-tab.is-active {
+  background-color: #7B0D1E;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(123, 13, 30, 0.22);
+}
+
+.att-view-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35rem;
+  height: 1.2rem;
+  padding: 0 0.38rem;
+  border-radius: 9999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background-color: rgba(15, 23, 42, 0.08);
+  color: #334155;
+}
+
+.att-view-tab.is-active .att-view-tab-count {
+  background-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}

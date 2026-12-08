@@ -309,8 +309,7 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
     {
       title: 'Management',
       items: [
-        { id: 'registrations', label: 'Registrations', to: '/staff/mypage/registrations', icon: 'fa-solid fa-users-rectangle', isActive: activeTab === 'registrations', onClick: () => onTabChange?.('registrations') },
-        { id: 'attendance', label: 'Attendance', to: '/staff/mypage/attendance', icon: 'fa-solid fa-clipboard-user', isActive: activeTab === 'attendance', onClick: () => onTabChange?.('attendance') },
+        { id: 'registrations', label: 'Participants', to: '/staff/mypage/registrations', icon: 'fa-solid fa-clipboard-user', isActive: activeTab === 'registrations' || activeTab === 'attendance', onClick: () => onTabChange?.('registrations') },
         { id: 'activities', label: 'Activities', to: '/staff/mypage/activities', icon: 'fa-solid fa-clock-rotate-left', isActive: activeTab === 'activities', onClick: () => onTabChange?.('activities') },
         { id: 'reports', label: 'Reports', to: '/staff/mypage/reports', icon: 'fa-solid fa-chart-column', isActive: activeTab === 'reports', onClick: () => onTabChange?.('reports') },
       ],

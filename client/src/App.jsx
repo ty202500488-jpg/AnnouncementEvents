@@ -23,8 +23,7 @@ import MyPageDashboard from './pages/Staff/MyPageDashboard/MyPageDashboard';
 import MyPageProfile from './pages/Staff/MyPageDashboard/MyPageProfile';
 import MyPageAnnouncements from './pages/Staff/MyPageDashboard/MyPageAnnouncements';
 import MyPageEvents from './pages/Staff/MyPageDashboard/MyPageEvents';
-import MyPageRegistration from './pages/Staff/MyPageDashboard/MyPageRegistration';
-import MyPageAttendance from './pages/Staff/MyPageDashboard/MyPageAttendance';
+import MyPageEventParticipants from './pages/Staff/MyPageDashboard/MyPageEventParticipants';
 import MyPageReports from './pages/Staff/MyPageDashboard/MyPageReports';
 import MyPageActivities from './pages/Staff/MyPageDashboard/MyPageActivities';
 import MyPageNotifications from './pages/Staff/MyPageDashboard/MyPageNotifications';
@@ -103,11 +102,11 @@ function App() {
         />
         <Route 
           path="/staff/mypage/registrations" 
-          element={<ProtectedRoute allowedRoles={['staff']} requireAssignedPage><MyPageRegistration onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
+          element={<ProtectedRoute allowedRoles={['staff']} requireAssignedPage><MyPageEventParticipants initialTab="registrations" onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
         />
         <Route 
           path="/staff/mypage/attendance" 
-          element={<ProtectedRoute allowedRoles={['staff']} requireAssignedPage><MyPageAttendance onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
+          element={<ProtectedRoute allowedRoles={['staff']} requireAssignedPage><MyPageEventParticipants initialTab="attendance" onSwitchToStaffDashboard={() => window.location.href = '/staff/dashboard'} /></ProtectedRoute>} 
         />
         <Route 
           path="/staff/mypage/reports" 
