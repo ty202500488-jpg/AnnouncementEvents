@@ -3,14 +3,14 @@ import { useLocation } from 'react-router-dom';
 
 const SIDEBAR_STORAGE_KEYS = {
   portal: 'wmsu_sidebar_collapsed_portal',
-  admin: 'wmsu_sidebar_collapsed_admin',
+  admin: 'wmsu_sidebar_collapsed_admin_v2',
 };
 
 const DEFAULT_COLLAPSED_BY_SCOPE = {
   // Student, Staff, and MyPage sidebars default to open (expanded)
   portal: false,
-  // Admin sidebar defaults to closed (collapsed)
-  admin: true,
+  // Admin sidebar defaults to open (expanded), with edge button to collapse
+  admin: false,
 };
 
 const DESKTOP_TABLET_MEDIA_QUERY = '(min-width: 768px)';
