@@ -22,17 +22,20 @@ const ConfirmationModal = ({
   reasonLabel = 'Reason / Remarks',
   reasonPlaceholder = 'Provide a clear reason for audit logging...',
   initialReason = '',
+  requiredConfirmText = '',
   onConfirm,
   onCancel,
   loading = false,
   children
 }) => {
   const [reason, setReason] = useState(initialReason || '');
+  const [confirmInput, setConfirmInput] = useState('');
   const [validationError, setValidationError] = useState('');
 
   useEffect(() => {
     if (isOpen) {
       setReason(initialReason || '');
+      setConfirmInput('');
       setValidationError('');
     }
   }, [isOpen, initialReason]);
@@ -40,6 +43,11 @@ const ConfirmationModal = ({
   if (!isOpen) return null;
 
   const needsReasonField = requireReason || showReasonInput;
+  const cleanRequiredText = String(requiredConfirmText || '').trim();
+  const needsConfirmText = Boolean(cleanRequiredText);
+  const confirmTextMatches =
+    !needsConfirmText ||
+    String(confirmInput || '').trim().toLowerCase() === cleanRequiredText.toLowerCase();
 
   const handleConfirmClick = (e) => {
     if (e) e.preventDefault();
@@ -47,6 +55,11 @@ const ConfirmationModal = ({
 
     if (requireReason && !String(reason || '').trim()) {
       setValidationError('Please provide a reason before confirming this action.');
+      return;
+    }
+
+    if (needsConfirmText && !confirmTextMatches) {
+      setValidationError(`Please type "${cleanRequiredText}" to confirm.`);
       return;
     }
 
@@ -137,6 +150,32 @@ const ConfirmationModal = ({
             </div>
           )}
 
+          {needsConfirmText && (
+            <div className="admin-global-modal-field" style={{ marginTop: '0.75rem' }}>
+              <label className="admin-global-modal-label">
+                Type <strong>&ldquo;{cleanRequiredText}&rdquo;</strong> to confirm <span className="required-star">*</span>
+              </label>
+              <input
+                type="text"
+                className={`admin-global-modal-textarea ${validationError ? 'has-error' : ''}`}
+                style={{ minHeight: 'auto', padding: '0.55rem 0.75rem' }}
+                placeholder={`Type "${cleanRequiredText}"`}
+                value={confirmInput}
+                onChange={(e) => {
+                  setConfirmInput(e.target.value);
+                  if (validationError) setValidationError('');
+                }}
+                disabled={loading}
+                autoComplete="off"
+              />
+              {validationError && !needsReasonField && (
+                <span className="admin-global-modal-error">
+                  <i className="fa-solid fa-circle-exclamation"></i> {validationError}
+                </span>
+              )}
+            </div>
+          )}
+
           <div className="admin-global-modal-footer">
             <button
               type="button"
@@ -149,7 +188,11 @@ const ConfirmationModal = ({
             <button
               type="submit"
               className={`admin-global-btn confirm variant-${variant}`}
-              disabled={loading || (requireReason && !String(reason || '').trim())}
+              disabled={
+                loading ||
+                (requireReason && !String(reason || '').trim()) ||
+                (needsConfirmText && !confirmTextMatches)
+              }
             >
               {loading ? (
                 <>

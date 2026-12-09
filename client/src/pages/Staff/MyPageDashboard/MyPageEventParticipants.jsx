@@ -101,7 +101,6 @@ export default function MyPageEventParticipants({
   const [qrLoading, setQrLoading] = useState(false);
   const [qrError, setQrError] = useState('');
   const [regeneratingQr, setRegeneratingQr] = useState(false);
-  const [qrSecondsLeft, setQrSecondsLeft] = useState(30);
 
   // Correction Modal State
   const [selectedRecord, setSelectedRecord] = useState(null);
@@ -372,23 +371,6 @@ export default function MyPageEventParticipants({
     },
     [buildLocalQrDataUrl, fetchEventAttendanceData, showToast]
   );
-
-  useEffect(() => {
-    if (!selectedEventId || !showQrModal || !eventData) return undefined;
-    setQrSecondsLeft(30);
-    const intervalId = setInterval(() => {
-      setQrSecondsLeft((prev) => {
-        if (prev <= 1) {
-          if (!regeneratingQr) {
-            regenerateQrCredential(selectedEventId, { silent: true });
-          }
-          return 30;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(intervalId);
-  }, [selectedEventId, showQrModal, eventData, regeneratingQr, regenerateQrCredential]);
 
   const handleRefreshAll = () => {
     fetchSummaryAndEvents();
@@ -2032,8 +2014,8 @@ export default function MyPageEventParticipants({
                     <span>Window: {effectiveStatus}</span>
                   </span>
                   <span className="ov-scope-pill">
-                    <i className="fa-solid fa-rotate" aria-hidden="true"></i>
-                    <span>Auto-refresh in {qrSecondsLeft}s</span>
+                    <i className="fa-solid fa-lock" aria-hidden="true"></i>
+                    <span>Static Event QR</span>
                   </span>
                 </div>
 
@@ -2172,7 +2154,7 @@ export default function MyPageEventParticipants({
           isOpen={confirmModal.isOpen}
           title={
             confirmModal.type === 'regenerate_qr'
-              ? 'Regenerate Event QR Code?'
+              ? 'Are you sure you want to change the QR?'
               : confirmModal.payload === 'OPEN'
                 ? 'Activate Attendance Window?'
                 : 'Deactivate Attendance Window?'
@@ -2187,16 +2169,17 @@ export default function MyPageEventParticipants({
           }
           confirmText={
             confirmModal.type === 'regenerate_qr'
-              ? 'Regenerate QR'
+              ? 'Change QR'
               : confirmModal.payload === 'OPEN'
                 ? 'Activate'
                 : 'Deactivate'
           }
           cancelText="Cancel"
+          requiredConfirmText={confirmModal.type === 'regenerate_qr' ? 'confirm' : ''}
           loading={confirmModal.loading}
           message={
             confirmModal.type === 'regenerate_qr'
-              ? 'Any previously shared QR screenshots will immediately stop working.'
+              ? 'Any previously shared or printed QR codes for this event will immediately stop working.'
               : `Are you sure you want to ${
                   confirmModal.payload === 'OPEN' ? 'activate' : 'deactivate'
                 } the attendance window for this event?`
