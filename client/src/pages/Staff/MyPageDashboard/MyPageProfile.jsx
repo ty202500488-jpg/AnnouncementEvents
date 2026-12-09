@@ -588,11 +588,25 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
     </div>
   );
 
+  const handleBackToFeed = () => {
+    if (window.history.length > 2) {
+      navigate(-1);
+    } else {
+      navigate('/staff/dashboard');
+    }
+  };
+
   const wrapWithLayout = (content) =>
     fromStaffDashboard ? (
-      <StaffDashboardLayout activePage="mypage" hideRightSidebar>
+      <div className="pageview-wrapper">
+        {navbarBlock}
         {content}
-      </StaffDashboardLayout>
+        <PortalMobileBottomNav
+          context="staff"
+          activePage=""
+          unreadNotifCount={unreadNotifCount}
+        />
+      </div>
     ) : (
       <MyPageDashboardLayout
         activeTab="profile"
@@ -627,8 +641,21 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
       <PortalToast toast={toast} onClose={() => setToast(null)} />
 
       {/* 1. FULL-BLEED PAGEVIEW HERO COVER & PROFILE SECTION */}
-      <section className="fb-cover-container fb-embedded-cover">
+      <section className={`fb-cover-container ${fromStaffDashboard ? '' : 'fb-embedded-cover'}`}>
         <div className="fb-cover-inner">
+          {fromStaffDashboard && (
+            <div className="fb-profile-back-bar">
+              <button
+                type="button"
+                className="fb-back-to-feed-btn"
+                onClick={handleBackToFeed}
+                aria-label="Back to Feed"
+              >
+                <i className="fa-solid fa-arrow-left" aria-hidden="true"></i>
+                <span>Back to Feed</span>
+              </button>
+            </div>
+          )}
           <div className="fb-cover-banner">
             {pageData?.coverUrl ? (
               <img src={pageData.coverUrl} alt={`${pageName} Cover`} />

@@ -66,6 +66,39 @@
   position: relative;
 }
 
+.fb-profile-back-bar {
+  display: flex;
+  align-items: center;
+  padding: 0.75rem 0.5rem 0.6rem;
+}
+
+.fb-back-to-feed-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.48rem 0.95rem;
+  border-radius: 9999px;
+  border: 1px solid #e2e8f0;
+  background-color: #ffffff;
+  color: #1e293b;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+
+.fb-back-to-feed-btn:hover {
+  background-color: #fff1f2;
+  border-color: #fecdd3;
+  color: #7B0D1E;
+  transform: translateX(-2px);
+}
+
+.fb-back-to-feed-btn i {
+  font-size: 0.82rem;
+}
+
 .fb-cover-banner {
   width: 100%;
   height: 280px;

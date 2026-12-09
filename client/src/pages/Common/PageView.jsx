@@ -581,23 +581,10 @@ export default function PageView({ role = 'guest' }) {
     }
   };
 
-  const effectiveShellRole = userRole !== 'guest' ? userRole : role;
-  const usePortalShell =
-    effectiveShellRole === 'student' ||
-    effectiveShellRole === 'staff' ||
-    effectiveShellRole === 'admin';
-  const wrapWithPortalShell = (content) => {
-    if (effectiveShellRole === 'admin') {
-      return <AdminLayout fullBleed showFloatingAccountActions>{content}</AdminLayout>;
-    }
-    if (effectiveShellRole === 'staff') {
-      return <StaffDashboardLayout activePage="" hideRightSidebar>{content}</StaffDashboardLayout>;
-    }
-    if (effectiveShellRole === 'student') {
-      return <DashboardLayout activePage="" hideRightSidebar>{content}</DashboardLayout>;
-    }
-    return content;
-  };
+  // Opening a page/org profile from the feed uses a clean full-width layout
+  // without the portal sidebar, replaced by a Back to Feed button.
+  const usePortalShell = false;
+  const wrapWithPortalShell = (content) => content;
 
   if (loading) {
     if (usePortalShell) {
@@ -657,21 +644,9 @@ export default function PageView({ role = 'guest' }) {
   const pageContent = (
     <div
       className={usePortalShell ? undefined : 'pageview-wrapper'}
-      style={
-        usePortalShell
-          ? {
-              width: '100%',
-              display: 'flex',
-              flexDirection: 'column',
-              ...(effectiveShellRole === 'admin'
-                ? { height: '100%', overflowY: 'auto', overflowX: 'hidden', backgroundColor: '#f0f2f5' }
-                : {}),
-            }
-          : undefined
-      }
+      style={undefined}
     >
-      {/* 1. TOP NAVIGATION BAR (Standalone view only; portal shell renders its own navbar & sidebar) */}
-      {!usePortalShell && (
+      {/* 1. TOP NAVIGATION BAR */}
       <div
         className="student-dashboard-wrapper fb-shell-layout fb-standalone-navbar"
         style={{
@@ -722,12 +697,22 @@ export default function PageView({ role = 'guest' }) {
           onLogout={token ? handleLogout : undefined}
         />
       </div>
-      )}
 
       {/* 2. FULL-BLEED FACEBOOK HERO COVER & PROFILE SECTION */}
-      <section className={`fb-cover-container ${usePortalShell ? 'fb-embedded-cover' : ''}`}>
+      <section className="fb-cover-container">
         <div className="fb-cover-inner">
-          
+          <div className="fb-profile-back-bar">
+            <button
+              type="button"
+              className="fb-back-to-feed-btn"
+              onClick={handleGoBack}
+              aria-label="Back to Feed"
+            >
+              <i className="fa-solid fa-arrow-left" aria-hidden="true"></i>
+              <span>Back to Feed</span>
+            </button>
+          </div>
+
           {/* Cover Photo Banner */}
           <div className="fb-cover-banner">
             {page.cover_url ? (
