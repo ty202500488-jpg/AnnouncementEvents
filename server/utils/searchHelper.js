@@ -102,6 +102,7 @@ async function searchPortalContent(db, { query = '', type = 'all', userId = null
                   ed.location
            FROM posts p
            LEFT JOIN pages pg ON p.page_id = pg.page_id
+           LEFT JOIN organizations o ON pg.organization_id = o.organization_id
            LEFT JOIN post_categories pc ON p.category_id = pc.category_id
            LEFT JOIN event_details ed ON p.post_id = ed.post_id
            WHERE p.is_archived = FALSE
@@ -109,17 +110,7 @@ async function searchPortalContent(db, { query = '', type = 'all', userId = null
              AND LOWER(COALESCE(p.status, 'published')) NOT IN ('draft', 'rejected', 'archived')
              AND (pg.page_id IS NULL OR LOWER(pg.status) IN ('approved', 'active'))
              AND ($4::text IS NULL OR p.post_type = $4)
-             AND (
-               TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) IN ('all campus', 'public', 'everyone', 'campus', '')
-               OR (
-                 $3::int IS NOT NULL
-                 AND TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) != 'private'
-                 AND EXISTS (
-                   SELECT 1 FROM page_follows pf
-                   WHERE pf.page_id = p.page_id AND pf.follower_user_id = $3
-                 )
-               )
-             )
+             AND ${require('./audienceVisibility').buildPostVisibilitySql({ userParam: '$3', postAlias: 'p', pageAlias: 'pg', orgAlias: 'o' })}
              AND (
                p.title ILIKE $1
                OR p.content ILIKE $1

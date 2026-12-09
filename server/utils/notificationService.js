@@ -451,7 +451,13 @@ async function notifyPublishedPost(db, { post, page = null, actorUserId = null }
 
         const postType = String(post.post_type || 'announcement').toLowerCase();
         const isEvent = postType === 'event';
-        const audienceNorm = String(post.audience || 'All Campus').toLowerCase();
+        const audienceNorm = String(post.audience || 'All Campus').trim().toLowerCase();
+        const isPrivatePost = audienceNorm === 'private';
+        if (isPrivatePost) {
+            return 0;
+        }
+        const isFollowersOnlyPost = ['followers', 'followers only', 'only followers'].includes(audienceNorm);
+        const isCollegeOnlyPost = ['college only', 'college', 'department only', 'my college'].includes(audienceNorm);
         const isStudentsOnly = audienceNorm === 'students only' || audienceNorm === 'all students';
         const isStaffOnly = audienceNorm.includes('faculty') || audienceNorm.includes('staff');
         const studentsAllowed = !isStaffOnly;
@@ -522,6 +528,9 @@ async function notifyPublishedPost(db, { post, page = null, actorUserId = null }
 
             if (role === 'student') {
                 if (!studentsAllowed) continue;
+                if (isFollowersOnlyPost && !isFollower) continue;
+                const sameCollege = Boolean(effectiveDeptId && userDeptId && effectiveDeptId === userDeptId);
+                if (isCollegeOnlyPost && !sameCollege) continue;
 
                 let allow = false;
                 if (isEvent) {
@@ -551,14 +560,16 @@ async function notifyPublishedPost(db, { post, page = null, actorUserId = null }
                 }
             } else if (role === 'staff') {
                 if (!staffAllowed) continue;
+                if (isFollowersOnlyPost && !isFollower) continue;
+                const sameDept = Boolean(c.staff_same_dept || (effectiveDeptId && userDeptId && effectiveDeptId === userDeptId));
+                if (isCollegeOnlyPost && !sameDept) continue;
 
                 let allow = false;
                 if (isEvent) {
-                    allow = Boolean(prefs.eventApprovalAlerts || (isFollower && prefs.departmentAnnouncements));
+                    allow = Boolean(prefs.eventApprovalAlerts || (isFollower && prefs.departmentAnnouncements) || (isCollegeOnlyPost && prefs.departmentAnnouncements));
                 } else if (isSpotlightPost || isUniversityAnnouncement) {
                     allow = Boolean(prefs.universityAnnouncements);
                 } else {
-                    const sameDept = Boolean(c.staff_same_dept || (effectiveDeptId && userDeptId && effectiveDeptId === userDeptId));
                     allow = Boolean((sameDept || isFollower) && prefs.departmentAnnouncements);
                 }
 

@@ -87,6 +87,12 @@ function isPostEligibleForPinning(post) {
     return { eligible: true };
 }
 
+const {
+    COLLEGE_ONLY_AUDIENCES,
+    isCollegeOnlyAudience,
+    buildSameCollegeMembershipSql
+} = require('./audienceVisibility');
+
 /**
  * Normalize audience string for visibility comparisons.
  */
@@ -96,7 +102,7 @@ function normalizeAudienceValue(audience) {
 
 /**
  * Check whether a viewer is authorized to see a post based on its audience setting.
- * Pinning must NEVER expose Followers-only or Private content to unauthorized viewers.
+ * Pinning must NEVER expose Followers-only, College-only, or Private content to unauthorized viewers.
  */
 function canViewerSeePostAudience(post, viewerContext = {}) {
     if (!post) return false;
@@ -105,6 +111,7 @@ function canViewerSeePostAudience(post, viewerContext = {}) {
     const isPageManager = Boolean(viewerContext.isPageManager);
     const isCreator = Boolean(viewerContext.isCreator);
     const isFollower = Boolean(viewerContext.isFollower);
+    const isSameCollege = Boolean(viewerContext.isSameCollege);
 
     if (isAdmin || isPageManager || isCreator) {
         return true;
@@ -116,6 +123,10 @@ function canViewerSeePostAudience(post, viewerContext = {}) {
 
     if (FOLLOWERS_ONLY_AUDIENCES.has(audience)) {
         return isFollower;
+    }
+
+    if (isCollegeOnlyAudience(audience) || COLLEGE_ONLY_AUDIENCES.has(audience)) {
+        return isSameCollege;
     }
 
     return true;
@@ -428,8 +439,11 @@ async function getPinnedPostForPage(db, { pageId, viewerUser = null, activeAyId 
                 ) THEN TRUE ELSE FALSE END AS is_page_manager,
                 CASE WHEN $2::int IS NOT NULL AND EXISTS(
                     SELECT 1 FROM page_follows pf WHERE pf.page_id = p.page_id AND pf.follower_user_id = $2
-                ) THEN TRUE ELSE FALSE END AS is_follower
+                ) THEN TRUE ELSE FALSE END AS is_follower,
+                CASE WHEN $2::int IS NOT NULL AND ${buildSameCollegeMembershipSql({ userParam: '$2', pageAlias: 'p', orgAlias: 'o' })}
+                THEN TRUE ELSE FALSE END AS is_same_college
          FROM pages p
+         LEFT JOIN organizations o ON p.organization_id = o.organization_id
          WHERE p.page_id = $1
          LIMIT 1`,
         [numericPageId, viewerUserId]
@@ -527,24 +541,28 @@ async function getPinnedPostForPage(db, { pageId, viewerUser = null, activeAyId 
         return { ok: true, status: 200, pinnedPost: null };
     }
 
-    // Respect audience permissions (Followers-only / Private)
+    // Respect audience permissions (Followers-only / College-only / Private)
     const isCreator = Boolean(viewerUserId && Number(post.creator_user_id) === viewerUserId);
     const canSee = canViewerSeePostAudience(post, {
         isAdmin,
         isPageManager: Boolean(page.is_page_manager),
         isCreator,
-        isFollower: Boolean(page.is_follower)
+        isFollower: Boolean(page.is_follower),
+        isSameCollege: Boolean(page.is_same_college)
     });
 
     if (!canSee) {
         return { ok: true, status: 200, pinnedPost: null };
     }
 
+const { attachPostImages } = require('./postImagesHelper');
+
+    const [postWithImages] = await attachPostImages(db, [post]);
     return {
         ok: true,
         status: 200,
         pinnedPost: {
-            ...post,
+            ...(postWithImages || post),
             is_owner: Boolean(isAdmin || page.is_page_manager || isCreator)
         }
     };

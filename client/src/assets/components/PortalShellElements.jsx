@@ -1256,7 +1256,7 @@ export function PostPageAvatar({ avatarUrl, label = 'University Office', fallbac
 }
 
 /**
- * Normalize a post's audience into 'private', 'followers', or 'public'.
+ * Normalize a post's audience into 'private', 'followers', 'college', or 'public'.
  */
 export function normalizePostAudience(audience) {
   const normalized = String(audience || '').trim().toLowerCase();
@@ -1264,11 +1264,14 @@ export function normalizePostAudience(audience) {
   if (normalized === 'followers' || normalized === 'followers only' || normalized === 'only followers') {
     return 'followers';
   }
+  if (normalized === 'college only' || normalized === 'college' || normalized === 'department only' || normalized === 'my college') {
+    return 'college';
+  }
   return 'public';
 }
 
 /**
- * Display whether a post is Public, Followers, or Private (icon-only by default like Facebook).
+ * Display whether a post is Public, Followers, College Only, or Private (icon-only by default like Facebook).
  */
 export function PostAudienceBadge({ audience, showLabel = false }) {
   const kind = normalizePostAudience(audience);
@@ -1277,7 +1280,9 @@ export function PostAudienceBadge({ audience, showLabel = false }) {
       ? { label: 'Private', icon: 'fa-solid fa-lock', color: '#64748b', title: 'Private — Visible to page admins/owners only' }
       : kind === 'followers'
         ? { label: 'Followers', icon: 'fa-solid fa-user-group', color: '#64748b', title: 'Followers — Visible to page followers only' }
-        : { label: 'Public', icon: 'fa-solid fa-earth-americas', color: '#64748b', title: 'Public — Visible to everyone' };
+        : kind === 'college'
+          ? { label: 'College Only', icon: 'fa-solid fa-building-columns', color: '#64748b', title: 'College Only — Visible to members of this college department only' }
+          : { label: 'Public', icon: 'fa-solid fa-earth-americas', color: '#64748b', title: 'Public — Visible to everyone' };
 
   return (
     <span
@@ -2146,14 +2151,18 @@ export function EventDetailsModal({
           </div>
 
           {/* Media */}
-          {postImage && (
-            <div className="pf-post-media">
-              <img
-                src={postImage}
-                alt={event.title || event.event_title || 'Event'}
-              />
-            </div>
-          )}
+          {(() => {
+            const modalImages = Array.isArray(event.images) && event.images.length > 0
+              ? event.images.filter(Boolean)
+              : Array.isArray(event.image_urls) && event.image_urls.length > 0
+                ? event.image_urls.filter(Boolean)
+                : postImage
+                  ? [postImage]
+                  : [];
+            return modalImages.length > 0 ? (
+              <PostMediaGallery images={modalImages} title={event.title || event.event_title || 'Event'} />
+            ) : null;
+          })()}
 
           {/* Event Info Strip */}
           <div className="pf-event-strip">
@@ -3766,6 +3775,221 @@ export function formatEventScheduleShort(value) {
 /**
  * Redesigned unified feed card for Announcements and Events across Student, Staff, and MyPage portals.
  */
+/**
+ * Full-screen Facebook-style image lightbox with Next / Previous navigation,
+ * keyboard controls (ArrowLeft, ArrowRight, Escape), counter, and thumbnails.
+ */
+export function PostImageLightbox({ images = [], initialIndex = 0, title = '', onClose }) {
+  const safeImages = Array.isArray(images) ? images.filter(Boolean) : [];
+  const [activeIndex, setActiveIndex] = useState(() =>
+    Math.min(Math.max(0, initialIndex), Math.max(0, safeImages.length - 1))
+  );
+
+  const total = safeImages.length;
+
+  const goPrev = useCallback(() => {
+    if (total <= 1) return;
+    setActiveIndex((prev) => (prev - 1 + total) % total);
+  }, [total]);
+
+  const goNext = useCallback(() => {
+    if (total <= 1) return;
+    setActiveIndex((prev) => (prev + 1) % total);
+  }, [total]);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        onClose?.();
+      } else if (e.key === 'ArrowRight') {
+        goNext();
+      } else if (e.key === 'ArrowLeft') {
+        goPrev();
+      }
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [onClose, goNext, goPrev]);
+
+  if (total === 0) return null;
+
+  return createPortal(
+    <div
+      className="pf-lightbox-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title ? `Photos for ${title}` : 'Photo viewer'}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClose?.();
+      }}
+    >
+      <div className="pf-lightbox-topbar" onClick={(e) => e.stopPropagation()}>
+        <div className="pf-lightbox-meta">
+          {total > 1 && (
+            <span className="pf-lightbox-counter">
+              {activeIndex + 1} / {total}
+            </span>
+          )}
+          {title && <span className="pf-lightbox-title">{title}</span>}
+        </div>
+        <button
+          type="button"
+          className="pf-lightbox-close"
+          onClick={onClose}
+          aria-label="Close photo viewer"
+        >
+          <i className="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <div className="pf-lightbox-stage" onClick={(e) => e.stopPropagation()}>
+        {total > 1 && (
+          <button
+            type="button"
+            className="pf-lightbox-nav is-prev"
+            onClick={goPrev}
+            aria-label="Previous photo"
+          >
+            <i className="fa-solid fa-chevron-left" aria-hidden="true"></i>
+          </button>
+        )}
+
+        <img
+          src={safeImages[activeIndex]}
+          alt={`${title || 'Post attachment'} ${activeIndex + 1} of ${total}`}
+          className="pf-lightbox-image"
+        />
+
+        {total > 1 && (
+          <button
+            type="button"
+            className="pf-lightbox-nav is-next"
+            onClick={goNext}
+            aria-label="Next photo"
+          >
+            <i className="fa-solid fa-chevron-right" aria-hidden="true"></i>
+          </button>
+        )}
+      </div>
+
+      {total > 1 && (
+        <div className="pf-lightbox-thumbs" onClick={(e) => e.stopPropagation()}>
+          {safeImages.map((src, idx) => (
+            <button
+              key={idx}
+              type="button"
+              className={`pf-lightbox-thumb ${idx === activeIndex ? 'is-active' : ''}`}
+              onClick={() => setActiveIndex(idx)}
+              aria-label={`View photo ${idx + 1}`}
+            >
+              <img src={src} alt={`Thumbnail ${idx + 1}`} />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>,
+    document.body
+  );
+}
+
+/**
+ * Facebook-style photo collage for 1 to 5+ images.
+ * - 1 image: full-width single image
+ * - 2 images: 2 equal columns
+ * - 3 images: 1 wide on top + 2 equal below
+ * - 4 images: 2x2 grid
+ * - 5+ images: 2 equal images on top row + 3 equal images on bottom row,
+ *              with a "+N" dark overlay on the 5th tile when > 5 images.
+ * Clicking any tile opens PostImageLightbox at that image's index.
+ */
+export function PostMediaGallery({ images = [], title = '', className = '' }) {
+  const safeImages = Array.isArray(images) ? images.filter(Boolean) : [];
+  const [lightboxIndex, setLightboxIndex] = useState(null);
+
+  if (safeImages.length === 0) return null;
+
+  const openAt = (idx, e) => {
+    if (e) e.stopPropagation();
+    setLightboxIndex(idx);
+  };
+
+  if (safeImages.length === 1) {
+    return (
+      <>
+        <div
+          className={`pf-post-media is-clickable-media ${className}`.trim()}
+          role="button"
+          tabIndex={0}
+          onClick={(e) => openAt(0, e)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              openAt(0, e);
+            }
+          }}
+          aria-label={`View photo${title ? ` for ${title}` : ''}`}
+        >
+          <img src={safeImages[0]} alt={title || 'Post attachment'} loading="lazy" />
+        </div>
+        {lightboxIndex !== null && (
+          <PostImageLightbox
+            images={safeImages}
+            initialIndex={lightboxIndex}
+            title={title}
+            onClose={() => setLightboxIndex(null)}
+          />
+        )}
+      </>
+    );
+  }
+
+  const visibleCount = Math.min(safeImages.length, 5);
+  const layoutClass = `is-count-${visibleCount}`;
+  const overflowCount = safeImages.length - 5;
+
+  return (
+    <>
+      <div className={`pf-post-media pf-post-media-multi ${layoutClass} ${className}`.trim()}>
+        {safeImages.slice(0, visibleCount).map((src, idx) => (
+          <div
+            key={idx}
+            className="pf-post-media-tile"
+            role="button"
+            tabIndex={0}
+            onClick={(e) => openAt(idx, e)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                openAt(idx, e);
+              }
+            }}
+            aria-label={`View photo ${idx + 1} of ${safeImages.length}`}
+          >
+            <img src={src} alt={`${title || 'Post attachment'} ${idx + 1}`} loading="lazy" />
+            {idx === 4 && overflowCount > 0 && (
+              <span className="pf-post-media-more">+{overflowCount}</span>
+            )}
+          </div>
+        ))}
+      </div>
+      {lightboxIndex !== null && (
+        <PostImageLightbox
+          images={safeImages}
+          initialIndex={lightboxIndex}
+          title={title}
+          onClose={() => setLightboxIndex(null)}
+        />
+      )}
+    </>
+  );
+}
+
 export function PortalFeedPostCard({
   item,
   isEvent = false,
@@ -3919,22 +4143,9 @@ export function PortalFeedPostCard({
         )}
       </div>
 
-      {/* Media (supports single photo, multi-photo grid, and uniform neutral placeholder in grid mode) */}
-      {mediaList.length > 1 ? (
-        <div className={`pf-post-media pf-post-media-multi is-count-${Math.min(mediaList.length, 3)}`}>
-          {mediaList.slice(0, 3).map((src, idx) => (
-            <div key={idx} className="pf-post-media-tile">
-              <img src={src} alt={`${postTitle || 'Post attachment'} ${idx + 1}`} loading="lazy" />
-              {idx === 2 && mediaList.length > 3 && (
-                <span className="pf-post-media-more">+{mediaList.length - 3}</span>
-              )}
-            </div>
-          ))}
-        </div>
-      ) : mediaList.length === 1 ? (
-        <div className="pf-post-media">
-          <img src={mediaList[0]} alt={postTitle || 'Post attachment'} loading="lazy" />
-        </div>
+      {/* Media (Facebook-style 1 to 5+ collage with lightbox, or uniform neutral placeholder in grid mode) */}
+      {mediaList.length > 0 ? (
+        <PostMediaGallery images={mediaList} title={postTitle} />
       ) : uniformGrid ? (
         <div
           className={`pf-post-media is-placeholder ${isEvent ? 'is-event' : 'is-announcement'}`}

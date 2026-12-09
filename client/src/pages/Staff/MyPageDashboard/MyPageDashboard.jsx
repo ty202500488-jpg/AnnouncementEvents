@@ -138,8 +138,7 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
   const [requiresRegistration, setRequiresRegistration] = useState(true);
   const [registrationMode, setRegistrationMode] = useState('first_come');
   const [registrationRequirements, setRegistrationRequirements] = useState([]);
-  const [selectedImage, setSelectedImage] = useState(null);
-  const [imagePreview, setImagePreview] = useState(null);
+  const [imagePreviews, setImagePreviews] = useState([]);
   const [removeExistingImage, setRemoveExistingImage] = useState(false);
   const [isUniversityWide, setIsUniversityWide] = useState(false);
   const [spotlightExpiresAt, setSpotlightExpiresAt] = useState('');
@@ -158,6 +157,9 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
   const [pageAvatarUrl, setPageAvatarUrl] = useState('');
   const [myPageId, setMyPageId] = useState(null);
   const [pageApprovalStatus, setPageApprovalStatus] = useState(null);
+  const [pageDepartmentId, setPageDepartmentId] = useState(null);
+  const [pageCollegeName, setPageCollegeName] = useState('');
+  const [pageCollegeCode, setPageCollegeCode] = useState('');
   const [userName, setUserName] = useState('Staff User');
   const [togglingPageId, setTogglingPageId] = useState(null);
   const [hiddenPosts, setHiddenPosts] = useState({});
@@ -212,6 +214,9 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
             }
           }
           setPageApprovalStatus(statusData.status || 'Pending');
+          setPageDepartmentId(statusData.departmentId || statusData.department_id || null);
+          setPageCollegeName(statusData.collegeName || '');
+          setPageCollegeCode(statusData.collegeCode || '');
         }
       }
     } catch (err) {
@@ -449,27 +454,60 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
     reader.readAsDataURL(file);
   });
 
+  const MAX_COMPOSER_IMAGES = 10;
+
   const handleImageSelect = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    if (file.size > 10 * 1024 * 1024) {
-      showToast('File Too Large', 'Selected image exceeds 10MB limit.', 'warning');
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    const remainingSlots = MAX_COMPOSER_IMAGES - imagePreviews.length;
+    if (remainingSlots <= 0) {
+      showToast('Photo Limit Reached', `You can attach up to ${MAX_COMPOSER_IMAGES} photos per post.`, 'warning');
+      if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
-    try {
-      const dataUrl = await readFileAsScaledDataUrl(file);
-      setSelectedImage(file);
-      setImagePreview(dataUrl);
-      setRemoveExistingImage(false);
-    } catch (err) {
-      console.error('Failed to read image:', err);
-      showToast('Image Error', 'Could not load the selected image.', 'error');
+
+    const filesToProcess = files.slice(0, remainingSlots);
+    if (files.length > remainingSlots) {
+      showToast('Photo Limit', `Only the first ${remainingSlots} photo(s) were added (max ${MAX_COMPOSER_IMAGES} per post).`, 'info');
     }
+
+    const newUrls = [];
+    for (const file of filesToProcess) {
+      if (file.size > 10 * 1024 * 1024) {
+        showToast('File Too Large', `"${file.name}" exceeds the 10MB limit and was skipped.`, 'warning');
+        continue;
+      }
+      try {
+        const dataUrl = await readFileAsScaledDataUrl(file);
+        newUrls.push(dataUrl);
+      } catch (err) {
+        console.error('Failed to read image:', err);
+      }
+    }
+
+    if (newUrls.length > 0) {
+      setImagePreviews((prev) => [...prev, ...newUrls].slice(0, MAX_COMPOSER_IMAGES));
+      setRemoveExistingImage(false);
+    } else {
+      showToast('Image Error', 'Could not load the selected image(s).', 'error');
+    }
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  const handleRemoveImage = () => {
-    setSelectedImage(null);
-    setImagePreview(null);
+  const handleRemoveImageAt = (indexToRemove) => {
+    setImagePreviews((prev) => {
+      const next = prev.filter((_, idx) => idx !== indexToRemove);
+      if (next.length === 0) {
+        setRemoveExistingImage(true);
+      }
+      return next;
+    });
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleClearAllImages = () => {
+    setImagePreviews([]);
     setRemoveExistingImage(true);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
@@ -498,8 +536,7 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
     setRegistrationMode('first_come');
     setRegistrationRequirements([]);
     setCategoryId('');
-    setSelectedImage(null);
-    setImagePreview(null);
+    setImagePreviews([]);
     setRemoveExistingImage(false);
     setIsUniversityWide(false);
     setSpotlightExpiresAt('');
@@ -523,8 +560,14 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
     setRequiresRegistration(item.requires_registration !== false);
     setRegistrationMode(item.registration_mode || 'first_come');
     setRegistrationRequirements(normalizeEventRequirements(item.registration_requirements));
-    setImagePreview(item.image_url || item.image || null);
-    setSelectedImage(null);
+    const existingImages = Array.isArray(item.images) && item.images.length > 0
+      ? item.images.filter(Boolean)
+      : Array.isArray(item.image_urls) && item.image_urls.length > 0
+        ? item.image_urls.filter(Boolean)
+        : (item.image_url || item.image)
+          ? [item.image_url || item.image]
+          : [];
+    setImagePreviews(existingImages);
     setRemoveExistingImage(false);
     setIsUniversityWide(Boolean(item.is_university_wide));
     let formattedExpiresAt = '';
@@ -606,8 +649,9 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
           capacity: capacity ? parseInt(capacity) : null,
           category_id: categoryId ? parseInt(categoryId) : null,
           audience,
-          image_data: imagePreview || null,
-          remove_image: removeExistingImage,
+          images: imagePreviews,
+          image_data: imagePreviews[0] || null,
+          remove_image: removeExistingImage || imagePreviews.length === 0,
           requires_registration: requiresRegistration,
           registration_mode: registrationMode,
           registration_requirements: requiresRegistration ? registrationRequirements : [],
@@ -618,8 +662,9 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
           description: quickBody,
           category_id: categoryId ? parseInt(categoryId) : null,
           audience,
-          image_data: imagePreview || null,
-          remove_image: removeExistingImage,
+          images: imagePreviews,
+          image_data: imagePreviews[0] || null,
+          remove_image: removeExistingImage || imagePreviews.length === 0,
           ...spotlightPayload
         };
 
@@ -652,7 +697,8 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
               description: quickBody,
               category_id: categoryId ? parseInt(categoryId) : null,
               audience,
-              image_data: imagePreview || null,
+              images: imagePreviews,
+              image_data: imagePreviews[0] || null,
               ...spotlightPayload
             })
           });
@@ -685,7 +731,8 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
               capacity: capacity ? parseInt(capacity) : null,
               category_id: categoryId ? parseInt(categoryId) : null,
               audience,
-              image_data: imagePreview || null,
+              images: imagePreviews,
+              image_data: imagePreviews[0] || null,
               requires_registration: requiresRegistration,
               registration_mode: registrationMode,
               registration_requirements: requiresRegistration ? registrationRequirements : [],
@@ -828,6 +875,16 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
                       ? [
                           { value: 'All Campus', label: 'Public', desc: 'Anyone on or off the portal can see this post.', icon: 'fa-solid fa-earth-americas' },
                           { value: 'University-Wide', label: 'Spotlight', desc: 'Rotates in the Student & Staff Spotlight after Admin approval.', icon: 'fa-solid fa-bullhorn' },
+                          ...(pageDepartmentId || audience === 'College Only'
+                            ? [
+                                {
+                                  value: 'College Only',
+                                  label: pageCollegeCode ? `${pageCollegeCode} Only` : 'College Only',
+                                  desc: `Only students and staff in ${pageCollegeName || 'your college department'} can see this post.`,
+                                  icon: 'fa-solid fa-building-columns',
+                                },
+                              ]
+                            : []),
                           { value: 'Followers Only', label: 'Followers', desc: 'Only users who follow your page can see this post.', icon: 'fa-solid fa-user-group' },
                           { value: 'Private', label: 'Private', desc: 'Only page admins and members can see this post.', icon: 'fa-solid fa-lock' },
                         ]
@@ -976,14 +1033,24 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
                               ? 'fa-solid fa-bullhorn'
                               : audience === 'Private'
                                 ? 'fa-solid fa-lock'
-                                : audience === 'Followers Only'
-                                  ? 'fa-solid fa-user-group'
-                                  : 'fa-solid fa-earth-americas'
+                                : audience === 'College Only'
+                                  ? 'fa-solid fa-building-columns'
+                                  : audience === 'Followers Only'
+                                    ? 'fa-solid fa-user-group'
+                                    : 'fa-solid fa-earth-americas'
                           }
                           style={{ fontSize: '0.72rem', color: isUniversityWide ? '#881337' : '#64748b' }}
                         ></i>
                         <span>
-                          {isUniversityWide ? 'Spotlight' : audience === 'Private' ? 'Private' : audience === 'Followers Only' ? 'Followers' : 'Public'}
+                          {isUniversityWide
+                            ? 'Spotlight'
+                            : audience === 'Private'
+                              ? 'Private'
+                              : audience === 'College Only'
+                                ? (pageCollegeCode ? `${pageCollegeCode} Only` : 'College Only')
+                                : audience === 'Followers Only'
+                                  ? 'Followers'
+                                  : 'Public'}
                         </span>
                         <i className="fa-solid fa-caret-down" style={{ fontSize: '0.7rem' }}></i>
                       </button>
@@ -1069,25 +1136,87 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
                   required
                 ></textarea>
 
-                {imagePreview && (
-                  <div style={{ position: 'relative', width: '100%', maxHeight: '220px', overflow: 'hidden', borderRadius: '0.5rem', border: '1px solid #e2e8f0' }}>
-                    <img src={imagePreview} alt="Upload preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    <button 
-                      type="button" 
-                      onClick={handleRemoveImage}
-                      style={{ position: 'absolute', top: '0.5rem', right: '0.5rem', backgroundColor: 'rgba(15, 23, 42, 0.75)', color: '#ffffff', border: 'none', borderRadius: '50%', width: '28px', height: '28px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                {imagePreviews.length > 0 && (
+                  <div style={{ border: '1px solid #e2e8f0', borderRadius: '0.625rem', padding: '0.5rem', backgroundColor: '#f8fafc', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 0.25rem' }}>
+                      <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#475569' }}>
+                        {imagePreviews.length} {imagePreviews.length === 1 ? 'photo' : 'photos'} attached
+                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                        {imagePreviews.length < MAX_COMPOSER_IMAGES && (
+                          <button
+                            type="button"
+                            onClick={() => fileInputRef.current?.click()}
+                            style={{ fontSize: '0.75rem', fontWeight: 700, color: '#881337', background: '#fff1f2', border: '1px solid #fecdd3', borderRadius: '0.4rem', padding: '0.22rem 0.55rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+                          >
+                            <i className="fa-solid fa-plus" style={{ fontSize: '0.68rem' }}></i>
+                            <span>Add Photos</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={handleClearAllImages}
+                          style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.4rem', padding: '0.22rem 0.5rem', cursor: 'pointer' }}
+                        >
+                          Clear all
+                        </button>
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns:
+                          imagePreviews.length === 1
+                            ? '1fr'
+                            : imagePreviews.length === 2
+                              ? 'repeat(2, minmax(0, 1fr))'
+                              : imagePreviews.length === 3
+                                ? 'repeat(3, minmax(0, 1fr))'
+                                : 'repeat(3, minmax(0, 1fr))',
+                        gap: '0.35rem',
+                        maxHeight: '240px',
+                        overflowY: 'auto',
+                      }}
                     >
-                      <i className="fa-solid fa-xmark" style={{ fontSize: '14px' }}></i>
-                    </button>
+                      {imagePreviews.map((src, idx) => (
+                        <div
+                          key={idx}
+                          style={{
+                            position: 'relative',
+                            height: imagePreviews.length === 1 ? '190px' : '110px',
+                            borderRadius: '0.45rem',
+                            overflow: 'hidden',
+                            backgroundColor: '#0f172a',
+                            border: '1px solid #e2e8f0',
+                          }}
+                        >
+                          <img
+                            src={src}
+                            alt={`Upload preview ${idx + 1}`}
+                            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveImageAt(idx)}
+                            title="Remove photo"
+                            aria-label={`Remove photo ${idx + 1}`}
+                            style={{ position: 'absolute', top: '0.35rem', right: '0.35rem', backgroundColor: 'rgba(15, 23, 42, 0.78)', color: '#ffffff', border: 'none', borderRadius: '50%', width: '24px', height: '24px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                          >
+                            <i className="fa-solid fa-xmark" style={{ fontSize: '12px' }}></i>
+                          </button>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
 
-                <input id="post-image-upload" name="image" type="file" accept="image/*" ref={fileInputRef} onChange={handleImageSelect} style={{ display: 'none' }} />
+                <input id="post-image-upload" name="image" type="file" accept="image/*" multiple ref={fileInputRef} onChange={handleImageSelect} style={{ display: 'none' }} />
 
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 1rem', border: '1px solid #cbd5e1', borderRadius: '0.5rem', backgroundColor: '#f8fafc' }}>
                   <span style={{ fontWeight: 600, fontSize: '0.8125rem', color: '#0f172a' }}>Add to your post</span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <button type="button" onClick={() => fileInputRef.current?.click()} title="Add Photo" aria-label="Add Photo" style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.4rem', padding: '0.4rem 0.55rem', cursor: 'pointer', color: '#15803d', fontSize: '1.05rem' }}><i className="fa-solid fa-image"></i></button>
+                    <button type="button" onClick={() => fileInputRef.current?.click()} title="Add Photos (up to 10)" aria-label="Add Photos" style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.4rem', padding: '0.4rem 0.55rem', cursor: 'pointer', color: '#15803d', fontSize: '1.05rem' }}><i className="fa-solid fa-images"></i></button>
                     <button type="button" onClick={() => setPostType(postType === 'event' ? 'announcement' : 'event')} title="Toggle Event" aria-label="Toggle Event" style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.4rem', padding: '0.4rem 0.55rem', cursor: 'pointer', color: '#b45309', fontSize: '1.05rem' }}><i className="fa-solid fa-calendar-days"></i></button>
                     {postType === 'event' && (
                       <button type="button" onClick={() => { const loc = prompt('Enter Location:', location); if(loc !== null) setLocation(loc); }} title="Set Location" aria-label="Set Location" style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.4rem', padding: '0.4rem 0.55rem', cursor: 'pointer', color: '#be123c', fontSize: '1.05rem' }}><i className="fa-solid fa-location-dot"></i></button>

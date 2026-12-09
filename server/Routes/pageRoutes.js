@@ -44,6 +44,17 @@ const {
     clearPinnedStatusForPost
 } = require('../utils/pinnedPostHelper');
 const {
+    isCollegeOnlyAudience,
+    canonicalizeAudience,
+    getPageEffectiveDepartment,
+    buildPostVisibilitySql
+} = require('../utils/audienceVisibility');
+const {
+    parsePostImagesPayload,
+    savePostImages,
+    attachPostImages
+} = require('../utils/postImagesHelper');
+const {
     ensureAttendanceSchema,
     validateEventGeofenceInput
 } = require('../utils/attendanceHelper');
@@ -228,8 +239,13 @@ router.get('/my-page-status', async (req, res) => {
         const pageQuery = await pool.query(
             `SELECT p.page_id, p.page_name, p.page_code, p.page_description, p.status,
                     p.department_id, p.organization_id, p.avatar_url,
+                    COALESCE(p.department_id, o.department_id) AS effective_department_id,
+                    d.department_name AS college_name,
+                    d.department_code AS college_code,
                     COALESCE((SELECT COUNT(*)::int FROM page_follows pf WHERE pf.page_id = p.page_id), 0) AS followers_count
              FROM pages p
+             LEFT JOIN organizations o ON p.organization_id = o.organization_id
+             LEFT JOIN departments d ON COALESCE(p.department_id, o.department_id) = d.department_id
              LEFT JOIN page_members pm ON p.page_id = pm.page_id AND pm.user_id = $1 AND LOWER(pm.status) = 'active'
              WHERE p.created_by = $1 OR pm.user_id = $1
              ORDER BY p.page_id DESC
@@ -242,6 +258,7 @@ router.get('/my-page-status', async (req, res) => {
         }
 
         const page = pageQuery.rows[0];
+        const effectiveDeptId = page.effective_department_id ? Number(page.effective_department_id) : null;
         return res.status(200).json({
             exists: true,
             id: page.page_id,
@@ -254,6 +271,10 @@ router.get('/my-page-status', async (req, res) => {
             followers_count: page.followers_count || 0,
             followersCount: page.followers_count || 0,
             status: String(page.status || 'Pending').toLowerCase(),
+            departmentId: effectiveDeptId,
+            department_id: effectiveDeptId,
+            collegeName: page.college_name || null,
+            collegeCode: page.college_code || null,
             category: page.department_id ? 'Academic College' : 'Student Organization'
         });
     } catch (error) {
@@ -620,32 +641,20 @@ router.get('/spotlight', async (req, res) => {
                AND ($2::int IS NULL OR p.academic_year_id = $2)
                AND (pg.page_id IS NULL OR LOWER(COALESCE(pg.status, 'approved')) IN ('approved', 'active'))
                AND (p.expires_at IS NULL OR p.expires_at > NOW())
-               AND (
-                   TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) NOT IN ('followers', 'followers only', 'only followers', 'private')
-                   OR (
-                       p.is_university_wide = TRUE
-                       AND $1::int IS NOT NULL
-                       AND (
-                           pg.created_by = $1
-                           OR p.creator_user_id = $1
-                           OR EXISTS(SELECT 1 FROM page_members pm WHERE pm.page_id = p.page_id AND pm.user_id = $1 AND LOWER(pm.status) = 'active')
-                           OR (
-                               TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) IN ('followers', 'followers only', 'only followers')
-                               AND EXISTS(SELECT 1 FROM page_follows pf_vis WHERE pf_vis.page_id = p.page_id AND pf_vis.follower_user_id = $1)
-                           )
-                       )
-                   )
-               )
+               AND ${buildPostVisibilitySql({ userParam: '$1', postAlias: 'p', pageAlias: 'pg', orgAlias: 'o' })}
              ORDER BY p.is_university_wide DESC, COALESCE(p.published_at, p.created_at) DESC, p.post_id DESC
              LIMIT 20`,
             [userId || null, activeAyId]
         );
 
-        const items = spotlightRes.rows.map((row) => {
-            const formatted = formatPostImageRow({ ...row });
-            delete formatted.post_image_mime;
-            return formatted;
-        });
+        const items = await attachPostImages(
+            pool,
+            spotlightRes.rows.map((row) => {
+                const formatted = formatPostImageRow({ ...row });
+                delete formatted.post_image_mime;
+                return formatted;
+            })
+        );
 
         return res.status(200).json({ items });
     } catch (error) {
@@ -686,26 +695,14 @@ const handleDashboardFetch = async (req, res) => {
                     pg.avatar_url AS page_avatar_url
              FROM posts p
              LEFT JOIN pages pg ON p.page_id = pg.page_id
+             LEFT JOIN organizations o ON pg.organization_id = o.organization_id
              LEFT JOIN post_categories pc ON p.category_id = pc.category_id
              WHERE p.post_type = 'announcement'
                AND p.is_archived = FALSE
                AND LOWER(p.moderation_status) = 'approved'
                AND ($2::int IS NULL OR p.academic_year_id = $2)
                AND (pg.page_id IS NULL OR LOWER(COALESCE(pg.status, 'approved')) IN ('approved', 'active'))
-               AND (
-                   LOWER(COALESCE(p.audience, 'All Campus')) NOT IN ('followers', 'followers only', 'only followers', 'private')
-                   OR (
-                       $1::int IS NOT NULL AND (
-                           pg.created_by = $1
-                           OR p.creator_user_id = $1
-                           OR EXISTS(SELECT 1 FROM page_members pm WHERE pm.page_id = p.page_id AND pm.user_id = $1 AND LOWER(pm.status) = 'active')
-                           OR (
-                               LOWER(COALESCE(p.audience, 'All Campus')) IN ('followers', 'followers only', 'only followers')
-                               AND EXISTS(SELECT 1 FROM page_follows pf_vis WHERE pf_vis.page_id = p.page_id AND pf_vis.follower_user_id = $1)
-                           )
-                       )
-                   )
-               )
+               AND ${buildPostVisibilitySql({ userParam: '$1', postAlias: 'p', pageAlias: 'pg', orgAlias: 'o' })}
              ORDER BY p.is_pinned DESC, p.created_at DESC`,
             [userId || null, activeAyId]
         );
@@ -759,6 +756,7 @@ const handleDashboardFetch = async (req, res) => {
              FROM posts p
              JOIN event_details ed ON p.post_id = ed.post_id
              LEFT JOIN pages pg ON p.page_id = pg.page_id
+             LEFT JOIN organizations o ON pg.organization_id = o.organization_id
              LEFT JOIN post_categories pc ON p.category_id = pc.category_id
              LEFT JOIN event_registrations er ON ed.post_id = er.event_post_id
              WHERE p.post_type = 'event'
@@ -766,28 +764,20 @@ const handleDashboardFetch = async (req, res) => {
                AND LOWER(p.moderation_status) = 'approved'
                AND ($2::int IS NULL OR p.academic_year_id = $2)
                AND (pg.page_id IS NULL OR LOWER(COALESCE(pg.status, 'approved')) IN ('approved', 'active'))
-               AND (
-                   LOWER(COALESCE(p.audience, 'All Campus')) NOT IN ('followers', 'followers only', 'only followers', 'private')
-                   OR (
-                       $1::int IS NOT NULL AND (
-                           pg.created_by = $1
-                           OR p.creator_user_id = $1
-                           OR EXISTS(SELECT 1 FROM page_members pm WHERE pm.page_id = p.page_id AND pm.user_id = $1 AND LOWER(pm.status) = 'active')
-                           OR (
-                               LOWER(COALESCE(p.audience, 'All Campus')) IN ('followers', 'followers only', 'only followers')
-                               AND EXISTS(SELECT 1 FROM page_follows pf_vis WHERE pf_vis.page_id = p.page_id AND pf_vis.follower_user_id = $1)
-                           )
-                       )
-                   )
-               )
+               AND ${buildPostVisibilitySql({ userParam: '$1', postAlias: 'p', pageAlias: 'pg', orgAlias: 'o' })}
              GROUP BY p.post_id, ed.post_id, pg.page_id, pc.category_id
              ORDER BY p.created_at DESC`,
             [userId || null, activeAyId]
         );
 
+        const [announcementsWithImages, eventsWithImages] = await Promise.all([
+            attachPostImages(pool, annRes.rows),
+            attachPostImages(pool, evRes.rows)
+        ]);
+
         return res.status(200).json({
-            announcements: annRes.rows,
-            events: evRes.rows
+            announcements: announcementsWithImages,
+            events: eventsWithImages
         });
     } catch (error) {
         console.error('Error fetching dashboard data:', error);
@@ -916,10 +906,15 @@ router.get('/mypage/posts', async (req, res) => {
             params
         );
 
+        const [announcementsWithImages, eventsWithImages] = await Promise.all([
+            attachPostImages(pool, annRes.rows),
+            attachPostImages(pool, evRes.rows)
+        ]);
+
         return res.status(200).json({
-            announcements: annRes.rows,
-            events: evRes.rows,
-            posts: [...annRes.rows, ...evRes.rows]
+            announcements: announcementsWithImages,
+            events: eventsWithImages,
+            posts: [...announcementsWithImages, ...eventsWithImages]
         });
     } catch (err) {
         console.error('Error fetching mypage posts:', err);
@@ -1170,6 +1165,26 @@ function requiresPublicAdminApproval(audience, user) {
     return String(user?.role || '').toLowerCase() !== 'admin';
 }
 
+async function validateAudienceForPage(db, pageId, rawAudience, isUniversityWide = false) {
+    const finalAudience = canonicalizeAudience(rawAudience || 'All Campus');
+    if (isCollegeOnlyAudience(finalAudience)) {
+        if (isUniversityWide) {
+            return {
+                valid: false,
+                message: 'College Only posts cannot be published to the University-Wide Spotlight.'
+            };
+        }
+        const effectiveDept = await getPageEffectiveDepartment(db, pageId);
+        if (!effectiveDept) {
+            return {
+                valid: false,
+                message: 'College Only audience is only available for pages tied to a college department.'
+            };
+        }
+    }
+    return { valid: true, audience: finalAudience };
+}
+
 async function assertPageApprovedForPosting(res, pageId) {
     const pageRes = await pool.query(
         `SELECT page_id, page_name, status FROM pages WHERE page_id = $1 LIMIT 1`,
@@ -1204,19 +1219,13 @@ router.post('/announcements', async (req, res) => {
             return res.status(400).json({ message: 'Title and content/description are required.' });
         }
 
-        const rawImage = image_data || image_url || null;
-        let parsedImg = null;
-        let fallbackUrl = null;
-        if (rawImage && typeof rawImage === 'string') {
-            if (rawImage.startsWith('data:')) {
-                parsedImg = parseBase64Image(rawImage);
-                if (!parsedImg) {
-                    return res.status(400).json({ message: 'Invalid image format or image exceeds 10MB.' });
-                }
-            } else if (!rawImage.startsWith('blob:')) {
-                fallbackUrl = rawImage;
-            }
+        const parsedImages = parsePostImagesPayload(req.body);
+        if (parsedImages.error) {
+            return res.status(400).json({ message: parsedImages.error });
         }
+        const primaryImg = parsedImages.items[0] || null;
+        const parsedImg = primaryImg && primaryImg.buffer ? primaryImg : null;
+        const fallbackUrl = primaryImg && primaryImg.fallbackUrl ? primaryImg.fallbackUrl : null;
 
         const userPage = await getUserPageDetails(user.user_id);
         const targetPageId = pageId ? Number(pageId) : userPage.page_id;
@@ -1251,7 +1260,11 @@ router.post('/announcements', async (req, res) => {
             return res.status(400).json({ message: spotlight.error });
         }
 
-        const finalAudience = audience || 'All Campus';
+        const audienceCheck = await validateAudienceForPage(pool, targetPageId, audience, spotlight.isUniversityWide);
+        if (!audienceCheck.valid) {
+            return res.status(400).json({ message: audienceCheck.message });
+        }
+        const finalAudience = audienceCheck.audience;
         const needsModeration = Boolean(
             spotlight.isUniversityWide ||
             requiresPublicAdminApproval(finalAudience, user) ||
@@ -1279,7 +1292,7 @@ router.post('/announcements', async (req, res) => {
                 fallbackUrl,
                 parsedImg ? parsedImg.buffer : null,
                 parsedImg ? parsedImg.mimeType : null,
-                audience || 'All Campus',
+                finalAudience,
                 false,
                 spotlight.isUniversityWide,
                 spotlight.expiresAt,
@@ -1289,7 +1302,14 @@ router.post('/announcements', async (req, res) => {
             ]
         );
 
-        const formattedRow = formatPostImageRow(result.rows[0]);
+        if (result.rowCount > 0 && parsedImages.items.length > 0) {
+            await savePostImages(pool, result.rows[0].post_id, parsedImages.items);
+        }
+
+        const [withImages] = result.rowCount > 0
+            ? await attachPostImages(pool, [formatPostImageRow(result.rows[0])])
+            : [null];
+        const formattedRow = withImages || formatPostImageRow(result.rows[0]);
         const newAnnouncement = {
             ...formattedRow,
             is_university: Boolean(formattedRow.is_university_wide),
@@ -1378,19 +1398,13 @@ router.post('/events', async (req, res) => {
             return res.status(400).json({ message: 'Event title and description are required.' });
         }
 
-        const rawImage = image_data || image_url || poster_url || null;
-        let parsedImg = null;
-        let fallbackUrl = null;
-        if (rawImage && typeof rawImage === 'string') {
-            if (rawImage.startsWith('data:')) {
-                parsedImg = parseBase64Image(rawImage);
-                if (!parsedImg) {
-                    return res.status(400).json({ message: 'Invalid event image format or image exceeds 10MB.' });
-                }
-            } else if (!rawImage.startsWith('blob:')) {
-                fallbackUrl = rawImage;
-            }
+        const parsedImages = parsePostImagesPayload(req.body);
+        if (parsedImages.error) {
+            return res.status(400).json({ message: parsedImages.error });
         }
+        const primaryImg = parsedImages.items[0] || null;
+        const parsedImg = primaryImg && primaryImg.buffer ? primaryImg : null;
+        const fallbackUrl = primaryImg && primaryImg.fallbackUrl ? primaryImg.fallbackUrl : null;
 
         const userPage = await getUserPageDetails(user.user_id);
         const targetPageId = pageId ? Number(pageId) : userPage.page_id;
@@ -1439,7 +1453,11 @@ router.post('/events', async (req, res) => {
         const regMode = normalizeRegistrationMode(registration_mode);
         const regRequirements = requiresReg ? normalizeRegistrationRequirements(registration_requirements) : [];
         await ensureEventRegistrationSchema(pool);
-        const finalAudience = audience || 'All Campus';
+        const audienceCheck = await validateAudienceForPage(pool, targetPageId, audience, spotlight.isUniversityWide);
+        if (!audienceCheck.valid) {
+            return res.status(400).json({ message: audienceCheck.message });
+        }
+        const finalAudience = audienceCheck.audience;
         const needsModeration = Boolean(
             spotlight.isUniversityWide ||
             requiresPublicAdminApproval(finalAudience, user) ||
@@ -1470,7 +1488,7 @@ router.post('/events', async (req, res) => {
                 fallbackUrl,
                 parsedImg ? parsedImg.buffer : null,
                 parsedImg ? parsedImg.mimeType : null,
-                audience || 'All Campus',
+                finalAudience,
                 spotlight.isUniversityWide,
                 spotlight.expiresAt,
                 initModStatus,
@@ -1478,7 +1496,11 @@ router.post('/events', async (req, res) => {
                 initPublishedAt
             ]
         );
-        const postRow = formatPostImageRow(postRes.rows[0]);
+        if (parsedImages.items.length > 0) {
+            await savePostImages(client, postRes.rows[0].post_id, parsedImages.items);
+        }
+        const [postWithImages] = await attachPostImages(client, [formatPostImageRow(postRes.rows[0])]);
+        const postRow = postWithImages || formatPostImageRow(postRes.rows[0]);
 
         // 2. Insert into 1:1 subtype event_details table
         await ensureAttendanceSchema(pool);
@@ -1661,17 +1683,33 @@ router.put('/announcements/:id', async (req, res) => {
             }
         }
 
+        const parsedImages = parsePostImagesPayload(req.body);
+        if (parsedImages.error) {
+            return res.status(400).json({ message: parsedImages.error });
+        }
         const rawImage = image_data ?? image_url;
-        const shouldClearImage = remove_image === true || rawImage === '';
-        let parsedImg = null;
-        if (!shouldClearImage && typeof rawImage === 'string' && rawImage.startsWith('data:')) {
-            parsedImg = parseBase64Image(rawImage);
-            if (!parsedImg) {
-                return res.status(400).json({ message: 'Invalid image format or image exceeds 10MB.' });
+        const shouldClearImage =
+            remove_image === true ||
+            rawImage === '' ||
+            (Array.isArray(req.body.images) && parsedImages.items.length === 0);
+        const primaryImg = !shouldClearImage ? parsedImages.items[0] || null : null;
+        const parsedImg = primaryImg && primaryImg.buffer ? primaryImg : null;
+
+        let nextAudience = null;
+        if (audience !== undefined) {
+            const audienceCheck = await validateAudienceForPage(
+                pool,
+                authCheck.post.page_id,
+                audience,
+                hasSpotlightToggle ? spotlight.isUniversityWide : false
+            );
+            if (!audienceCheck.valid) {
+                return res.status(400).json({ message: audienceCheck.message });
             }
+            nextAudience = audienceCheck.audience;
         }
 
-        const requiresApprovalOnEdit = audience !== undefined && requiresPublicAdminApproval(audience, user);
+        const requiresApprovalOnEdit = audience !== undefined && requiresPublicAdminApproval(nextAudience, user);
 
         const result = await pool.query(
             `UPDATE posts
@@ -1696,7 +1734,7 @@ router.put('/announcements/:id', async (req, res) => {
                 title || null,
                 bodyText || null,
                 category_id ? Number(category_id) : null,
-                audience || null,
+                nextAudience,
                 shouldClearImage,
                 parsedImg ? parsedImg.buffer : null,
                 parsedImg ? parsedImg.mimeType : null,
@@ -1727,7 +1765,14 @@ router.put('/announcements/:id', async (req, res) => {
             });
         }
 
-        const formattedRow = formatPostImageRow(result.rows[0]);
+        if (result.rowCount > 0 && (shouldClearImage || parsedImages.hasImagesField)) {
+            await savePostImages(pool, result.rows[0].post_id, shouldClearImage ? [] : parsedImages.items);
+        }
+
+        const [withImages] = result.rowCount > 0
+            ? await attachPostImages(pool, [formatPostImageRow(result.rows[0])])
+            : [null];
+        const formattedRow = withImages || formatPostImageRow(result.rows[0]);
         if (formattedRow) {
             formattedRow.is_university = Boolean(formattedRow.is_university_wide);
         }
@@ -1791,17 +1836,33 @@ router.put('/events/:id', async (req, res) => {
             }
         }
 
+        const parsedImages = parsePostImagesPayload(req.body);
+        if (parsedImages.error) {
+            return res.status(400).json({ message: parsedImages.error });
+        }
         const rawImage = image_data ?? image_url ?? poster_url;
-        const shouldClearImage = remove_image === true || rawImage === '';
-        let parsedImg = null;
-        if (!shouldClearImage && typeof rawImage === 'string' && rawImage.startsWith('data:')) {
-            parsedImg = parseBase64Image(rawImage);
-            if (!parsedImg) {
-                return res.status(400).json({ message: 'Invalid event image format or image exceeds 10MB.' });
+        const shouldClearImage =
+            remove_image === true ||
+            rawImage === '' ||
+            (Array.isArray(req.body.images) && parsedImages.items.length === 0);
+        const primaryImg = !shouldClearImage ? parsedImages.items[0] || null : null;
+        const parsedImg = primaryImg && primaryImg.buffer ? primaryImg : null;
+
+        let nextAudience = null;
+        if (audience !== undefined) {
+            const audienceCheck = await validateAudienceForPage(
+                client,
+                authCheck.post.page_id,
+                audience,
+                hasSpotlightToggle ? spotlight.isUniversityWide : false
+            );
+            if (!audienceCheck.valid) {
+                return res.status(400).json({ message: audienceCheck.message });
             }
+            nextAudience = audienceCheck.audience;
         }
 
-        const requiresApprovalOnEdit = audience !== undefined && requiresPublicAdminApproval(audience, user);
+        const requiresApprovalOnEdit = audience !== undefined && requiresPublicAdminApproval(nextAudience, user);
 
         await client.query('BEGIN');
 
@@ -1826,7 +1887,7 @@ router.put('/events/:id', async (req, res) => {
             [
                 eTitle,
                 eDesc,
-                audience || null,
+                nextAudience,
                 shouldClearImage,
                 parsedImg ? parsedImg.buffer : null,
                 parsedImg ? parsedImg.mimeType : null,
@@ -1930,7 +1991,14 @@ router.put('/events/:id', async (req, res) => {
             });
         }
 
-        const formattedPost = formatPostImageRow(postRes.rows[0] || {});
+        if (postRes.rowCount > 0 && (shouldClearImage || parsedImages.hasImagesField)) {
+            await savePostImages(pool, postId, shouldClearImage ? [] : parsedImages.items);
+        }
+
+        const [postWithImages] = postRes.rowCount > 0
+            ? await attachPostImages(pool, [formatPostImageRow(postRes.rows[0])])
+            : [{}];
+        const formattedPost = postWithImages || formatPostImageRow(postRes.rows[0] || {});
         const updatedEvent = {
             ...formattedPost,
             ...(detailRes.rows[0] || {}),
@@ -2204,6 +2272,7 @@ async function handleGetPagePosts(req, res) {
                     ) THEN TRUE ELSE FALSE END AS is_owner
              FROM posts p
              LEFT JOIN pages pg ON p.page_id = pg.page_id
+             LEFT JOIN organizations o ON pg.organization_id = o.organization_id
              LEFT JOIN post_categories pc ON p.category_id = pc.category_id
              LEFT JOIN event_details ed ON p.post_id = ed.post_id
              LEFT JOIN event_registrations er ON ed.post_id = er.event_post_id
@@ -2220,27 +2289,14 @@ async function handleGetPagePosts(req, res) {
                        )
                    )
                )
-               AND (
-                   TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) NOT IN ('followers', 'followers only', 'only followers', 'private')
-                   OR $4::boolean = TRUE
-                   OR (
-                       $2::int IS NOT NULL AND (
-                           pg.created_by = $2
-                           OR p.creator_user_id = $2
-                           OR EXISTS(SELECT 1 FROM page_members pm WHERE pm.page_id = p.page_id AND pm.user_id = $2 AND LOWER(pm.status) = 'active')
-                           OR (
-                               TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) != 'private'
-                               AND EXISTS(SELECT 1 FROM page_follows pf_vis WHERE pf_vis.page_id = p.page_id AND pf_vis.follower_user_id = $2)
-                           )
-                       )
-                   )
-               )
+               AND ${buildPostVisibilitySql({ userParam: '$2', postAlias: 'p', pageAlias: 'pg', orgAlias: 'o', isAdminParam: '$4' })}
              GROUP BY p.post_id, pg.page_id, pc.category_id, ed.post_id
              ORDER BY p.is_pinned DESC, p.created_at DESC`,
             [pageId, userId, activeAyId, isAdminViewer]
         );
 
-        return res.status(200).json({ posts: postsRes.rows });
+        const postsWithImages = await attachPostImages(pool, postsRes.rows);
+        return res.status(200).json({ posts: postsWithImages });
     } catch (err) {
         console.error('Error fetching page posts:', err);
         return res.status(500).json({ message: 'Failed to fetch page posts.' });

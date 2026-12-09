@@ -12,6 +12,8 @@ const {
 } = require('../utils/notificationService');
 const { ensureEventRegistrationSchema } = require('../utils/eventRegistrationHelper');
 const { getActiveAcademicYearId } = require('../utils/schoolYearHelper');
+const { buildPostVisibilitySql } = require('../utils/audienceVisibility');
+const { attachPostImages } = require('../utils/postImagesHelper');
 
 ensureNotificationSchema(pool).catch((err) => {
     console.warn('Warning: failed to ensure notification schema:', err.message);
@@ -90,6 +92,7 @@ const handleStudentDashboard = async (req, res) => {
                     CASE WHEN $1::int IS NOT NULL AND pf.follow_id IS NOT NULL THEN TRUE ELSE FALSE END AS is_followed
              FROM posts p
              LEFT JOIN pages pg ON p.page_id = pg.page_id
+             LEFT JOIN organizations o ON pg.organization_id = o.organization_id
              LEFT JOIN post_categories pc ON p.category_id = pc.category_id
              LEFT JOIN page_follows pf ON p.page_id = pf.page_id AND pf.follower_user_id = $1
              WHERE p.post_type = 'announcement'
@@ -97,14 +100,7 @@ const handleStudentDashboard = async (req, res) => {
                AND LOWER(p.moderation_status) = 'approved'
                AND ($2::int IS NULL OR p.academic_year_id = $2)
                AND (pg.page_id IS NULL OR LOWER(COALESCE(pg.status, 'approved')) IN ('approved', 'active'))
-               AND (
-                   TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) NOT IN ('followers', 'followers only', 'only followers', 'private')
-                   OR (
-                       $1::int IS NOT NULL
-                       AND pf.follow_id IS NOT NULL
-                       AND TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) IN ('followers', 'followers only', 'only followers')
-                   )
-               )
+               AND ${buildPostVisibilitySql({ userParam: '$1', postAlias: 'p', pageAlias: 'pg', orgAlias: 'o', followAlias: 'pf' })}
              ORDER BY (CASE WHEN $1::int IS NOT NULL AND pf.follow_id IS NOT NULL THEN 1 ELSE 0 END) DESC,
                       p.created_at DESC`,
             [userId, activeAyId]
@@ -160,6 +156,7 @@ const handleStudentDashboard = async (req, res) => {
              FROM posts p
              JOIN event_details ed ON p.post_id = ed.post_id
              LEFT JOIN pages pg ON p.page_id = pg.page_id
+             LEFT JOIN organizations o ON pg.organization_id = o.organization_id
              LEFT JOIN event_registrations er ON ed.post_id = er.event_post_id
              LEFT JOIN page_follows pf ON p.page_id = pf.page_id AND pf.follower_user_id = $1
              WHERE p.post_type = 'event'
@@ -167,23 +164,21 @@ const handleStudentDashboard = async (req, res) => {
                AND LOWER(p.moderation_status) = 'approved'
                AND ($2::int IS NULL OR p.academic_year_id = $2)
                AND (pg.page_id IS NULL OR LOWER(COALESCE(pg.status, 'approved')) IN ('approved', 'active'))
-               AND (
-                   TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) NOT IN ('followers', 'followers only', 'only followers', 'private')
-                   OR (
-                       $1::int IS NOT NULL
-                       AND pf.follow_id IS NOT NULL
-                       AND TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) IN ('followers', 'followers only', 'only followers')
-                   )
-               )
+               AND ${buildPostVisibilitySql({ userParam: '$1', postAlias: 'p', pageAlias: 'pg', orgAlias: 'o', followAlias: 'pf' })}
              GROUP BY p.post_id, ed.post_id, pg.page_id, pf.follow_id
              ORDER BY (CASE WHEN $1::int IS NOT NULL AND pf.follow_id IS NOT NULL THEN 1 ELSE 0 END) DESC,
                       p.created_at DESC`,
             [userId, activeAyId]
         );
 
+        const [announcementsWithImages, eventsWithImages] = await Promise.all([
+            attachPostImages(pool, announcements.rows),
+            attachPostImages(pool, events.rows)
+        ]);
+
         return res.status(200).json({
-            announcements: announcements.rows,
-            events: events.rows
+            announcements: announcementsWithImages,
+            events: eventsWithImages
         });
     } catch (error) {
         console.error('Error fetching student dashboard data:', error.message);
@@ -256,31 +251,20 @@ router.get('/events-data', async (req, res) => {
              FROM posts p
              JOIN event_details ed ON p.post_id = ed.post_id
              LEFT JOIN pages pg ON p.page_id = pg.page_id
+             LEFT JOIN organizations o ON pg.organization_id = o.organization_id
              LEFT JOIN event_registrations er ON ed.post_id = er.event_post_id
              WHERE p.post_type = 'event'
                AND p.is_archived = FALSE
                AND LOWER(p.moderation_status) = 'approved'
                AND ($2::int IS NULL OR p.academic_year_id = $2)
                AND (pg.page_id IS NULL OR LOWER(COALESCE(pg.status, 'approved')) IN ('approved', 'active'))
-               AND (
-                   LOWER(COALESCE(p.audience, 'All Campus')) NOT IN ('followers', 'followers only', 'only followers', 'private')
-                   OR (
-                       $1::int IS NOT NULL AND (
-                           pg.created_by = $1
-                           OR p.creator_user_id = $1
-                           OR EXISTS(SELECT 1 FROM page_members pm WHERE pm.page_id = p.page_id AND pm.user_id = $1 AND LOWER(pm.status) = 'active')
-                           OR (
-                               LOWER(COALESCE(p.audience, 'All Campus')) IN ('followers', 'followers only', 'only followers')
-                               AND EXISTS(SELECT 1 FROM page_follows pf_vis WHERE pf_vis.page_id = p.page_id AND pf_vis.follower_user_id = $1)
-                           )
-                       )
-                   )
-               )
+               AND ${buildPostVisibilitySql({ userParam: '$1', postAlias: 'p', pageAlias: 'pg', orgAlias: 'o' })}
              GROUP BY p.post_id, ed.post_id, pg.page_id
              ORDER BY ed.event_date ASC`,
             [userId, activeAyId]
         );
-        return res.status(200).json({ events: events.rows });
+        const eventsWithImages = await attachPostImages(pool, events.rows);
+        return res.status(200).json({ events: eventsWithImages });
     } catch (error) {
         console.error('Error fetching student events:', error.message);
         return res.status(500).json({ message: 'Server error fetching events.' });

@@ -33,6 +33,11 @@ const {
     ensureAttendanceSchema,
     mapMyEventRowWithAttendance
 } = require('../utils/attendanceHelper');
+const {
+    buildPostVisibilitySql,
+    canUserAccessPost
+} = require('../utils/audienceVisibility');
+const { attachPostImages } = require('../utils/postImagesHelper');
 const { getAllSettings } = require('../utils/systemSettingsService');
 
 ensureSecuritySchema(pool).catch((err) => {
@@ -2493,20 +2498,7 @@ const handleDashboardData = async (req, res) => {
                AND p.is_archived = FALSE
                AND LOWER(p.moderation_status) = 'approved'
                AND (pg.page_id IS NULL OR LOWER(COALESCE(pg.status, 'approved')) IN ('approved', 'active'))
-               AND (
-                   TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) NOT IN ('followers', 'followers only', 'only followers', 'private')
-                   OR (
-                       $1::int IS NOT NULL AND (
-                           pg.created_by = $1
-                           OR p.creator_user_id = $1
-                           OR EXISTS(SELECT 1 FROM page_members pm WHERE pm.page_id = p.page_id AND pm.user_id = $1 AND LOWER(pm.status) = 'active')
-                           OR (
-                               pf.follow_id IS NOT NULL
-                               AND TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) IN ('followers', 'followers only', 'only followers')
-                           )
-                       )
-                   )
-               )
+               AND ${buildPostVisibilitySql({ userParam: '$1', postAlias: 'p', pageAlias: 'pg', orgAlias: 'o', followAlias: 'pf' })}
                AND ($1::int IS NULL OR NOT EXISTS (
                    SELECT 1 FROM user_hidden_posts uhp
                    WHERE uhp.user_id = $1 AND uhp.post_id = p.post_id
@@ -2596,20 +2588,7 @@ const handleDashboardData = async (req, res) => {
                AND p.is_archived = FALSE
                AND LOWER(p.moderation_status) = 'approved'
                AND (pg.page_id IS NULL OR LOWER(COALESCE(pg.status, 'approved')) IN ('approved', 'active'))
-               AND (
-                   TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) NOT IN ('followers', 'followers only', 'only followers', 'private')
-                   OR (
-                       $1::int IS NOT NULL AND (
-                           pg.created_by = $1
-                           OR p.creator_user_id = $1
-                           OR EXISTS(SELECT 1 FROM page_members pm WHERE pm.page_id = p.page_id AND pm.user_id = $1 AND LOWER(pm.status) = 'active')
-                           OR (
-                               pf.follow_id IS NOT NULL
-                               AND TRIM(LOWER(COALESCE(p.audience, 'All Campus'))) IN ('followers', 'followers only', 'only followers')
-                           )
-                       )
-                   )
-               )
+               AND ${buildPostVisibilitySql({ userParam: '$1', postAlias: 'p', pageAlias: 'pg', orgAlias: 'o', followAlias: 'pf' })}
                AND ($1::int IS NULL OR NOT EXISTS (
                    SELECT 1 FROM user_hidden_posts uhp
                    WHERE uhp.user_id = $1 AND uhp.post_id = p.post_id
@@ -2620,9 +2599,14 @@ const handleDashboardData = async (req, res) => {
             [userId]
         );
 
+        const [announcementsWithImages, eventsWithImages] = await Promise.all([
+            attachPostImages(pool, annRes.rows),
+            attachPostImages(pool, evRes.rows)
+        ]);
+
         return res.status(200).json({
-            announcements: annRes.rows,
-            events: evRes.rows
+            announcements: announcementsWithImages,
+            events: eventsWithImages
         });
     } catch (error) {
         console.error('Error fetching dashboard data:', error);
@@ -2769,26 +2753,14 @@ router.get('/events-data', async (req, res) => {
              FROM posts p
              JOIN event_details ed ON p.post_id = ed.post_id
              LEFT JOIN pages pg ON p.page_id = pg.page_id
+             LEFT JOIN organizations o ON pg.organization_id = o.organization_id
              LEFT JOIN event_registrations er ON ed.post_id = er.event_post_id
              LEFT JOIN page_follows pf ON p.page_id = pf.page_id AND pf.follower_user_id = $1
              WHERE p.post_type = 'event'
                AND p.is_archived = FALSE
                AND LOWER(p.moderation_status) = 'approved'
                AND (pg.page_id IS NULL OR LOWER(COALESCE(pg.status, 'approved')) IN ('approved', 'active'))
-               AND (
-                   LOWER(COALESCE(p.audience, 'All Campus')) NOT IN ('followers', 'followers only', 'only followers', 'private')
-                   OR (
-                       $1::int IS NOT NULL AND (
-                           pg.created_by = $1
-                           OR p.creator_user_id = $1
-                           OR EXISTS(SELECT 1 FROM page_members pm WHERE pm.page_id = p.page_id AND pm.user_id = $1 AND LOWER(pm.status) = 'active')
-                           OR (
-                               LOWER(COALESCE(p.audience, 'All Campus')) IN ('followers', 'followers only', 'only followers')
-                               AND EXISTS(SELECT 1 FROM page_follows pf_vis WHERE pf_vis.page_id = p.page_id AND pf_vis.follower_user_id = $1)
-                           )
-                       )
-                   )
-               )
+               AND ${buildPostVisibilitySql({ userParam: '$1', postAlias: 'p', pageAlias: 'pg', orgAlias: 'o', followAlias: 'pf' })}
                AND ($1::int IS NULL OR NOT EXISTS (
                    SELECT 1 FROM user_hidden_posts uhp
                    WHERE uhp.user_id = $1 AND uhp.post_id = p.post_id
@@ -2797,7 +2769,8 @@ router.get('/events-data', async (req, res) => {
              ORDER BY ed.event_date ASC`,
             [userId]
         );
-        return res.status(200).json({ events: evRes.rows });
+        const eventsWithImages = await attachPostImages(pool, evRes.rows);
+        return res.status(200).json({ events: eventsWithImages });
     } catch (error) {
         console.error('Error fetching events-data:', error);
         return res.status(500).json({ message: 'Server error fetching events.' });
@@ -2934,6 +2907,8 @@ router.post('/events/:id/register', async (req, res) => {
         const evRes = await pool.query(
             `SELECT p.post_id,
                     p.page_id,
+                    p.creator_user_id,
+                    p.audience,
                     p.title,
                     p.is_archived,
                     p.moderation_status,
@@ -2954,6 +2929,11 @@ router.post('/events/:id/register', async (req, res) => {
         const ev = evRes.rows[0];
         if (!ev || ev.is_archived || String(ev.moderation_status || '').toLowerCase() !== 'approved') {
             return res.status(404).json({ message: 'Post unavailable' });
+        }
+
+        const accessCheck = await canUserAccessPost(pool, ev, authUser);
+        if (!accessCheck.allowed) {
+            return res.status(403).json({ message: accessCheck.reason || 'You do not have permission to register for this event.' });
         }
 
         if (!ev.requires_registration) {
