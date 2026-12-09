@@ -25,7 +25,24 @@ function ensureSecuritySchema(pool) {
             await pool.query(`
                 ALTER TABLE student_profiles
                     ADD COLUMN IF NOT EXISTS student_id_back_image BYTEA,
-                    ADD COLUMN IF NOT EXISTS student_id_back_mime_type VARCHAR(100);
+                    ADD COLUMN IF NOT EXISTS student_id_back_mime_type VARCHAR(100),
+                    ADD COLUMN IF NOT EXISTS verified_academic_year_id INTEGER REFERENCES academic_years(academic_year_id) ON DELETE SET NULL;
+            `);
+
+            // Backfill existing already-verified profiles to the current active school year once
+            // so only subsequent school year changes trigger re-verification on sign-in.
+            await pool.query(`
+                UPDATE student_profiles
+                SET verified_academic_year_id = (
+                    SELECT academic_year_id
+                    FROM academic_years
+                    WHERE is_active = TRUE
+                    ORDER BY academic_year_id DESC
+                    LIMIT 1
+                )
+                WHERE LOWER(COALESCE(verification_status, '')) = 'verified'
+                  AND verified_academic_year_id IS NULL
+                  AND EXISTS (SELECT 1 FROM academic_years WHERE is_active = TRUE);
             `);
 
             await pool.query(`

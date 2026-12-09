@@ -66,22 +66,53 @@ function evaluatePrePasswordGate({ isEmailVerified, accountStatus, email }) {
 
 /**
  * Evaluate two-stage Admin student COR & ID verification gate AFTER password verification.
+ * Also enforces re-verification when a new school year has been activated since the user
+ * was last verified, without erasing or modifying their account until they sign in.
  */
 function evaluatePostPasswordGate({
     roleName,
+    hasStudentProfile = false,
     verificationStatus,
     verificationRemarks,
+    verifiedAcademicYearId = null,
+    activeAcademicYearId = null,
+    activeAcademicYearLabel = null,
     requireStudentVerification = true
 }) {
     const normalizedRole = String(roleName || '').trim().toLowerCase();
-    if (normalizedRole !== 'student' || !requireStudentVerification) {
+    const subjectToVerification =
+        normalizedRole === 'student' || (normalizedRole !== 'admin' && Boolean(hasStudentProfile));
+    if (!subjectToVerification || !requireStudentVerification) {
         return { allowed: true };
     }
 
     const rawStatus = verificationStatus || 'Pending';
     const normalizedVerif = String(rawStatus).trim().toLowerCase();
     if (normalizedVerif === 'verified') {
-        return { allowed: true };
+        const activeIdNum = Number(activeAcademicYearId);
+        const verifiedIdNum = Number(verifiedAcademicYearId);
+        const hasActiveYear = Number.isInteger(activeIdNum) && activeIdNum > 0;
+        const needsNewYearReverification =
+            hasActiveYear && (!Number.isInteger(verifiedIdNum) || verifiedIdNum !== activeIdNum);
+
+        if (!needsNewYearReverification) {
+            return { allowed: true };
+        }
+
+        const syLabel = activeAcademicYearLabel || 'the new school year';
+        return {
+            allowed: false,
+            httpStatus: 403,
+            code: 'NEW_SCHOOL_YEAR_VERIFICATION',
+            payload: {
+                requiresAdminVerification: true,
+                verificationState: 'new_school_year',
+                verification_status: rawStatus,
+                verification_remarks: null,
+                active_school_year: activeAcademicYearLabel || null,
+                message: `A new school year (${syLabel}) is now active. Your account is still intact—please submit a newly validated COR and the front and back of your ID to continue.`
+            }
+        };
     }
 
     const trimmedRemarks =

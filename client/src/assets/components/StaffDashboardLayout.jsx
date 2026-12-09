@@ -299,9 +299,19 @@ export default function StaffDashboardLayout({ children, activePage, hideRightSi
     swapTargetInitials: getInitials(pageStatus.pageName, pageStatus.pageCode || 'MP'),
   });
 
+  const activeFeedScope = new URLSearchParams(location.search).get('scope') === 'following' ? 'following' : 'all';
+  const mainScopeFilter =
+    activePage === 'announcements' || activePage === 'events'
+      ? {
+          activeScope: activeFeedScope,
+          basePath: activePage === 'events' ? '/staff/events' : '/staff/announcements',
+        }
+      : null;
+
   const staffSidebarSections = [
     {
       title: 'Main',
+      scopeFilter: mainScopeFilter,
       items: [
         { id: 'home', label: 'Home', to: '/staff/dashboard', icon: 'fa-solid fa-house', isActive: activePage === 'home', staggerIndex: 0 },
         { id: 'announcements', label: 'Announcements', to: '/staff/announcements', customIcon: SIDEBAR_MEGAPHONE_ICON, isActive: activePage === 'announcements', staggerIndex: 1 },

@@ -48,18 +48,6 @@ const STAFF_NAV_GROUPS = [
       },
     ],
   },
-  {
-    group: 'Help & control',
-    items: [
-      {
-        id: 'about',
-        label: 'Support & Status',
-        sub: 'Staff FAQs, bug report & control',
-        icon: 'fa-solid fa-circle-question',
-        keywords: 'support help faq bug issue report about logout deactivate account control',
-      },
-    ],
-  },
 ];
 
 const STAFF_NOTIFICATION_GROUPS = [

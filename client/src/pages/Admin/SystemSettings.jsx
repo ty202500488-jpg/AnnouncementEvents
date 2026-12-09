@@ -1,144 +1,49 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import AdminLayout from '../../assets/components/AdminLayout';
 import AdminAccountActions from '../../assets/components/AdminAccountActions';
 import Pagination from '../../assets/components/Pagination';
 import ConfirmationModal from '../../assets/components/ConfirmationModal';
-import AdminSchoolYearTurnoverSection from '../../assets/components/AdminSchoolYearTurnoverSection';
-import { SidebarCollapseToggle, SidebarTooltip } from '../../assets/components/CollapsibleSidebarPrimitives';
-import { useSidebar } from '../../context/SidebarContext';
-import { useSystemConfig } from '../../context/SystemConfigContext';
-import logo from '../../assets/images/wmsu-logo.png';
-import SettingsOverview from './settings/SettingsOverview';
-import GeneralSettingsSection from './settings/GeneralSettingsSection';
-import UniversityInfoSection from './settings/UniversityInfoSection';
-import ContentPoliciesSection from './settings/ContentPoliciesSection';
-import UserAccessSection from './settings/UserAccessSection';
-import NotificationSettingsSection from './settings/NotificationSettingsSection';
-import SecuritySettingsSection from './settings/SecuritySettingsSection';
-import DataManagementSection from './settings/DataManagementSection';
 import '../styles/SystemSettings.css';
-import '../styles/MyPageSettings.css';
 
 const DEFAULT_SETTINGS = {
   // General
   system_name: 'WMSU Campus Announcements & Events System',
-  system_abbreviation: 'CRIMSON',
   system_description: 'Official announcements and event management portal for Western Mindanao State University.',
-  default_language: 'en',
   default_timezone: 'Asia/Manila',
   date_format: 'YYYY-MM-DD',
-  time_format: '12h',
   maintenance_mode: false,
-  maintenance_message:
-    'The WMSU Campus Announcements & Events Portal is currently undergoing scheduled maintenance. Please check back shortly.',
-  display_system_announcements: true,
 
-  // University Information
-  university_name: 'Western Mindanao State University',
-  university_logo: '',
-  university_address: '',
-  official_website: '',
-  official_contact_email: '',
-  university_description: '',
-  platform_logo: '',
-  platform_footer_text: 'Western Mindanao State University — Campus Announcements & Events Management System',
-  official_branding_tagline: 'Official Campus Announcements & Events Portal',
-
-  // Content & Approval Policies
-  require_approval_public_announcements: true,
-  require_approval_campus_wide: true,
-  permitted_announcement_audiences: ['Public', 'Followers', 'Private'],
-  allow_staff_edit_announcements: true,
-  allow_staff_delete_announcements: true,
-  enable_pinned_posts: true,
-  enable_admin_moderation: true,
+  // Announcements & Moderation
   default_announcement_category: 'General',
   default_expiration_days: 14,
+  require_approval_campus_wide: true,
   max_pinned_announcements: 5,
   allow_urgent_announcements: true,
 
-  // Event Policies
-  enable_event_registration_default: true,
-  enable_qr_attendance: true,
-  require_approval_events: true,
-  allow_staff_manage_events: true,
-  allow_staff_correct_attendance: true,
-  auto_mark_absent_on_session_close: true,
-  qr_refresh_interval_seconds: 30,
-  allow_event_cancellation_with_reason: true,
+  // Events & Attendance
   default_event_visibility: 'campus-only',
+  enable_event_registration_default: true,
   default_registration_capacity: 100,
   registration_closing_lead_hours: 2,
 
-  // Page Policies
-  require_admin_validation_pages: true,
-  allow_page_suspension: true,
-  allow_page_archiving: true,
-  enable_ownership_transfer_requests: true,
-  require_reason_page_moderation: true,
-  page_creation_permission: 'verified_staff',
-
-  // User & Access Management
-  registration_open: true,
-  require_student_id_cor_verification: true,
-  require_wmsu_email: true,
-  permitted_email_domain: 'wmsu.edu.ph',
-  require_email_activation: true,
-  allow_admin_account_suspension: true,
-  pending_verification_expire_days: 7,
-
   // Notifications
   enable_in_app_notifications: true,
-  notify_new_registration: true,
-  notify_student_verification: true,
-  notify_pending_approval: true,
-  notify_approval_decision: true,
-  notify_page_validation: true,
-  notify_ownership_transfer: true,
-  notify_event_registration: true,
-  notify_event_cancellation: true,
-  notify_university_announcements: true,
   enable_email_notifications: false,
-  email_sender_name: 'CRIMSON — WMSU',
-  email_template_footer: 'Western Mindanao State University. Automated System Notification — Please do not reply.',
-  email_notify_verification: true,
-  email_notify_approval_decision: true,
-  email_notify_event_updates: false,
+  notify_pending_approval: true,
+  notify_student_verification: true,
+
+  // Registration & Verification
+  permitted_email_domain: 'wmsu.edu.ph',
+  registration_open: true,
+  require_student_id_cor_verification: true,
+  pending_verification_expire_days: 7,
 
   // Security
-  min_password_length: 8,
-  max_login_attempts: 5,
-  lockout_duration_minutes: 15,
   session_timeout_minutes: 30,
+  max_login_attempts: 5,
   enable_rate_limiting: true,
-  enforce_strong_admin_auth: true,
-
-  // Data Management
-  retention_audit_logs_days: 365,
-  retention_archived_posts_days: 1095,
-  retention_notifications_days: 180,
-  backup_include_audit_logs: true,
 };
-
-const SENSITIVE_KEYS = new Set([
-  'maintenance_mode',
-  'registration_open',
-  'require_student_id_cor_verification',
-  'require_wmsu_email',
-  'require_email_activation',
-  'require_approval_public_announcements',
-  'require_approval_campus_wide',
-  'require_approval_events',
-  'require_admin_validation_pages',
-  'enable_admin_moderation',
-  'min_password_length',
-  'max_login_attempts',
-  'lockout_duration_minutes',
-  'session_timeout_minutes',
-  'enable_rate_limiting',
-  'enforce_strong_admin_auth',
-]);
 
 const DEFAULT_ACADEMIC_YEAR = {
   id: null,
@@ -154,22 +59,10 @@ const DEFAULT_ACADEMIC_YEAR = {
 const SystemSettings = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { isCollapsed, toggleCollapsed } = useSidebar();
-  const { refreshSystemConfig } = useSystemConfig();
 
-  const [activeTab, setActiveTab] = useState('overview');
-  const [navSearch, setNavSearch] = useState('');
+  const [activeTab, setActiveTab] = useState('general');
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [savedSettings, setSavedSettings] = useState(DEFAULT_SETTINGS);
-  const [overview, setOverview] = useState(null);
-  const [sensitiveConfirm, setSensitiveConfirm] = useState({
-    isOpen: false,
-    title: '',
-    message: '',
-    changedKeys: [],
-    pendingOverride: null,
-    reason: '',
-  });
 
   // Active School Year & History State
   const [activeSchoolYear, setActiveSchoolYear] = useState(DEFAULT_ACADEMIC_YEAR);
@@ -199,11 +92,8 @@ const SystemSettings = () => {
     errors: {},
   });
 
-  // School Year & Grouped Section Sub-Tabs
-  const [sySubTab, setSySubTab] = useState('years'); // 'years' | 'turnover'
-  const [generalSubTab, setGeneralSubTab] = useState('general'); // 'general' | 'university'
-  const [usersSubTab, setUsersSubTab] = useState('users'); // 'users' | 'notifications'
-  const [securitySubTab, setSecuritySubTab] = useState('security'); // 'security' | 'data'
+  // School Year Table Filters & Pagination
+  const [navSearch, setNavSearch] = useState('');
   const [sySearch, setSySearch] = useState('');
   const [syStatusFilter, setSyStatusFilter] = useState('all');
   const [syPage, setSyPage] = useState(1);
@@ -245,41 +135,18 @@ const SystemSettings = () => {
   const [toast, setToast] = useState(null);
   const [showResetConfirmModal, setShowResetConfirmModal] = useState(false);
 
-  // Sync URL query param ?tab=academic-year etc.
+  // Sync URL query param ?tab=academic-year
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const tabParam = params.get('tab');
     if (tabParam === 'academic-year' || tabParam === 'academic_year' || tabParam === 'school-year') {
       setActiveTab('academic_year');
-    } else if (tabParam === 'university') {
-      setActiveTab('general');
-      setGeneralSubTab('university');
-    } else if (tabParam === 'announcements' || tabParam === 'events' || tabParam === 'pages') {
-      setActiveTab('content');
-    } else if (tabParam === 'registration') {
-      setActiveTab('users');
-      setUsersSubTab('users');
-    } else if (tabParam === 'notifications') {
-      setActiveTab('users');
-      setUsersSubTab('notifications');
-    } else if (tabParam === 'data') {
-      setActiveTab('security');
-      setSecuritySubTab('data');
-    } else if (
-      tabParam &&
-      ['overview', 'general', 'content', 'taxonomy', 'users', 'security'].includes(tabParam)
-    ) {
+    } else if (tabParam && ['general', 'announcements', 'events', 'taxonomy', 'notifications', 'registration', 'security'].includes(tabParam)) {
       setActiveTab(tabParam);
     }
   }, [location.search]);
 
-  const changedKeys = useMemo(() => {
-    return Object.keys(DEFAULT_SETTINGS).filter(
-      (k) => JSON.stringify(settings[k]) !== JSON.stringify(savedSettings[k])
-    );
-  }, [settings, savedSettings]);
-
-  const isSettingsDirty = changedKeys.length > 0;
+  const isSettingsDirty = JSON.stringify(settings) !== JSON.stringify(savedSettings);
   const isDirty = isSettingsDirty;
 
   const showNotification = (type, message) => {
@@ -316,12 +183,10 @@ const SystemSettings = () => {
           const merged = { ...DEFAULT_SETTINGS, ...data.settings };
           setSettings(merged);
           setSavedSettings(merged);
-          setOverview(data.overview || null);
           setMetadata({
-            updatedAt: data.metadata?.updatedAt || data.updatedAt || null,
+            updatedAt: data.metadata?.updatedAt || data.updatedAt || new Date().toISOString(),
             updatedBy: data.metadata?.updatedBy || data.updatedBy || 'System Administrator',
             emailConfigured: data.metadata?.emailConfigured ?? false,
-            emailTransport: data.metadata?.emailTransport || {},
           });
         }
       }
@@ -406,54 +271,25 @@ const SystemSettings = () => {
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: null }));
   };
 
-  // Validate System Settings
-  const validateSettingsForm = (candidate = settings) => {
+  // Validate General System Settings
+  const validateSettingsForm = () => {
     const newErrors = {};
-    if (!candidate.system_name || candidate.system_name.trim().length < 3) {
-      newErrors.system_name = 'System name must be at least 3 characters.';
+    if (!settings.system_name || settings.system_name.trim() === '') {
+      newErrors.system_name = 'System name is required.';
     }
-    if (!candidate.system_abbreviation || candidate.system_abbreviation.trim().length < 2) {
-      newErrors.system_abbreviation = 'System abbreviation must be at least 2 characters.';
-    }
-    if (!candidate.university_name || candidate.university_name.trim().length < 3) {
-      newErrors.university_name = 'University name is required.';
-    }
-    if (
-      candidate.official_website &&
-      candidate.official_website.trim() &&
-      !/^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(candidate.official_website.trim())
-    ) {
-      newErrors.official_website = 'Enter a valid http:// or https:// website URL.';
-    }
-    if (
-      candidate.official_contact_email &&
-      candidate.official_contact_email.trim() &&
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(candidate.official_contact_email.trim())
-    ) {
-      newErrors.official_contact_email = 'Enter a valid official contact email address.';
-    }
-    if (candidate.max_pinned_announcements < 1 || candidate.max_pinned_announcements > 20) {
+    if (settings.max_pinned_announcements < 1 || settings.max_pinned_announcements > 20) {
       newErrors.max_pinned_announcements = 'Pinned limit must be between 1 and 20.';
     }
-    if (candidate.default_expiration_days < 1) {
+    if (settings.default_expiration_days < 1) {
       newErrors.default_expiration_days = 'Expiration period must be at least 1 day.';
     }
-    if (candidate.default_registration_capacity < 0) {
+    if (settings.default_registration_capacity < 0) {
       newErrors.default_registration_capacity = 'Capacity cannot be negative.';
     }
-    if (candidate.min_password_length < 8 || candidate.min_password_length > 64) {
-      newErrors.min_password_length = 'Minimum password length must be between 8 and 64.';
-    }
-    if (candidate.max_login_attempts < 3 || candidate.max_login_attempts > 20) {
-      newErrors.max_login_attempts = 'Max failed login attempts must be between 3 and 20.';
-    }
-    if (candidate.lockout_duration_minutes < 1 || candidate.lockout_duration_minutes > 240) {
-      newErrors.lockout_duration_minutes = 'Lockout duration must be between 1 and 240 minutes.';
-    }
-    if (candidate.session_timeout_minutes < 5 || candidate.session_timeout_minutes > 480) {
+    if (settings.session_timeout_minutes < 5 || settings.session_timeout_minutes > 480) {
       newErrors.session_timeout_minutes = 'Session timeout must be between 5 and 480 minutes.';
     }
-    if (!candidate.permitted_email_domain || !candidate.permitted_email_domain.includes('.')) {
+    if (!settings.permitted_email_domain.includes('.')) {
       newErrors.permitted_email_domain = 'Enter a valid domain name (e.g., wmsu.edu.ph).';
     }
     setErrors(newErrors);
@@ -486,16 +322,9 @@ const SystemSettings = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-  // Discard unsaved changes without touching database
-  const handleDiscardChanges = () => {
-    setSettings(savedSettings);
-    setErrors({});
-    showNotification('success', 'Unsaved configuration changes discarded.');
-  };
-
-  // Persist settings to backend with optimistic concurrency & audit reason
-  const executeSaveSettings = async (payloadSettings, reason = '') => {
-    if (!validateSettingsForm(payloadSettings)) {
+  // Save System Settings
+  const handleSaveSettings = async () => {
+    if (!validateSettingsForm()) {
       showNotification('error', 'Please correct the highlighted validation errors before saving.');
       return;
     }
@@ -505,79 +334,16 @@ const SystemSettings = () => {
       const response = await fetch('/api/admin/settings', {
         method: 'PUT',
         headers: getHeaders(),
-        body: JSON.stringify({
-          settings: payloadSettings,
-          reason: reason || undefined,
-          expectedUpdatedAt: metadata.updatedAt || undefined,
-        }),
+        body: JSON.stringify({ settings }),
       });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        if (data.errors && typeof data.errors === 'object') {
-          setErrors((prev) => ({ ...prev, ...data.errors }));
-        }
-        throw new Error(data.message || 'Failed to save system settings.');
-      }
-
-      const nextSaved = data.settings ? { ...DEFAULT_SETTINGS, ...data.settings } : payloadSettings;
-      setSettings(nextSaved);
-      setSavedSettings(nextSaved);
-      setSensitiveConfirm({
-        isOpen: false,
-        title: '',
-        message: '',
-        changedKeys: [],
-        pendingOverride: null,
-        reason: '',
-      });
-      showNotification('success', data.message || 'System configuration saved successfully.');
-      window.dispatchEvent(new Event('system-config-updated'));
-      await refreshSystemConfig();
-      await fetchSettings();
+      if (!response.ok) throw new Error('Failed to save general system settings.');
+      setSavedSettings(settings);
+      showNotification('success', 'System configuration saved successfully.');
     } catch (err) {
-      // Preserve unsaved inputs on failure
       showNotification('error', err.message || 'An error occurred while saving settings.');
     } finally {
       setSaving(false);
     }
-  };
-
-  // Save button click handler (gates sensitive modifications with confirmation modal)
-  const handleSaveSettings = async () => {
-    if (!validateSettingsForm(settings)) {
-      showNotification('error', 'Please correct the highlighted validation errors before saving.');
-      return;
-    }
-
-    const sensitiveChanged = changedKeys.filter((k) => SENSITIVE_KEYS.has(k));
-    if (sensitiveChanged.length > 0) {
-      setSensitiveConfirm({
-        isOpen: true,
-        title: 'Confirm Sensitive Configuration Changes',
-        message:
-          'You are modifying security, access, approval, or platform availability settings that immediately affect campus users. All changes will be recorded in Audit Logs.',
-        changedKeys: sensitiveChanged,
-        pendingOverride: null,
-        reason: '',
-      });
-      return;
-    }
-
-    await executeSaveSettings(settings);
-  };
-
-  // Explicit Maintenance Mode toggle confirmation handler
-  const handleToggleMaintenance = (nextState) => {
-    setSensitiveConfirm({
-      isOpen: true,
-      title: nextState ? 'Activate Maintenance Mode?' : 'Deactivate Maintenance Mode?',
-      message: nextState
-        ? 'Activating Maintenance Mode immediately blocks Student and Staff access to portals and APIs (HTTP 503). MISTO Administrator accounts remain unaffected.'
-        : 'Deactivating Maintenance Mode will immediately restore normal Student and Staff access to the WMSU Campus Portal.',
-      changedKeys: ['maintenance_mode'],
-      pendingOverride: { ...settings, maintenance_mode: nextState },
-      reason: '',
-    });
   };
 
   // Submit School Year Create Form
@@ -987,37 +753,15 @@ const SystemSettings = () => {
     }
   };
 
-  const handleSelectCategory = useCallback((catId) => {
-    if (catId === 'university') {
-      setActiveTab('general');
-      setGeneralSubTab('university');
-    } else if (catId === 'general') {
-      setActiveTab('general');
-      setGeneralSubTab('general');
-    } else if (catId === 'notifications') {
-      setActiveTab('users');
-      setUsersSubTab('notifications');
-    } else if (catId === 'users') {
-      setActiveTab('users');
-      setUsersSubTab('users');
-    } else if (catId === 'data') {
-      setActiveTab('security');
-      setSecuritySubTab('data');
-    } else if (catId === 'security') {
-      setActiveTab('security');
-      setSecuritySubTab('security');
-    } else {
-      setActiveTab(catId);
-    }
-  }, []);
-
   const tabs = [
-    { id: 'overview', group: 'General', label: 'Overview', desc: 'Status & categories', icon: 'fa-solid fa-gauge-high' },
-    { id: 'general', group: 'General', label: 'General & Branding', desc: 'Portal, maintenance, logos & university info', icon: 'fa-solid fa-gear' },
-    { id: 'academic_year', group: 'General', label: 'Academic Year', desc: 'Active term, archive & turnover', icon: 'fa-solid fa-graduation-cap' },
-    { id: 'content', group: 'Platform', label: 'Content & Policies', desc: 'Announcements, events & pages', icon: 'fa-solid fa-file-shield' },
-    { id: 'users', group: 'Platform', label: 'Users & Notifications', desc: 'Accounts, roles, in-app & email alerts', icon: 'fa-solid fa-users-gear' },
-    { id: 'security', group: 'System', label: 'Security & Data', desc: 'Sessions, lockouts, backups & health', icon: 'fa-solid fa-shield-halved' },
+    { id: 'general', group: 'General', label: 'General', desc: 'Portal & timezone', icon: 'fa-solid fa-gear' },
+    { id: 'academic_year', group: 'General', label: 'School Year', desc: 'Active term & archive', icon: 'fa-solid fa-graduation-cap' },
+    { id: 'taxonomy', group: 'General', label: 'Categories', desc: 'Tags & colleges', icon: 'fa-solid fa-building-columns' },
+    { id: 'announcements', group: 'Content & Feeds', label: 'Announcements', desc: 'Posts & moderation', icon: 'fa-solid fa-bullhorn' },
+    { id: 'events', group: 'Content & Feeds', label: 'Events', desc: 'Slots & attendance', icon: 'fa-solid fa-calendar-check' },
+    { id: 'notifications', group: 'Content & Feeds', label: 'Notifications', desc: 'Alerts & delivery', icon: 'fa-solid fa-bell' },
+    { id: 'registration', group: 'Access & Security', label: 'Verification', desc: 'Student COR & ID', icon: 'fa-solid fa-user-shield' },
+    { id: 'security', group: 'Access & Security', label: 'Security', desc: 'Sessions & limits', icon: 'fa-solid fa-lock' },
   ];
 
   const groupedTabs = useMemo(() => {
@@ -1030,18 +774,14 @@ const SystemSettings = () => {
             t.group.toLowerCase().includes(q)
         )
       : tabs;
-    const order = ['General', 'Platform', 'System'];
+    const order = ['General', 'Content & Feeds', 'Access & Security'];
     return order
       .map((group) => ({ group, items: filtered.filter((t) => t.group === group) }))
       .filter((g) => g.items.length > 0);
   }, [navSearch]);
 
-  const activeTabMeta =
-    activeTab === 'taxonomy'
-      ? { id: 'taxonomy', group: 'Platform Management', label: 'Categories & Colleges', desc: 'Manage post categories and university departments' }
-      : tabs.find((t) => t.id === activeTab) || tabs[0];
-
-  const showSaveControls = !['overview', 'academic_year', 'taxonomy'].includes(activeTab);
+  const activeTabMeta = tabs.find((t) => t.id === activeTab) || tabs[0];
+  const showSaveControls = !['academic_year', 'taxonomy'].includes(activeTab);
 
   if (loading) {
     return (
@@ -1068,14 +808,13 @@ const SystemSettings = () => {
           </div>
         )}
 
-        {/* Settings Body Layout (WMSU Crimson Settings Rail with User-Style Return Arrow + Detail Workspace) */}
+        {/* Dedicated Settings Layout: Left Crimson Sidebar + Main Workspace */}
         <div className="settings-body-layout admin-fb-settings-layout admin-crimson-settings-layout">
-          {/* Left WMSU Crimson Settings Rail (Return Arrow next to Title, matching User Settings placement) */}
+          {/* Left Settings Sidebar */}
           <aside
             className="fb-settings-rail admin-crimson-settings-rail"
             aria-label="Settings categories"
           >
-            {/* Header Row: Return Arrow + System Settings Title */}
             <div className="fb-settings-rail-header admin-crimson-rail-header">
               <button
                 type="button"
@@ -1089,7 +828,6 @@ const SystemSettings = () => {
               <h1 className="admin-crimson-rail-title">System Settings</h1>
             </div>
 
-            {/* Search Settings (FB Pill Search) */}
             <div className="fb-settings-search admin-crimson-search">
               <i className="fa-solid fa-magnifying-glass fb-settings-search-icon" aria-hidden="true"></i>
               <input
@@ -1176,7 +914,7 @@ const SystemSettings = () => {
             </div>
           </aside>
 
-          {/* Main Content Area */}
+          {/* Main Content Workspace */}
           <div className="admin-fb-settings-workspace">
             <div className="admin-fb-settings-inner">
               <header className="admin-fb-section-head">
@@ -1196,7 +934,7 @@ const SystemSettings = () => {
                     <span className="is-current">{activeTabMeta?.label || 'General'}</span>
                   </div>
                   <h1>
-                    {activeTabMeta?.label || 'System Settings'}
+                    {activeTabMeta?.label || 'System Settings'}{' '}
                     {isDirty && <span className="unsaved-badge">Unsaved Changes</span>}
                   </h1>
                   {metadata.updatedAt && (
@@ -1209,16 +947,6 @@ const SystemSettings = () => {
                 </div>
 
                 <div className="header-actions">
-                  {showSaveControls && isDirty && (
-                    <button
-                      type="button"
-                      className="btn-secondary-outline"
-                      onClick={handleDiscardChanges}
-                      disabled={saving}
-                    >
-                      <i className="fa-solid fa-rotate-left"></i> Discard Changes
-                    </button>
-                  )}
                   {showSaveControls && (
                     <button
                       type="button"
@@ -1242,89 +970,94 @@ const SystemSettings = () => {
               </header>
 
               <main className="settings-content-card">
-            {/* 0. SETTINGS HOMEPAGE OVERVIEW */}
-            {activeTab === 'overview' && (
-              <SettingsOverview
-                overview={overview}
-                settings={settings}
-                activeSchoolYear={activeSchoolYear}
-                onSelectCategory={handleSelectCategory}
-                searchQuery={navSearch}
-                onSearchChange={setNavSearch}
-              />
-            )}
-
-            {/* 1. GENERAL & BRANDING (2-TAB: GENERAL SETTINGS | UNIVERSITY INFORMATION) */}
+            {/* 1. GENERAL SETTINGS */}
             {activeTab === 'general' && (
-              <div className="settings-section-stack">
-                <div className="sy-subtab-bar">
-                  <div className="sy-subtab-pills" role="tablist" aria-label="General and Branding sections">
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={generalSubTab === 'general'}
-                      className={`sy-subtab-pill ${generalSubTab === 'general' ? 'active' : ''}`}
-                      onClick={() => setGeneralSubTab('general')}
+              <section className="settings-section">
+                <h2><i className="fa-solid fa-sliders"></i> General System Configuration</h2>
+                <p className="section-desc">Basic identification, temporal parameters, and operational status.</p>
+
+                <div className="form-group">
+                  <label htmlFor="system_name">System Name <span className="required">*</span></label>
+                  <input
+                    type="text"
+                    id="system_name"
+                    value={settings.system_name}
+                    onChange={(e) => handleChange('system_name', e.target.value)}
+                    className={errors.system_name ? 'input-error' : ''}
+                  />
+                  {errors.system_name && <span className="error-text">{errors.system_name}</span>}
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="system_description">System Description</label>
+                  <textarea
+                    id="system_description"
+                    rows="3"
+                    value={settings.system_description}
+                    onChange={(e) => handleChange('system_description', e.target.value)}
+                  ></textarea>
+                </div>
+
+                <div className="form-row">
+                  <div className="form-group col-6">
+                    <label htmlFor="default_timezone">Default Timezone</label>
+                    <select
+                      id="default_timezone"
+                      value={settings.default_timezone}
+                      onChange={(e) => handleChange('default_timezone', e.target.value)}
                     >
-                      <i className="fa-solid fa-gear" /> General Settings
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={generalSubTab === 'university'}
-                      className={`sy-subtab-pill ${generalSubTab === 'university' ? 'active' : ''}`}
-                      onClick={() => setGeneralSubTab('university')}
+                      <option value="Asia/Manila">Asia/Manila (PHT - UTC+8)</option>
+                      <option value="UTC">UTC (Universal Coordinated Time)</option>
+                    </select>
+                  </div>
+
+                  <div className="form-group col-6">
+                    <label htmlFor="date_format">Date Display Format</label>
+                    <select
+                      id="date_format"
+                      value={settings.date_format}
+                      onChange={(e) => handleChange('date_format', e.target.value)}
                     >
-                      <i className="fa-solid fa-building-columns" /> University Information
-                    </button>
+                      <option value="YYYY-MM-DD">YYYY-MM-DD (2026-10-26)</option>
+                      <option value="MM/DD/YYYY">MM/DD/YYYY (10/26/2026)</option>
+                      <option value="DD/MM/YYYY">DD/MM/YYYY (26/10/2026)</option>
+                    </select>
                   </div>
                 </div>
 
-                {generalSubTab === 'general' ? (
-                  <GeneralSettingsSection
-                    settings={settings}
-                    errors={errors}
-                    onChange={handleChange}
-                    onToggleMaintenance={handleToggleMaintenance}
-                  />
-                ) : (
-                  <UniversityInfoSection
-                    settings={settings}
-                    errors={errors}
-                    onChange={handleChange}
-                  />
-                )}
-              </div>
+                <div className="form-group card-toggle-group">
+                  <div className="toggle-info">
+                    <label htmlFor="maintenance_mode" className="toggle-label">Maintenance Mode</label>
+                    <p className="toggle-desc">
+                      When enabled, access to non-admin users will be restricted while system operations are performed.
+                    </p>
+                  </div>
+                  <label className="switch">
+                    <input
+                      type="checkbox"
+                      id="maintenance_mode"
+                      checked={settings.maintenance_mode}
+                      onChange={(e) => handleChange('maintenance_mode', e.target.checked)}
+                    />
+                    <span className="slider round"></span>
+                  </label>
+                </div>
+              </section>
             )}
 
-            {/* 2. SCHOOL YEAR MANAGEMENT & AUTO-ARCHIVING (SIMPLIFIED 2-TAB LAYOUT) */}
+            {/* 2. SCHOOL YEAR MANAGEMENT & AUTO-ARCHIVING (PART 4) */}
             {activeTab === 'academic_year' && (
-              <div className="settings-section-stack">
-                {/* Clean 2-Tab Switcher to separate School Years from Annual Staff Turnover */}
-                <div className="sy-subtab-bar">
-                  <div className="sy-subtab-pills" role="tablist" aria-label="Academic Year sections">
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={sySubTab === 'years'}
-                      className={`sy-subtab-pill ${sySubTab === 'years' ? 'active' : ''}`}
-                      onClick={() => setSySubTab('years')}
-                    >
-                      <i className="fa-solid fa-graduation-cap" /> School Years &amp; History
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={sySubTab === 'turnover'}
-                      className={`sy-subtab-pill ${sySubTab === 'turnover' ? 'active' : ''}`}
-                      onClick={() => setSySubTab('turnover')}
-                    >
-                      <i className="fa-solid fa-arrows-rotate" /> Annual Turnover &amp; Transitions
-                    </button>
+              <section className="settings-section">
+                <div className="sy-section-head">
+                  <div>
+                    <h2 style={{ marginBottom: '0.25rem' }}><i className="fa-solid fa-graduation-cap"></i> School Year Management</h2>
+                    <p className="section-desc" style={{ marginBottom: 0 }}>
+                      Manage school years and semesters. Activating a new year automatically archives the previous one.
+                    </p>
                   </div>
                   <button
                     type="button"
-                    className="btn-primary-maroon"
+                    className="btn btn-primary"
                     onClick={() => {
                       setErrors({});
                       setCreateYearModalOpen(true);
@@ -1334,42 +1067,37 @@ const SystemSettings = () => {
                   </button>
                 </div>
 
-                {sySubTab === 'years' && (
-                  <>
-                    {/* Clean Active School Year Card */}
-                    <div className="settings-card sy-active-hero-card">
-                      <div className="sy-active-hero-left">
-                        <span className="wmsu-kpi-label">CURRENT ACTIVE SCHOOL YEAR</span>
-                        <h2 className="sy-active-hero-title">
-                          SY {activeSchoolYear.start_year}–{activeSchoolYear.end_year} ({activeSchoolYear.semester})
-                        </h2>
-                        <p className="sy-active-hero-meta">
-                          <i className="fa-regular fa-calendar" /> Duration:{' '}
-                          <strong>{activeSchoolYear.start_date}</strong> to{' '}
-                          <strong>{activeSchoolYear.end_date}</strong>
-                        </p>
-                      </div>
-                      <div className="sy-active-hero-right">
-                        <span className="settings-pill tone-ok">
-                          <i className="fa-solid fa-circle" style={{ fontSize: '0.5rem' }} /> Active School Year
-                        </span>
-                      </div>
-                    </div>
+                {/* Active School Year Banner */}
+                <div className="current-period-banner">
+                  <div className="period-badge">
+                    <span className="badge-label">Current Active School Year</span>
+                    <span className="badge-value">
+                      SY {activeSchoolYear.start_year}–{activeSchoolYear.end_year} ({activeSchoolYear.semester})
+                    </span>
+                    <span style={{ fontSize: '0.78rem', color: '#475569', marginTop: '0.2rem' }}>
+                      <i className="fa-solid fa-calendar"></i> Duration: <strong>{activeSchoolYear.start_date}</strong> to <strong>{activeSchoolYear.end_date}</strong>
+                    </span>
+                  </div>
+                  <span className="status-pill status-active">
+                    <i className="fa-solid fa-circle"></i> Active School Year
+                  </span>
+                </div>
 
-                    {/* Clean Search & Filter Bar */}
-                    <div className="wmsu-search-toolbar-card">
-                      <div className="wmsu-search-toolbar-input">
-                        <i className="fa-solid fa-magnifying-glass" />
-                        <input
-                          type="text"
-                          placeholder="Search school year or semester..."
-                          value={sySearch}
-                          onChange={(e) => {
-                            setSySearch(e.target.value);
-                            setSyPage(1);
-                          }}
-                        />
-                      </div>
+                {/* School Years Directory & History Table */}
+                <div className="history-subsection">
+                  <div className="sy-history-toolbar">
+                    <h3 style={{ margin: 0 }}><i className="fa-solid fa-clock-rotate-left"></i> All School Years & Historical Records</h3>
+                    <div className="sy-history-filters">
+                      <input
+                        type="text"
+                        placeholder="Search school year..."
+                        value={sySearch}
+                        onChange={(e) => {
+                          setSySearch(e.target.value);
+                          setSyPage(1);
+                        }}
+                        className="sy-filter-control"
+                      />
                       <select
                         value={syStatusFilter}
                         onChange={(e) => {
@@ -1377,7 +1105,6 @@ const SystemSettings = () => {
                           setSyPage(1);
                         }}
                         className="sy-filter-control"
-                        aria-label="Filter school year status"
                       >
                         <option value="all">All Statuses</option>
                         <option value="Active">Active</option>
@@ -1385,170 +1112,127 @@ const SystemSettings = () => {
                         <option value="Completed">Completed</option>
                       </select>
                     </div>
+                  </div>
 
-                    {/* School Years Reference Table Card (Solid Maroon Header + Clean Footer) */}
-                    <div className="wmsu-ref-table-card">
-                      <div className="wmsu-ref-table-header">
-                        <div className="wmsu-ref-table-title-group">
-                          <i className="fa-solid fa-clock-rotate-left wmsu-ref-table-icon" />
-                          <h3>All School Years &amp; Historical Records</h3>
-                        </div>
-                        <span className="wmsu-ref-count-pill">
-                          {filteredHistory.length} Matching
-                        </span>
-                      </div>
-
-                      <div className="wmsu-ref-table-responsive">
-                        <table className="wmsu-ref-table">
+                  {pagedHistory.length === 0 ? (
+                    <p className="no-history-text">No school years match your filter criteria.</p>
+                  ) : (
+                    <>
+                      <div className="table-responsive">
+                        <table className="history-table sy-compact-table">
                           <thead>
                             <tr>
-                              <th>SCHOOL YEAR</th>
-                              <th>SEMESTER</th>
-                              <th>START – END DATES</th>
-                              <th>ASSOCIATED RECORDS</th>
-                              <th>STATUS</th>
-                              <th style={{ textAlign: 'right' }}>ACTIONS</th>
+                              <th>School Year</th>
+                              <th>Semester</th>
+                              <th>Start – End Dates</th>
+                              <th>Associated Records</th>
+                              <th>Status</th>
+                              <th style={{ textAlign: 'right' }}>Actions</th>
                             </tr>
                           </thead>
                           <tbody>
-                            {pagedHistory.length === 0 ? (
-                              <tr>
-                                <td colSpan={6} className="wmsu-ref-empty-cell">
-                                  <div className="wmsu-ref-empty-state">
-                                    <div className="wmsu-ref-empty-badge tone-emerald">
-                                      <i className="fa-solid fa-check" />
-                                    </div>
-                                    <h4>No Matching School Years</h4>
-                                    <p>Try adjusting your search query or status filter.</p>
-                                  </div>
-                                </td>
-                              </tr>
-                            ) : (
-                              pagedHistory.map((item) => {
-                                const rawStatus = item.is_active ? 'Active' : (item.status || 'Completed');
-                                const statusLabel = ['archived', 'inactive', 'completed'].includes(String(rawStatus).toLowerCase())
-                                  ? 'Completed'
-                                  : rawStatus;
-                                const sDate = item.start_date ? String(item.start_date).slice(0, 10) : `${item.start_year}-08-01`;
-                                const eDate = item.end_date ? String(item.end_date).slice(0, 10) : `${item.end_year}-05-31`;
+                            {pagedHistory.map((item) => {
+                              const rawStatus = item.is_active ? 'Active' : (item.status || 'Completed');
+                              const statusLabel = ['archived', 'inactive', 'completed'].includes(String(rawStatus).toLowerCase())
+                                ? 'Completed'
+                                : rawStatus;
+                              const sDate = item.start_date ? String(item.start_date).slice(0, 10) : `${item.start_year}-08-01`;
+                              const eDate = item.end_date ? String(item.end_date).slice(0, 10) : `${item.end_year}-05-31`;
 
-                                return (
-                                  <tr key={item.id || `${item.start_year}-${item.semester}`}>
-                                    <td className="font-semibold" style={{ whiteSpace: 'nowrap' }}>
-                                      SY {item.start_year}–{item.end_year}
-                                    </td>
-                                    <td style={{ whiteSpace: 'nowrap' }}>{item.semester}</td>
-                                    <td style={{ fontSize: '0.78rem', color: '#475569', whiteSpace: 'nowrap' }}>
-                                      {sDate} → {eDate}
-                                    </td>
-                                    <td style={{ fontSize: '0.78rem', color: '#334155', whiteSpace: 'nowrap' }}>
-                                      <strong>{item.announcements_count || 0}</strong> Ann &bull;{' '}
-                                      <strong>{item.events_count || 0}</strong> Evt &bull;{' '}
-                                      <strong>{item.registrations_count || 0}</strong> Reg &bull;{' '}
-                                      <strong>{item.attendance_count || 0}</strong> Att{' '}
-                                      <span style={{ color: '#64748b' }}>({item.archived_posts_count || 0} Arch)</span>
-                                    </td>
-                                    <td style={{ whiteSpace: 'nowrap' }}>
-                                      <span
-                                        className={`settings-pill ${
-                                          item.is_active
-                                            ? 'tone-ok'
-                                            : statusLabel.toLowerCase() === 'upcoming'
-                                            ? 'tone-info'
-                                            : 'tone-neutral'
-                                        }`}
+                              return (
+                                <tr key={item.id || `${item.start_year}-${item.semester}`}>
+                                  <td className="font-semibold" style={{ whiteSpace: 'nowrap' }}>
+                                    SY {item.start_year}–{item.end_year}
+                                  </td>
+                                  <td style={{ whiteSpace: 'nowrap' }}>{item.semester}</td>
+                                  <td style={{ fontSize: '0.75rem', color: '#475569', whiteSpace: 'nowrap' }}>
+                                    {sDate} → {eDate}
+                                  </td>
+                                  <td style={{ fontSize: '0.75rem', color: '#334155', whiteSpace: 'nowrap' }}>
+                                    <strong>{item.announcements_count || 0}</strong> Ann &bull;{' '}
+                                    <strong>{item.events_count || 0}</strong> Evt &bull;{' '}
+                                    <strong>{item.registrations_count || 0}</strong> Reg &bull;{' '}
+                                    <strong>{item.attendance_count || 0}</strong> Att{' '}
+                                    <span style={{ color: '#64748b' }}>({item.archived_posts_count || 0} Arch)</span>
+                                  </td>
+                                  <td style={{ whiteSpace: 'nowrap' }}>
+                                    <span
+                                      className={`status-pill ${
+                                        item.is_active
+                                          ? 'status-active'
+                                          : statusLabel.toLowerCase() === 'upcoming'
+                                          ? 'status-upcoming'
+                                          : 'status-inactive'
+                                      }`}
+                                    >
+                                      {statusLabel}
+                                    </span>
+                                  </td>
+                                  <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                                    <div className="admin-action-pill-group">
+                                      <button
+                                        type="button"
+                                        className="admin-action-icon is-view"
+                                        onClick={() => handleViewYearDetails(item)}
+                                        title="View School Year Details"
+                                        aria-label="View School Year Details"
                                       >
-                                        {statusLabel}
-                                      </span>
-                                    </td>
-                                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                                      <div className="admin-action-pill-group">
+                                        <i className="fa-solid fa-eye"></i>
+                                      </button>
+                                      {!item.is_active && (
                                         <button
                                           type="button"
-                                          className="admin-action-icon is-view"
-                                          onClick={() => handleViewYearDetails(item)}
-                                          title="View School Year Details"
-                                          aria-label="View School Year Details"
+                                          className="admin-action-icon is-approve"
+                                          onClick={() => handlePromptActivateYear(item)}
+                                          title="Activate School Year"
+                                          aria-label="Activate School Year"
                                         >
-                                          <i className="fa-solid fa-eye"></i>
+                                          <i className="fa-solid fa-power-off"></i>
                                         </button>
-                                        {!item.is_active && (
-                                          <button
-                                            type="button"
-                                            className="admin-action-icon is-approve"
-                                            onClick={() => handlePromptActivateYear(item)}
-                                            title="Activate School Year"
-                                            aria-label="Activate School Year"
-                                          >
-                                            <i className="fa-solid fa-power-off"></i>
-                                          </button>
-                                        )}
-                                        <button
-                                          type="button"
-                                          className="admin-action-icon is-edit"
-                                          onClick={() => handleStartEditYear(item)}
-                                          title="Edit School Year"
-                                          aria-label="Edit School Year"
-                                        >
-                                          <i className="fa-solid fa-pen"></i>
-                                        </button>
-                                        <button
-                                          type="button"
-                                          className="admin-action-icon is-archive"
-                                          onClick={() => navigate(`/admin/archives?academicYearId=${item.id || item.academic_year_id}`)}
-                                          title="Open in Archives"
-                                          aria-label="Open in Archives"
-                                        >
-                                          <i className="fa-solid fa-box-archive"></i>
-                                        </button>
-                                      </div>
-                                    </td>
-                                  </tr>
-                                );
-                              })
-                            )}
+                                      )}
+                                      <button
+                                        type="button"
+                                        className="admin-action-icon is-edit"
+                                        onClick={() => handleStartEditYear(item)}
+                                        title="Edit School Year"
+                                        aria-label="Edit School Year"
+                                      >
+                                        <i className="fa-solid fa-pen"></i>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="admin-action-icon is-archive"
+                                        onClick={() => navigate(`/admin/archives?academicYearId=${item.id || item.academic_year_id}`)}
+                                        title="Open in Archives"
+                                        aria-label="Open in Archives"
+                                      >
+                                        <i className="fa-solid fa-box-archive"></i>
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
                           </tbody>
                         </table>
                       </div>
 
-                      <div className="wmsu-ref-table-footer">
-                        {filteredHistory.length > 0 ? (
-                          <div className="wmsu-ref-pagination-full">
-                            <Pagination
-                              currentPage={syPage}
-                              totalPages={syTotalPages}
-                              totalRecords={filteredHistory.length}
-                              pageSize={syPageSize}
-                              onPageChange={(p) => setSyPage(p)}
-                              itemLabel="school years"
-                            />
-                          </div>
-                        ) : (
-                          <>
-                            <span className="wmsu-ref-showing-text">
-                              Showing <strong>0–0</strong> of <strong>0</strong> school years
-                            </span>
-                            <div className="wmsu-ref-static-pager" aria-hidden="true">
-                              <button type="button" disabled>&laquo; Previous</button>
-                              <span className="wmsu-ref-page-num active">1</span>
-                              <button type="button" disabled>Next &raquo;</button>
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                {sySubTab === 'turnover' && (
-                  <div className="sy-turnover-clean-wrap">
-                    <AdminSchoolYearTurnoverSection
-                      showNotification={showNotification}
-                      onSchoolYearActivated={fetchSettings}
-                    />
-                  </div>
-                )}
-              </div>
+                      <Pagination
+                        currentPage={syPage}
+                        totalPages={syTotalPages}
+                        totalRecords={filteredHistory.length}
+                        pageSize={syPageSize}
+                        onPageChange={(p) => setSyPage(p)}
+                        onPageSizeChange={(s) => {
+                          setSyPageSize(s);
+                          setSyPage(1);
+                        }}
+                        itemLabel="school years"
+                      />
+                    </>
+                  )}
+                </div>
+              </section>
             )}
 
             {/* 3. CATEGORIES & COLLEGES/DEPARTMENTS MANAGEMENT (PART 16) */}
@@ -1700,120 +1384,313 @@ const SystemSettings = () => {
               </section>
             )}
 
-            {/* 4. CONTENT & APPROVAL POLICIES */}
-            {activeTab === 'content' && (
-              <ContentPoliciesSection
-                settings={settings}
-                errors={errors}
-                categories={categories}
-                onChange={handleChange}
-                onOpenTaxonomy={() => setActiveTab('taxonomy')}
-              />
-            )}
+            {/* 4. ANNOUNCEMENT & MODERATION SETTINGS */}
+            {activeTab === 'announcements' && (
+              <section className="settings-section">
+                <h2><i className="fa-solid fa-bullhorn"></i> Announcement & Moderation Rules</h2>
+                <p className="section-desc">Configure publishing workflows, expiration rules, and approval requirements.</p>
 
-            {/* 5. USERS & NOTIFICATIONS (2-TAB: USER & ACCESS | NOTIFICATION SETTINGS) */}
-            {activeTab === 'users' && (
-              <div className="settings-section-stack">
-                <div className="sy-subtab-bar">
-                  <div className="sy-subtab-pills" role="tablist" aria-label="Users and Notifications sections">
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={usersSubTab === 'users'}
-                      className={`sy-subtab-pill ${usersSubTab === 'users' ? 'active' : ''}`}
-                      onClick={() => setUsersSubTab('users')}
-                    >
-                      <i className="fa-solid fa-users-gear" /> User &amp; Access Management
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={usersSubTab === 'notifications'}
-                      className={`sy-subtab-pill ${usersSubTab === 'notifications' ? 'active' : ''}`}
-                      onClick={() => setUsersSubTab('notifications')}
-                    >
-                      <i className="fa-solid fa-bell" /> Notification Settings
-                    </button>
+                <div className="form-group">
+                  <label htmlFor="default_announcement_category">Default Category</label>
+                  <select
+                    id="default_announcement_category"
+                    value={settings.default_announcement_category}
+                    onChange={(e) => handleChange('default_announcement_category', e.target.value)}
+                  >
+                    {categories.length > 0 ? (
+                      categories.map((c) => (
+                        <option key={c.id} value={c.name}>{c.name}</option>
+                      ))
+                    ) : (
+                      <>
+                        <option value="General">General</option>
+                        <option value="Academic">Academic</option>
+                        <option value="Urgent">Urgent</option>
+                        <option value="Campus Life">Campus Life</option>
+                      </>
+                    )}
+                  </select>
+                </div>
+
+                <div className="form-row">
+                  <div className="form-group col-6">
+                    <label htmlFor="default_expiration_days">Default Post Expiration (Days)</label>
+                    <input
+                      type="number"
+                      id="default_expiration_days"
+                      min="1"
+                      value={settings.default_expiration_days}
+                      onChange={(e) => handleChange('default_expiration_days', parseInt(e.target.value, 10) || 1)}
+                      className={errors.default_expiration_days ? 'input-error' : ''}
+                    />
+                    {errors.default_expiration_days && <span className="error-text">{errors.default_expiration_days}</span>}
+                  </div>
+
+                  <div className="form-group col-6">
+                    <label htmlFor="max_pinned_announcements">Max Pinned Posts Limit</label>
+                    <input
+                      type="number"
+                      id="max_pinned_announcements"
+                      min="1"
+                      max="20"
+                      value={settings.max_pinned_announcements}
+                      onChange={(e) => handleChange('max_pinned_announcements', parseInt(e.target.value, 10) || 1)}
+                      className={errors.max_pinned_announcements ? 'input-error' : ''}
+                    />
+                    {errors.max_pinned_announcements && <span className="error-text">{errors.max_pinned_announcements}</span>}
                   </div>
                 </div>
 
-                {usersSubTab === 'users' ? (
-                  <UserAccessSection
-                    settings={settings}
-                    errors={errors}
-                    onChange={handleChange}
-                  />
-                ) : (
-                  <NotificationSettingsSection
-                    settings={settings}
-                    metadata={metadata}
-                    errors={errors}
-                    onChange={handleChange}
-                  />
-                )}
-              </div>
+                <div className="form-group card-toggle-group">
+                  <div className="toggle-info">
+                    <label htmlFor="require_approval_campus_wide" className="toggle-label">Require Admin Approval for Campus-Wide Posts</label>
+                    <p className="toggle-desc">Staff posts marked as campus-wide must be reviewed by administrators before public display.</p>
+                  </div>
+                  <label className="switch">
+                    <input
+                      type="checkbox"
+                      id="require_approval_campus_wide"
+                      checked={settings.require_approval_campus_wide}
+                      onChange={(e) => handleChange('require_approval_campus_wide', e.target.checked)}
+                    />
+                    <span className="slider round"></span>
+                  </label>
+                </div>
+
+                <div className="form-group card-toggle-group">
+                  <div className="toggle-info">
+                    <label htmlFor="allow_urgent_announcements" className="toggle-label">Enable Urgent Announcement Priority</label>
+                    <p className="toggle-desc">Allows high-priority posts to display banners across all campus landing portals.</p>
+                  </div>
+                  <label className="switch">
+                    <input
+                      type="checkbox"
+                      id="allow_urgent_announcements"
+                      checked={settings.allow_urgent_announcements}
+                      onChange={(e) => handleChange('allow_urgent_announcements', e.target.checked)}
+                    />
+                    <span className="slider round"></span>
+                  </label>
+                </div>
+              </section>
             )}
 
-            {/* 7. SECURITY & DATA (2-TAB: SECURITY SETTINGS | DATA MANAGEMENT) */}
+            {/* 5. EVENT & ATTENDANCE SETTINGS */}
+            {activeTab === 'events' && (
+              <section className="settings-section">
+                <h2><i className="fa-solid fa-calendar-check"></i> Event & Registration Defaults</h2>
+                <p className="section-desc">Manage standard registration capacities, event defaults, and closing lead times.</p>
+
+                <div className="form-row">
+                  <div className="form-group col-6">
+                    <label htmlFor="default_event_visibility">Default Event Visibility</label>
+                    <select
+                      id="default_event_visibility"
+                      value={settings.default_event_visibility}
+                      onChange={(e) => handleChange('default_event_visibility', e.target.value)}
+                    >
+                      <option value="campus-only">Campus-Only (WMSU Authenticated)</option>
+                      <option value="public">Public</option>
+                      <option value="department-only">Department Only</option>
+                    </select>
+                  </div>
+
+                  <div className="form-group col-6">
+                    <label htmlFor="default_registration_capacity">Default Registration Capacity</label>
+                    <input
+                      type="number"
+                      id="default_registration_capacity"
+                      min="0"
+                      value={settings.default_registration_capacity}
+                      onChange={(e) => handleChange('default_registration_capacity', parseInt(e.target.value, 10) || 0)}
+                      className={errors.default_registration_capacity ? 'input-error' : ''}
+                    />
+                    {errors.default_registration_capacity && <span className="error-text">{errors.default_registration_capacity}</span>}
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="registration_closing_lead_hours">Registration Cut-off Before Event (Hours)</label>
+                  <input
+                    type="number"
+                    id="registration_closing_lead_hours"
+                    min="0"
+                    value={settings.registration_closing_lead_hours}
+                    onChange={(e) => handleChange('registration_closing_lead_hours', parseInt(e.target.value, 10) || 0)}
+                  />
+                  <span className="field-hint">Automatically closes registrations X hours prior to event start time.</span>
+                </div>
+
+                <div className="form-group card-toggle-group">
+                  <div className="toggle-info">
+                    <label htmlFor="enable_event_registration_default" className="toggle-label">Enable Registration by Default</label>
+                    <p className="toggle-desc">Automatically enable attendee registration when creating a new event.</p>
+                  </div>
+                  <label className="switch">
+                    <input
+                      type="checkbox"
+                      id="enable_event_registration_default"
+                      checked={settings.enable_event_registration_default}
+                      onChange={(e) => handleChange('enable_event_registration_default', e.target.checked)}
+                    />
+                    <span className="slider round"></span>
+                  </label>
+                </div>
+              </section>
+            )}
+
+            {/* 6. NOTIFICATION SETTINGS */}
+            {activeTab === 'notifications' && (
+              <section className="settings-section">
+                <h2><i className="fa-solid fa-bell"></i> Notification Preferences</h2>
+                <p className="section-desc">Configure automated alert dispatch channels across the campus system.</p>
+
+                <div className="form-group card-toggle-group">
+                  <div className="toggle-info">
+                    <label htmlFor="enable_in_app_notifications" className="toggle-label">In-App Notifications</label>
+                    <p className="toggle-desc">Deliver real-time dashboard notifications to students and faculty.</p>
+                  </div>
+                  <label className="switch">
+                    <input
+                      type="checkbox"
+                      id="enable_in_app_notifications"
+                      checked={settings.enable_in_app_notifications}
+                      onChange={(e) => handleChange('enable_in_app_notifications', e.target.checked)}
+                    />
+                    <span className="slider round"></span>
+                  </label>
+                </div>
+
+                <div className="form-group card-toggle-group">
+                  <div className="toggle-info">
+                    <label htmlFor="enable_email_notifications" className="toggle-label">Email Notifications</label>
+                    <p className="toggle-desc">
+                      Send email broadcasts for critical announcements and opted-in page updates.
+                      {!metadata.emailConfigured && <span className="warning-pill"> SMTP Server Unconfigured</span>}
+                    </p>
+                  </div>
+                  <label className="switch">
+                    <input
+                      type="checkbox"
+                      id="enable_email_notifications"
+                      checked={settings.enable_email_notifications}
+                      onChange={(e) => handleChange('enable_email_notifications', e.target.checked)}
+                    />
+                    <span className="slider round"></span>
+                  </label>
+                </div>
+
+                <div className="form-group card-toggle-group">
+                  <div className="toggle-info">
+                    <label htmlFor="notify_pending_approval" className="toggle-label">Pending Content Alerts for Admins</label>
+                    <p className="toggle-desc">Notify administrators when staff members submit new posts for review.</p>
+                  </div>
+                  <label className="switch">
+                    <input
+                      type="checkbox"
+                      id="notify_pending_approval"
+                      checked={settings.notify_pending_approval}
+                      onChange={(e) => handleChange('notify_pending_approval', e.target.checked)}
+                    />
+                    <span className="slider round"></span>
+                  </label>
+                </div>
+              </section>
+            )}
+
+            {/* 7. REGISTRATION & VERIFICATION SETTINGS */}
+            {activeTab === 'registration' && (
+              <section className="settings-section">
+                <h2><i className="fa-solid fa-user-shield"></i> Student Verification & Access</h2>
+                <p className="section-desc">Manage domain restrictions and identity verification requirements.</p>
+
+                <div className="form-group">
+                  <label htmlFor="permitted_email_domain">Permitted Student Email Domain <span className="required">*</span></label>
+                  <input
+                    type="text"
+                    id="permitted_email_domain"
+                    value={settings.permitted_email_domain}
+                    onChange={(e) => handleChange('permitted_email_domain', e.target.value)}
+                    className={errors.permitted_email_domain ? 'input-error' : ''}
+                  />
+                  {errors.permitted_email_domain && <span className="error-text">{errors.permitted_email_domain}</span>}
+                  <span className="field-hint">Only registrations ending with this domain will be accepted.</span>
+                </div>
+
+                <div className="form-group card-toggle-group">
+                  <div className="toggle-info">
+                    <label htmlFor="require_student_id_cor_verification" className="toggle-label">Require COR & ID Upload for Verification</label>
+                    <p className="toggle-desc">Students must upload valid WMSU ID and Certificate of Registration before accessing full features.</p>
+                  </div>
+                  <label className="switch">
+                    <input
+                      type="checkbox"
+                      id="require_student_id_cor_verification"
+                      checked={settings.require_student_id_cor_verification}
+                      onChange={(e) => handleChange('require_student_id_cor_verification', e.target.checked)}
+                    />
+                    <span className="slider round"></span>
+                  </label>
+                </div>
+              </section>
+            )}
+
+            {/* 8. SECURITY SETTINGS */}
             {activeTab === 'security' && (
-              <div className="settings-section-stack">
-                <div className="sy-subtab-bar">
-                  <div className="sy-subtab-pills" role="tablist" aria-label="Security and Data sections">
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={securitySubTab === 'security'}
-                      className={`sy-subtab-pill ${securitySubTab === 'security' ? 'active' : ''}`}
-                      onClick={() => setSecuritySubTab('security')}
-                    >
-                      <i className="fa-solid fa-shield-halved" /> Security Settings
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={securitySubTab === 'data'}
-                      className={`sy-subtab-pill ${securitySubTab === 'data' ? 'active' : ''}`}
-                      onClick={() => setSecuritySubTab('data')}
-                    >
-                      <i className="fa-solid fa-database" /> Data Management
-                    </button>
+              <section className="settings-section">
+                <h2><i className="fa-solid fa-lock"></i> Security Policies</h2>
+                <p className="section-desc">Administrative session limits and login rate limiting policies.</p>
+
+                <div className="form-row">
+                  <div className="form-group col-6">
+                    <label htmlFor="session_timeout_minutes">Admin Session Timeout (Minutes) <span className="required">*</span></label>
+                    <input
+                      type="number"
+                      id="session_timeout_minutes"
+                      min="5"
+                      max="480"
+                      value={settings.session_timeout_minutes}
+                      onChange={(e) => handleChange('session_timeout_minutes', parseInt(e.target.value, 10) || 5)}
+                      className={errors.session_timeout_minutes ? 'input-error' : ''}
+                    />
+                    {errors.session_timeout_minutes && <span className="error-text">{errors.session_timeout_minutes}</span>}
+                  </div>
+
+                  <div className="form-group col-6">
+                    <label htmlFor="max_login_attempts">Max Failed Login Attempts</label>
+                    <input
+                      type="number"
+                      id="max_login_attempts"
+                      min="3"
+                      max="10"
+                      value={settings.max_login_attempts}
+                      onChange={(e) => handleChange('max_login_attempts', parseInt(e.target.value, 10) || 3)}
+                    />
                   </div>
                 </div>
 
-                {securitySubTab === 'security' ? (
-                  <SecuritySettingsSection
-                    settings={settings}
-                    errors={errors}
-                    onChange={handleChange}
-                    getHeaders={getHeaders}
-                    showNotification={showNotification}
-                  />
-                ) : (
-                  <DataManagementSection
-                    settings={settings}
-                    onChange={handleChange}
-                    getHeaders={getHeaders}
-                    showNotification={showNotification}
-                    onSettingsRestored={fetchSettings}
-                  />
-                )}
-              </div>
+                <div className="form-group card-toggle-group">
+                  <div className="toggle-info">
+                    <label htmlFor="enable_rate_limiting" className="toggle-label">Enable API Rate Limiting</label>
+                    <p className="toggle-desc">Protect backend API routes against automated login brute-force attempts.</p>
+                  </div>
+                  <label className="switch">
+                    <input
+                      type="checkbox"
+                      id="enable_rate_limiting"
+                      checked={settings.enable_rate_limiting}
+                      onChange={(e) => handleChange('enable_rate_limiting', e.target.checked)}
+                    />
+                    <span className="slider round"></span>
+                  </label>
+                </div>
+              </section>
             )}
               </main>
 
-              {/* Mobile-only Save/Discard bar */}
+              {/* Mobile-only Save button (desktop uses the header button) */}
               {showSaveControls && (
                 <div className="mobile-save-bar">
-                  {isDirty && (
-                    <button
-                      type="button"
-                      className="btn-secondary-outline"
-                      onClick={handleDiscardChanges}
-                      disabled={saving}
-                    >
-                      Discard
-                    </button>
-                  )}
                   <button
                     type="button"
                     className="btn btn-primary"
@@ -1832,71 +1709,6 @@ const SystemSettings = () => {
                   </button>
                 </div>
               )}
-
-        {/* SENSITIVE CONFIGURATION CHANGE CONFIRMATION MODAL */}
-        {sensitiveConfirm.isOpen && (
-          <div className="settings-modal-backdrop" role="dialog" aria-modal="true">
-            <div className="settings-modal-box">
-              <h3>{sensitiveConfirm.title}</h3>
-              <p>{sensitiveConfirm.message}</p>
-              {sensitiveConfirm.changedKeys.length > 0 && (
-                <div className="settings-confirm-keys">
-                  {sensitiveConfirm.changedKeys.map((k) => (
-                    <span key={k} className="settings-pill tone-warn">
-                      {k.replace(/_/g, ' ')}
-                    </span>
-                  ))}
-                </div>
-              )}
-              <div className="form-group" style={{ marginTop: '0.85rem', marginBottom: '1rem' }}>
-                <label htmlFor="sensitive-change-reason">
-                  Modification Reason (Optional — recorded in Audit Logs)
-                </label>
-                <textarea
-                  id="sensitive-change-reason"
-                  rows={2}
-                  value={sensitiveConfirm.reason}
-                  onChange={(e) =>
-                    setSensitiveConfirm((prev) => ({ ...prev, reason: e.target.value }))
-                  }
-                  placeholder="Briefly describe the reason for this administrative change..."
-                />
-              </div>
-              <div className="settings-modal-actions">
-                <button
-                  type="button"
-                  className="btn-secondary-outline"
-                  disabled={saving}
-                  onClick={() =>
-                    setSensitiveConfirm({
-                      isOpen: false,
-                      title: '',
-                      message: '',
-                      changedKeys: [],
-                      pendingOverride: null,
-                      reason: '',
-                    })
-                  }
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className="btn-primary-maroon"
-                  disabled={saving}
-                  onClick={() =>
-                    executeSaveSettings(
-                      sensitiveConfirm.pendingOverride || settings,
-                      sensitiveConfirm.reason
-                    )
-                  }
-                >
-                  {saving ? 'Applying...' : 'Confirm & Apply'}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
             </div>
           </div>
         </div>
@@ -1914,6 +1726,7 @@ const SystemSettings = () => {
           variant="warning"
           confirmText="Confirm & Activate"
           cancelText="Cancel"
+          requiredConfirmText="CONFIRM"
           loading={switchingLoading}
           message={
             targetSwitchYear

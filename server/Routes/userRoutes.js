@@ -1374,6 +1374,8 @@ router.post('/login', loginLimiter, async (req, res) => {
                     r.role_name,
                     sp.student_number AS student_id, sp.department_id, sp.program_id,
                     sp.year_level, sp.verification_status, sp.verification_remarks,
+                    sp.verified_academic_year_id,
+                    (sp.user_id IS NOT NULL) AS has_student_profile,
                     d.department_name, pr.program_name
              FROM users u
              JOIN roles r ON u.role_id = r.role_id
@@ -1506,11 +1508,30 @@ router.post('/login', loginLimiter, async (req, res) => {
             return res.status(preGate.httpStatus).json(preGate.payload);
         }
 
-        const requireStudentVerification = await getRequireStudentVerification(pool);
+        const [requireStudentVerification, activeAyRes] = await Promise.all([
+            getRequireStudentVerification(pool),
+            pool.query(
+                `SELECT academic_year_id, start_year, end_year, semester
+                 FROM academic_years
+                 WHERE is_active = TRUE
+                 ORDER BY academic_year_id DESC
+                 LIMIT 1`
+            ).catch(() => ({ rows: [] }))
+        ]);
+        const activeAy = activeAyRes.rows?.[0] || null;
+        const activeAcademicYearId = activeAy ? activeAy.academic_year_id : null;
+        const activeAcademicYearLabel = activeAy
+            ? `SY ${activeAy.start_year}–${activeAy.end_year}${activeAy.semester ? ` (${activeAy.semester})` : ''}`
+            : null;
+
         const postGate = evaluatePostPasswordGate({
             roleName: user.role_name,
+            hasStudentProfile: Boolean(user.has_student_profile),
             verificationStatus: user.verification_status,
             verificationRemarks: user.verification_remarks,
+            verifiedAcademicYearId: user.verified_academic_year_id,
+            activeAcademicYearId,
+            activeAcademicYearLabel,
             requireStudentVerification
         });
         if (!postGate.allowed) {
@@ -1526,9 +1547,13 @@ router.post('/login', loginLimiter, async (req, res) => {
                 details: { email: trimmedEmail, reason: postGate.code }
             });
             const responsePayload = { ...postGate.payload };
-            if (postGate.code === 'ADMIN_CORRECTION') {
+            if (postGate.code === 'ADMIN_CORRECTION' || postGate.code === 'NEW_SCHOOL_YEAR_VERIFICATION') {
                 responsePayload.resubmitToken = jwt.sign(
-                    { userId: user.user_id, purpose: 'cor_id_resubmit' },
+                    {
+                        userId: user.user_id,
+                        purpose: 'cor_id_resubmit',
+                        reason: postGate.code === 'NEW_SCHOOL_YEAR_VERIFICATION' ? 'new_school_year' : 'correction'
+                    },
                     RESUBMIT_TOKEN_SECRET,
                     { expiresIn: '30m' }
                 );
@@ -2312,7 +2337,7 @@ router.post('/resubmit-verification', registerLimiter, async (req, res) => {
 
         const userRes = await pool.query(
             `SELECT u.user_id, u.first_name, u.last_name, u.email, u.is_email_verified, u.account_status, r.role_name,
-                    sp.student_number, sp.verification_status, sp.verification_remarks
+                    sp.student_number, sp.verification_status, sp.verification_remarks, sp.verified_academic_year_id
              FROM users u
              JOIN roles r ON u.role_id = r.role_id
              JOIN student_profiles sp ON u.user_id = sp.user_id
@@ -2330,9 +2355,27 @@ router.post('/resubmit-verification', registerLimiter, async (req, res) => {
             return res.status(403).json({ message: 'Account is not eligible for document resubmission.' });
         }
 
-        if (String(target.verification_status).toLowerCase() !== 'pending' || !String(target.verification_remarks || '').trim()) {
+        const activeAyRes = await pool.query(
+            `SELECT academic_year_id, start_year, end_year, semester
+             FROM academic_years
+             WHERE is_active = TRUE
+             ORDER BY academic_year_id DESC
+             LIMIT 1`
+        ).catch(() => ({ rows: [] }));
+        const activeAy = activeAyRes.rows?.[0] || null;
+        const activeAyId = activeAy ? Number(activeAy.academic_year_id) : null;
+
+        const normVerif = String(target.verification_status || '').toLowerCase();
+        const isAdminCorrection = normVerif === 'pending' && Boolean(String(target.verification_remarks || '').trim());
+        const isNewSchoolYearReverify =
+            normVerif === 'verified' &&
+            Number.isInteger(activeAyId) &&
+            activeAyId > 0 &&
+            Number(target.verified_academic_year_id || 0) !== activeAyId;
+
+        if (!isAdminCorrection && !isNewSchoolYearReverify) {
             return res.status(403).json({
-                message: 'Document resubmission is only permitted when an Administrator requests corrections.'
+                message: 'Document resubmission is only permitted when an Administrator requests corrections or when a new school year requires re-verification.'
             });
         }
 

@@ -2185,15 +2185,19 @@ const handleVerifyStudent = async (req, res) => {
             finalVerifStatus = 'Pending';
         }
 
+        const activeAcademicYearId =
+            finalVerifStatus === 'Verified' ? await getActiveAcademicYearId(pool) : null;
+
         await pool.query(
             `UPDATE student_profiles
              SET verification_status = $1,
                  verified_by = $2,
                  verified_at = NOW(),
                  verification_remarks = $3,
+                 verified_academic_year_id = CASE WHEN $1 = 'Verified' THEN COALESCE($5, verified_academic_year_id) ELSE verified_academic_year_id END,
                  updated_at = NOW()
              WHERE user_id = $4`,
-            [finalVerifStatus, req.user.user_id, reason || remarks || null, targetUserId]
+            [finalVerifStatus, req.user.user_id, reason || remarks || null, targetUserId, activeAcademicYearId]
         );
 
         if (finalVerifStatus === 'Verified') {
@@ -2478,16 +2482,18 @@ router.post('/users', async (req, res) => {
         if (isStudent) {
             const allowedYears = ['1st Year', '2nd Year', '3rd Year', '4th Year', '5th Year'];
             const validYear = allowedYears.includes(yearLevel) ? yearLevel : '1st Year';
+            const activeAcademicYearId = await getActiveAcademicYearId(client);
             await client.query(
-                `INSERT INTO student_profiles (user_id, student_number, department_id, program_id, year_level, verification_status, verified_by, verified_at)
-                 VALUES ($1, $2, $3, $4, $5, 'Verified', $6, NOW())`,
+                `INSERT INTO student_profiles (user_id, student_number, department_id, program_id, year_level, verification_status, verified_by, verified_at, verified_academic_year_id)
+                 VALUES ($1, $2, $3, $4, $5, 'Verified', $6, NOW(), $7)`,
                 [
                     newUser.user_id,
                     cleanStudentNumber,
                     Number(departmentId),
                     programId && Number(programId) > 0 ? Number(programId) : null,
                     validYear,
-                    req.user.user_id
+                    req.user.user_id,
+                    activeAcademicYearId
                 ]
             );
         }
@@ -5915,25 +5921,7 @@ const handleActivateAcademicYear = async (req, res) => {
             return res.status(400).json({ message: 'Invalid school year ID.' });
         }
 
-        const { reason, bypassTurnoverCheck } = req.body || {};
-
-        // Prevent direct activation from bypassing the controlled Annual Staff Turnover transition workflow
-        if (!bypassTurnoverCheck) {
-            const activePagesCheck = await pool.query(
-                `SELECT
-                    (SELECT COUNT(*)::int FROM academic_years WHERE is_active = TRUE AND academic_year_id != $1) AS has_active_prev,
-                    (SELECT COUNT(*)::int FROM pages WHERE LOWER(COALESCE(status, 'pending')) IN ('approved', 'active') AND LOWER(COALESCE(management_status, 'active')) != 'archived') AS org_pages_cnt`,
-                [targetId]
-            ).catch(() => ({ rows: [{ has_active_prev: 0, org_pages_cnt: 0 }] }));
-
-            const chk = activePagesCheck.rows[0] || {};
-            if (Number(chk.has_active_prev) > 0 && Number(chk.org_pages_cnt) > 0) {
-                return res.status(400).json({
-                    code: 'TRANSITION_REQUIRED',
-                    message: 'Direct school year activation is disabled while active organizational pages exist. Please use the Controlled School Year Transition & Annual Staff Turnover workflow.'
-                });
-            }
-        }
+        const { reason } = req.body || {};
 
         await client.query('BEGIN');
 

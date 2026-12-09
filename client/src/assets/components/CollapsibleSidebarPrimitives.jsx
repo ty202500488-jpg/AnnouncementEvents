@@ -255,8 +255,18 @@ export function PortalSidebar({
           <div className="fb-sidebar-nav-card">
             {sections.map((section) => (
               <div key={section.title} className="fb-nav-section">
-                <div className="nav-group-title" aria-hidden={showCollapsed ? 'true' : undefined}>
+                <div
+                  className={`nav-group-title ${section.scopeFilter ? 'has-scope-filter' : ''}`.trim()}
+                  aria-hidden={showCollapsed ? 'true' : undefined}
+                >
                   <span>{section.title}</span>
+                  {section.scopeFilter && !showCollapsed && (
+                    <SidebarScopeDropdown
+                      activeScope={section.scopeFilter.activeScope}
+                      basePath={section.scopeFilter.basePath}
+                      onSelectComplete={closeMobile}
+                    />
+                  )}
                 </div>
                 <nav className="space-y-1">
                   {section.items.map((item) => {
@@ -325,5 +335,83 @@ export function PortalSidebar({
         </div>
       </aside>
     </>
+  );
+}
+
+/**
+ * Compact feed-scope dropdown rendered parallel to the MAIN sidebar header
+ * on Announcements and Events pages to switch between All Campus and Following.
+ */
+function SidebarScopeDropdown({ activeScope = 'all', basePath = '/student/announcements', onSelectComplete }) {
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const handleOutside = (e) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    };
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [open]);
+
+  const options = [
+    { id: 'all', label: 'All Campus', icon: 'fa-solid fa-globe', to: basePath },
+    { id: 'following', label: 'Following', icon: 'fa-solid fa-user-check', to: `${basePath}?scope=following` },
+  ];
+
+  const currentOption = options.find((opt) => opt.id === activeScope) || options[0];
+
+  return (
+    <div ref={wrapRef} className="fb-sidebar-scope-dropdown">
+      <button
+        type="button"
+        className={`fb-sidebar-scope-trigger ${open ? 'is-open' : ''}`}
+        onClick={() => setOpen((prev) => !prev)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Feed filter: ${currentOption.label}`}
+      >
+        <i className={`${currentOption.icon} fb-sidebar-scope-trigger-icon`} aria-hidden="true"></i>
+        <span>{currentOption.label}</span>
+        <i className="fa-solid fa-chevron-down fb-sidebar-scope-caret" aria-hidden="true"></i>
+      </button>
+
+      {open && (
+        <div className="fb-sidebar-scope-menu" role="menu" aria-label="Feed filter options">
+          {options.map((opt) => {
+            const isSelected = opt.id === activeScope;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={isSelected}
+                className={`fb-sidebar-scope-option ${isSelected ? 'is-selected' : ''}`}
+                onClick={() => {
+                  setOpen(false);
+                  navigate(opt.to);
+                  onSelectComplete?.();
+                }}
+              >
+                <i className={`${opt.icon} fb-sidebar-scope-option-icon`} aria-hidden="true"></i>
+                <span className="fb-sidebar-scope-option-label">{opt.label}</span>
+                {isSelected && <i className="fa-solid fa-check fb-sidebar-scope-check" aria-hidden="true"></i>}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }

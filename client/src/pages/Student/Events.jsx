@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import DashboardLayout from '../../assets/components/DashboardLayout';
 import {
   EventPostMeta,
@@ -167,7 +167,12 @@ export default function Events() {
     }
   };
 
-  const filteredEvents = events;
+  const [searchParams] = useSearchParams();
+  const feedScope = searchParams.get('scope') === 'following' ? 'following' : 'all';
+  const filteredEvents =
+    feedScope === 'following'
+      ? events.filter((item) => Boolean(item.is_followed))
+      : events;
 
   return (
     <DashboardLayout activePage="events">
@@ -195,7 +200,11 @@ export default function Events() {
         ) : filteredEvents.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '2.5rem 1rem', color: 'var(--slate-500)', backgroundColor: '#ffffff', borderRadius: '0.625rem', border: '1px solid var(--slate-200)' }}>
             <i className="fa-solid fa-calendar-xmark" style={{ fontSize: '2.25rem', marginBottom: '0.625rem', color: 'var(--slate-300)' }}></i>
-            <p style={{ fontSize: '0.875rem', fontWeight: 500 }}>No events from followed pages yet.</p>
+            <p style={{ fontSize: '0.875rem', fontWeight: 500 }}>
+              {feedScope === 'following'
+                ? 'No events from followed pages yet.'
+                : 'No campus events available yet.'}
+            </p>
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import DashboardLayout from '../../assets/components/DashboardLayout';
 import {
   PostPageAvatar,
@@ -121,7 +122,12 @@ export default function Announcements() {
     }
   };
 
-  const filteredAnnouncements = announcements;
+  const [searchParams] = useSearchParams();
+  const feedScope = searchParams.get('scope') === 'following' ? 'following' : 'all';
+  const filteredAnnouncements =
+    feedScope === 'following'
+      ? announcements.filter((item) => Boolean(item.is_followed))
+      : announcements;
 
   return (
     <DashboardLayout activePage="announcements">
@@ -147,7 +153,11 @@ export default function Announcements() {
         ) : filteredAnnouncements.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '2.5rem 1rem', color: 'var(--slate-500)', backgroundColor: '#ffffff', borderRadius: '0.625rem', border: '1px solid var(--slate-200)' }}>
             <i className="fa-solid fa-bullhorn" style={{ fontSize: '2.25rem', marginBottom: '0.625rem', color: 'var(--slate-300)' }}></i>
-            <p style={{ fontSize: '0.875rem', fontWeight: 500 }}>No announcements from followed pages yet.</p>
+            <p style={{ fontSize: '0.875rem', fontWeight: 500 }}>
+              {feedScope === 'following'
+                ? 'No announcements from followed pages yet.'
+                : 'No campus announcements available yet.'}
+            </p>
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>

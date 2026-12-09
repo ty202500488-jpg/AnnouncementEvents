@@ -48,18 +48,6 @@ const STUDENT_NAV_GROUPS = [
       },
     ],
   },
-  {
-    group: 'Help & control',
-    items: [
-      {
-        id: 'about',
-        label: 'Support & Status',
-        sub: 'FAQs, helpdesk & account control',
-        icon: 'fa-solid fa-circle-question',
-        keywords: 'support help faq bug issue report about logout deactivate account control',
-      },
-    ],
-  },
 ];
 
 const STUDENT_NOTIFICATION_GROUPS = [
@@ -132,8 +120,7 @@ export default function Settings() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState(() => {
     const tabParam = new URLSearchParams(window.location.search).get('tab');
-    if (tabParam === 'support' || tabParam === 'about') return 'about';
-    return ['account', 'notifications', 'security'].includes(tabParam) ? tabParam : 'account';
+    return ['account', 'notifications', 'security', 'following'].includes(tabParam) ? tabParam : 'account';
   });
   const [searchTerm, setSearchTerm] = useState('');
   const [feedback, setFeedback] = useState({ success: '', error: '' });

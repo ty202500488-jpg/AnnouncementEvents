@@ -280,9 +280,19 @@ export default function DashboardLayout({ children, activePage, hideRightSidebar
 
   const userInitials = getInitials(`${user.firstName} ${user.lastName}`, 'ST');
 
+  const activeFeedScope = new URLSearchParams(location.search).get('scope') === 'following' ? 'following' : 'all';
+  const mainScopeFilter =
+    activePage === 'announcements' || activePage === 'events'
+      ? {
+          activeScope: activeFeedScope,
+          basePath: activePage === 'events' ? '/student/events' : '/student/announcements',
+        }
+      : null;
+
   const studentSidebarSections = [
     {
       title: 'Main',
+      scopeFilter: mainScopeFilter,
       items: [
         { id: 'home', label: 'Home', to: '/student/dashboard', icon: 'fa-solid fa-house', isActive: activePage === 'home', staggerIndex: 0 },
         { id: 'announcements', label: 'Announcements', to: '/student/announcements', customIcon: SIDEBAR_MEGAPHONE_ICON, isActive: activePage === 'announcements', staggerIndex: 1 },
@@ -382,19 +392,6 @@ export default function DashboardLayout({ children, activePage, hideRightSidebar
 
         {/* DYNAMIC CENTER CONTENT */}
         <div className="fb-center-track">
-          {activeSchoolYear?.start_year && activeSchoolYear?.end_year && (
-            <div
-              className="fb-mobile-sy-bar"
-              aria-label={`Active School Year: S.Y. ${activeSchoolYear.start_year}-${activeSchoolYear.end_year}${activeSchoolYear.semester ? `, ${activeSchoolYear.semester}` : ''}`}
-            >
-              <span className="fb-sy-indicator fb-sy-indicator--mobile">
-                S.Y.{' '}
-                <span className="fb-brand-accent">
-                  {activeSchoolYear.start_year}-{activeSchoolYear.end_year}
-                </span>
-              </span>
-            </div>
-          )}
           {!hideRightSidebar && (
             <div className="mobile-spotlight-slot">
               <UniversityWideSpotlight role="student" variant="mobile" />

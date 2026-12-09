@@ -599,19 +599,6 @@ export function PortalNavbar({
 
         {/* Right: Actions & Profile Dropdown */}
         <div className="fb-header-actions">
-          {activeSchoolYear?.start_year && activeSchoolYear?.end_year && (
-            <div
-              className="fb-sy-indicator"
-              title={`Active School Year: S.Y. ${activeSchoolYear.start_year}-${activeSchoolYear.end_year}${activeSchoolYear.semester ? ` · ${activeSchoolYear.semester}` : ''}`}
-              aria-label={`Active School Year: S.Y. ${activeSchoolYear.start_year}-${activeSchoolYear.end_year}${activeSchoolYear.semester ? `, ${activeSchoolYear.semester}` : ''}`}
-            >
-              S.Y.{' '}
-              <span className="fb-brand-accent">
-                {activeSchoolYear.start_year}-{activeSchoolYear.end_year}
-              </span>
-            </div>
-          )}
-
           {typeof onCreatePost === 'function' && (
             <>
               <button

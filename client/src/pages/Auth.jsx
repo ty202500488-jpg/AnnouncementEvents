@@ -227,6 +227,8 @@ export default function Auth() {
   }, [regStep, otpSecondsLeft]);
   const [resubmitModal, setResubmitModal] = useState({
     isOpen: false,
+    mode: 'correction', // 'correction' | 'new_school_year'
+    activeSchoolYear: '',
     token: '',
     remarks: '',
     corPhoto: '',
@@ -724,12 +726,17 @@ export default function Auth() {
         );
       } else if (response.status === 403 && data.requiresAdminVerification) {
         setLoginPhase('idle');
-        if (data.verificationState === 'correction' && data.resubmitToken) {
+        if ((data.verificationState === 'correction' || data.verificationState === 'new_school_year') && data.resubmitToken) {
           stopCameraStream();
+          const isNewSy = data.verificationState === 'new_school_year';
           setResubmitModal({
             isOpen: true,
+            mode: isNewSy ? 'new_school_year' : 'correction',
+            activeSchoolYear: data.active_school_year || '',
             token: data.resubmitToken,
-            remarks: data.verification_remarks || 'Please capture clearer photos of your COR and Student ID.',
+            remarks: isNewSy
+              ? (data.message || '')
+              : (data.verification_remarks || 'Please capture clearer photos of your COR and Student ID.'),
             corPhoto: '',
             studentIdPhoto: '',
             studentIdBackPhoto: '',
@@ -763,6 +770,8 @@ export default function Auth() {
     stopCameraStream();
     setResubmitModal({
       isOpen: false,
+      mode: 'correction',
+      activeSchoolYear: '',
       token: '',
       remarks: '',
       corPhoto: '',
@@ -1926,15 +1935,21 @@ export default function Auth() {
         </main>
       </div>
 
-      {/* Pre-Login Correction Resubmit Modal (Admin requested updated COR & ID) */}
+      {/* Pre-Login Resubmit Modal (Admin Correction or New School Year Re-Verification) */}
       {resubmitModal.isOpen && (
         <div className="auth-modal-backdrop" onClick={closeResubmitModal}>
           <div className="auth-modal-card warning resubmit-modal-card" onClick={(e) => e.stopPropagation()}>
-            <h3 className="auth-modal-title">Corrections Requested</h3>
+            <h3 className="auth-modal-title">
+              {resubmitModal.mode === 'new_school_year'
+                ? 'New School Year Verification Required'
+                : 'Corrections Requested'}
+            </h3>
             <p className="auth-modal-message">
-              Please capture updated photos of your COR and WMSU Student ID before an Administrator can approve your account.
+              {resubmitModal.mode === 'new_school_year'
+                ? `A new school year${resubmitModal.activeSchoolYear ? ` (${resubmitModal.activeSchoolYear})` : ''} is now active. Your existing account is intact—please submit a newly validated COR and the front and back of your WMSU ID to continue.`
+                : 'Please capture updated photos of your COR and WMSU Student ID before an Administrator can approve your account.'}
             </p>
-            {resubmitModal.remarks && (
+            {resubmitModal.mode !== 'new_school_year' && resubmitModal.remarks && (
               <div className="remarks-callout">
                 <strong>Admin Remarks:</strong> {resubmitModal.remarks}
               </div>

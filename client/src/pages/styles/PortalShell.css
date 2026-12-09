@@ -3131,3 +3131,130 @@
     display: none;
   }
 }
+
+/* Feed-Scope Dropdown parallel to MAIN sidebar header (All Campus vs Following) */
+.student-dashboard-wrapper.fb-shell-layout .nav-group-title.has-scope-filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-right: 0.45rem;
+}
+
+.student-dashboard-wrapper.fb-shell-layout .fb-sidebar-scope-dropdown {
+  position: relative;
+  flex-shrink: 0;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.student-dashboard-wrapper.fb-shell-layout .fb-sidebar-scope-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.22rem 0.5rem;
+  border-radius: 9999px;
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  color: #334155;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.student-dashboard-wrapper.fb-shell-layout .fb-sidebar-scope-trigger:hover,
+.student-dashboard-wrapper.fb-shell-layout .fb-sidebar-scope-trigger.is-open {
+  background-color: #fff1f2;
+  border-color: #fecdd3;
+  color: #881337;
+  box-shadow: 0 1px 3px rgba(136, 19, 55, 0.08);
+}
+
+.student-dashboard-wrapper.fb-shell-layout .fb-sidebar-scope-trigger-icon {
+  font-size: 0.65rem;
+  color: #881337;
+}
+
+.student-dashboard-wrapper.fb-shell-layout .fb-sidebar-scope-caret {
+  font-size: 0.56rem;
+  color: #94a3b8;
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.student-dashboard-wrapper.fb-shell-layout .fb-sidebar-scope-trigger.is-open .fb-sidebar-scope-caret {
+  transform: rotate(180deg);
+  color: #881337;
+}
+
+.student-dashboard-wrapper.fb-shell-layout .fb-sidebar-scope-menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  min-width: 148px;
+  padding: 0.3rem;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background-color: #ffffff;
+  box-shadow: 0 10px 24px -6px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  z-index: 60;
+}
+
+.student-dashboard-wrapper.fb-shell-layout .fb-sidebar-scope-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #334155;
+  font-size: 0.78rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.student-dashboard-wrapper.fb-shell-layout .fb-sidebar-scope-option:hover {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+.student-dashboard-wrapper.fb-shell-layout .fb-sidebar-scope-option.is-selected {
+  background-color: #fff1f2;
+  color: #881337;
+  font-weight: 600;
+}
+
+.student-dashboard-wrapper.fb-shell-layout .fb-sidebar-scope-option-icon {
+  width: 14px;
+  text-align: center;
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+.student-dashboard-wrapper.fb-shell-layout .fb-sidebar-scope-option.is-selected .fb-sidebar-scope-option-icon {
+  color: #881337;
+}
+
+.student-dashboard-wrapper.fb-shell-layout .fb-sidebar-scope-option-label {
+  flex: 1;
+}
+
+.student-dashboard-wrapper.fb-shell-layout .fb-sidebar-scope-check {
+  font-size: 0.7rem;
+  color: #881337;
+}
+
+@media (min-width: 768px) {
+  .student-dashboard-wrapper.fb-shell-layout #leftSidebar.is-collapsed:not(.mobile-sidebar-active) .fb-sidebar-scope-dropdown {
+    display: none;
+  }
+}
