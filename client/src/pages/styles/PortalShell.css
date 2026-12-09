@@ -245,23 +245,15 @@
 }
 
 .student-dashboard-wrapper.fb-shell-layout .fb-sidebar-brand .fb-brand-sy {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  display: block;
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: #64748b;
-  line-height: 1.1;
+  line-height: 1;
+  margin-top: 2px;
   white-space: nowrap;
-}
-
-.student-dashboard-wrapper.fb-shell-layout .fb-sidebar-brand .fb-brand-sy-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 9999px;
-  background-color: #10b981;
-  flex-shrink: 0;
 }
 
 .student-dashboard-wrapper.fb-shell-layout .fb-header-divider {
@@ -3112,29 +3104,29 @@
   }
 }
 
-/* Active School Year subtitle below CRIMSON wordmark */
-.student-dashboard-wrapper.fb-shell-layout .fb-brand-text {
+/* Consistent Active School Year subtitle below CRIMSON wordmark across all interfaces */
+.student-dashboard-wrapper.fb-shell-layout .fb-brand-text-group {
   display: inline-flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.12rem;
+  justify-content: center;
+  gap: 2px;
   min-width: 0;
 }
 
 .student-dashboard-wrapper.fb-shell-layout .fb-brand-sy {
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  display: block;
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: #64748b;
-  line-height: 1.1;
+  line-height: 1;
+  margin-top: 2px;
   white-space: nowrap;
 }
 
-.student-dashboard-wrapper.fb-shell-layout #leftSidebar.is-collapsed:not(.mobile-sidebar-active) .fb-brand-text {
-  display: none;
-}
-
-@media (max-width: 1023px) {
+@media (max-width: 640px) {
   .student-dashboard-wrapper.fb-shell-layout .fb-header-brand .fb-brand-sy {
     display: none;
   }

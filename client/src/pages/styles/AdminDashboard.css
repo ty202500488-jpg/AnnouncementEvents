@@ -3274,15 +3274,3 @@ GLOBAL REUSABLE CONFIRMATION MODAL
     font-size: 1.05rem !important;
   }
 }
-
-/* Active School Year subtitle below CRIMSON wordmark in Admin Sidebar */
-.admin-dashboard-container .admin-sidebar-brand-sy {
-  display: block;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: rgba(255, 255, 255, 0.82);
-  margin-top: 0.15rem;
-  line-height: 1.1;
-  white-space: nowrap;
-}

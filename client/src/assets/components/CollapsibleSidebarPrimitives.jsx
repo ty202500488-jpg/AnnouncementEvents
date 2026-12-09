@@ -186,8 +186,7 @@ export function PortalSidebar({
                 </span>
                 {schoolYearLabel && (
                   <span className="fb-brand-sy" title={schoolYearTitle}>
-                    <span className="fb-brand-sy-dot" aria-hidden="true"></span>
-                    <span>{schoolYearLabel}</span>
+                    {schoolYearLabel}
                   </span>
                 )}
               </span>
