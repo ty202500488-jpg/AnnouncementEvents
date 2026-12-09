@@ -2,11 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  DEFAULT_CAMPUS_GEOFENCE,
   extractAttendanceToken,
   calculateClientDistanceMeters,
   evaluateClientGeofence,
   getAttendanceButtonState,
   toLocalDateTimeInputValue,
+  normalizeEventGeofenceValue,
+  formatGeofenceSummary,
+  parseNominatimResults,
 } from './attendanceUtils.js';
 
 test('extractAttendanceToken handles CRIMSON-ATT payload, legacy URLs, query params, and raw tokens', () => {
@@ -194,4 +198,53 @@ test('toLocalDateTimeInputValue formats local YYYY-MM-DDTHH:mm and handles inval
   assert.equal(toLocalDateTimeInputValue(undefined), '');
   assert.equal(toLocalDateTimeInputValue(''), '');
   assert.equal(toLocalDateTimeInputValue('not-a-date'), '');
+});
+
+test('DEFAULT_CAMPUS_GEOFENCE uses 1000m radius and per-event helpers normalize, format, and parse Nominatim safely', () => {
+  assert.equal(DEFAULT_CAMPUS_GEOFENCE.radiusMeters, 1000);
+
+  assert.deepEqual(normalizeEventGeofenceValue(null), {
+    geofence_mode: 'wmsu_main',
+    geofence_lat: null,
+    geofence_lng: null,
+    geofence_radius_meters: null,
+    geofence_label: null,
+  });
+
+  const normalizedCustom = normalizeEventGeofenceValue({
+    geofence_mode: 'custom_pin',
+    geofence_lat: '6.9214',
+    geofence_lng: '122.0790',
+    geofence_label: 'KCC Mall de Zamboanga',
+  });
+  assert.deepEqual(normalizedCustom, {
+    geofence_mode: 'custom_pin',
+    geofence_lat: 6.9214,
+    geofence_lng: 122.079,
+    geofence_radius_meters: null,
+    geofence_label: 'KCC Mall de Zamboanga',
+  });
+
+  assert.equal(formatGeofenceSummary({ geofence_mode: 'wmsu_main' }), 'WMSU Main Campus • 1 km radius');
+  assert.equal(
+    formatGeofenceSummary({ geofence_mode: 'disabled' }),
+    'No location check (Online / Unrestricted)'
+  );
+  assert.equal(
+    formatGeofenceSummary(normalizedCustom),
+    'KCC Mall de Zamboanga • 1 km radius'
+  );
+
+  const parsed = parseNominatimResults([
+    { place_id: 1, display_name: 'KCC Mall de Zamboanga, Gov. Camins Ave, Zamboanga City', lat: '6.9214', lon: '122.0790' },
+    { place_id: 2, display_name: 'Bad Coords', lat: 'not-a-num', lon: '122.0' },
+    { place_id: 3, display_name: 'Out of Range', lat: '99', lon: '122.0' },
+  ]);
+  assert.equal(parsed.length, 1);
+  assert.equal(parsed[0].label, 'KCC Mall de Zamboanga');
+  assert.equal(parsed[0].lat, 6.9214);
+  assert.equal(parsed[0].lng, 122.079);
+
+  assert.deepEqual(parseNominatimResults(null), []);
+  assert.deepEqual(parseNominatimResults({ error: 'rate limited' }), []);
 });
