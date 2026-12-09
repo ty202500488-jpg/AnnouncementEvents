@@ -54,18 +54,6 @@ const NAV_GROUPS = [
       },
     ],
   },
-  {
-    group: 'Security & control',
-    items: [
-      {
-        id: 'advanced',
-        label: 'Advanced & Status',
-        sub: 'Security link & page archiving',
-        icon: 'fa-solid fa-sliders',
-        keywords: 'advanced archive deactivate status danger zone password security',
-      },
-    ],
-  },
 ];
 
 const DEFAULT_SETTINGS = {
@@ -98,10 +86,6 @@ export default function MyPageSettings({ onSwitchToStaffDashboard }) {
     role: 'Primary Page Owner & Staff Admin',
     assignedDate: 'October 15, 2024',
   });
-
-  // Deactivation Modal State
-  const [showDeactivateModal, setShowDeactivateModal] = useState(false);
-  const [deactivationReason, setDeactivationReason] = useState('');
 
   const showToast = (success, error = '') => {
     setFeedback({ success, error });
@@ -225,35 +209,6 @@ export default function MyPageSettings({ onSwitchToStaffDashboard }) {
       showToast('', err.message || 'Unable to save page settings.');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleDeactivateSubmit = async (e) => {
-    e.preventDefault();
-    if (!deactivationReason.trim()) {
-      showToast('', 'Please provide a reason for the archiving request.');
-      return;
-    }
-    const token = localStorage.getItem('token');
-    try {
-      const res = await fetch('/api/my-page/deactivation-request', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({ reason: deactivationReason.trim() }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        showToast('', data.message || 'Failed to submit page deactivation request.');
-        return;
-      }
-      setShowDeactivateModal(false);
-      setDeactivationReason('');
-      showToast(data.message || 'Page deactivation request sent to administration.');
-    } catch {
-      showToast('', 'Network error submitting deactivation request.');
     }
   };
 
@@ -711,128 +666,9 @@ export default function MyPageSettings({ onSwitchToStaffDashboard }) {
               </>
             )}
 
-            {/* TAB 5: ADVANCED & STATUS */}
-            {activeTab === 'advanced' && (
-              <>
-                <header className="fb-settings-section-head">
-                  <h1>Advanced &amp; Status</h1>
-                  <p>Review institutional governance policies, personal security settings, and page archiving controls.</p>
-                </header>
-
-                <div className="fb-settings-callout">
-                  <span className="fb-settings-row-icon fb-settings-row-icon--crimson" aria-hidden="true">
-                    <i className="fa-solid fa-building-columns"></i>
-                  </span>
-                  <div>
-                    <span className="fb-settings-callout-badge">Management Directive</span>
-                    <h3>Department Page Operations</h3>
-                    <p>
-                      Pages represent official units of Western Mindanao State University. Modifications to page titles
-                      and departmental records undergo institutional review.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="fb-settings-card">
-                  <div className="fb-settings-card-header">
-                    <h2>Security &amp; Credentials</h2>
-                    <p>Personal login and password controls are managed in your Staff Profile.</p>
-                  </div>
-                  <a
-                    href="/staff/profile"
-                    className="fb-settings-list-row fb-settings-list-row--clickable"
-                  >
-                    <div className="fb-settings-list-left">
-                      <span className="fb-settings-row-icon" aria-hidden="true">
-                        <i className="fa-solid fa-lock"></i>
-                      </span>
-                      <div className="fb-settings-row-text">
-                        <h3>Staff Profile Security</h3>
-                        <p>Update your personal account password and review security preferences.</p>
-                      </div>
-                    </div>
-                    <i className="fa-solid fa-arrow-up-right-from-square fb-settings-chevron" aria-hidden="true"></i>
-                  </a>
-                </div>
-
-                <div className="fb-settings-card">
-                  <div className="fb-settings-card-header">
-                    <h2>Access &amp; Control</h2>
-                    <p>Page: {settings.name} &bull; {settings.category}</p>
-                  </div>
-                  <div className="fb-settings-list-row">
-                    <div className="fb-settings-list-left">
-                      <span className="fb-settings-row-icon fb-settings-row-icon--danger" aria-hidden="true">
-                        <i className="fa-solid fa-box-archive"></i>
-                      </span>
-                      <div className="fb-settings-row-text">
-                        <h3>Deactivate or Archive Page</h3>
-                        <p>
-                          Archiving or deactivating this page will hide all published bulletins and future event
-                          registrations from students pending administrative review.
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className="fb-btn-danger"
-                      onClick={() => setShowDeactivateModal(true)}
-                    >
-                      <i className="fa-solid fa-box-archive"></i>
-                      <span>Deactivate Page</span>
-                    </button>
-                  </div>
-                </div>
-              </>
-            )}
           </div>
         </main>
 
-        {/* DEACTIVATION MODAL */}
-        {showDeactivateModal && (
-          <div className="lp-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="deactivate-modal-title">
-            <div className="lp-modal-sheet">
-              <div className="lp-modal-top">
-                <h3 id="deactivate-modal-title">Request Page Archiving</h3>
-                <button
-                  type="button"
-                  onClick={() => setShowDeactivateModal(false)}
-                  aria-label="Close modal"
-                >
-                  <i className="fa-solid fa-xmark"></i>
-                </button>
-              </div>
-              <p className="lp-modal-caution">
-                Institutional pages cannot be deleted immediately to preserve historical student activity and attendance logs. An administrative review is required.
-              </p>
-              <form onSubmit={handleDeactivateSubmit} className="lp-form-layout">
-                <div className="lp-field-group">
-                  <label htmlFor="deactivationReason">Reason for Deactivation</label>
-                  <textarea
-                    id="deactivationReason"
-                    rows={3}
-                    value={deactivationReason}
-                    onChange={(e) => setDeactivationReason(e.target.value)}
-                    placeholder="Specify why this page is being archived or deactivated..."
-                    required
-                  />
-                </div>
-                <div className="lp-modal-footer">
-                  <button
-                    type="button"
-                    className="fb-btn-secondary"
-                    onClick={() => setShowDeactivateModal(false)}
-                  >
-                    Cancel
-                  </button>
-                  <button type="submit" className="fb-btn-danger">
-                    Confirm Deactivation Request
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
       </div>
     </MyPageDashboardLayout>
   );
