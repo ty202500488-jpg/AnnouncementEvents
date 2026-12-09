@@ -409,6 +409,7 @@ export function PortalNavbar({
   profileMenuItems = [],
   onLogout,
   onCreatePost = null,
+  hideSearch = false,
 }) {
   const navigate = useNavigate();
   const [showQrModal, setShowQrModal] = useState(false);
