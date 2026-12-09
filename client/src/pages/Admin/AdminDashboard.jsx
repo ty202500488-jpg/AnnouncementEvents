@@ -193,6 +193,8 @@ const AdminDashboard = () => {
   const [activityItems, setActivityItems] = useState([]);
   const [activityPage, setActivityPage] = useState(1);
   const [activityLimit, setActivityLimit] = useState(10);
+  const [activityDateSort, setActivityDateSort] = useState('desc');
+  const [analyticsDateOrder, setAnalyticsDateOrder] = useState('asc');
   const [activityPagination, setActivityPagination] = useState({
     page: 1,
     limit: 10,
@@ -247,7 +249,8 @@ const AdminDashboard = () => {
       const params = new URLSearchParams({
         academicYearId: selectedAcademicYear,
         activityPage: String(activityPage),
-        activityLimit: String(activityLimit)
+        activityLimit: String(activityLimit),
+        activitySort: activityDateSort
       });
       if (appliedStartDate && appliedEndDate) {
         params.append('startDate', appliedStartDate);
@@ -304,7 +307,7 @@ const AdminDashboard = () => {
         setOverviewLoading(false);
       }
     }
-  }, [navigate, selectedAcademicYear, appliedStartDate, appliedEndDate, activityPage, activityLimit]);
+  }, [navigate, selectedAcademicYear, appliedStartDate, appliedEndDate, activityPage, activityLimit, activityDateSort]);
 
   useEffect(() => {
     fetchOverview();
@@ -372,6 +375,13 @@ const AdminDashboard = () => {
     setAppliedStartDate('');
     setAppliedEndDate('');
     setFilterError('');
+    setAnalyticsDateOrder('asc');
+    setActivityDateSort('desc');
+    setActivityPage(1);
+  };
+
+  const handleToggleActivityDateSort = () => {
+    setActivityDateSort((prev) => (prev === 'desc' ? 'asc' : 'desc'));
     setActivityPage(1);
   };
 
@@ -812,9 +822,63 @@ const AdminDashboard = () => {
             <span className="ov-connector-dot" />
           </div>
 
-          <div className="ov-scope-pill">
-            <i className="fa-solid fa-clock" aria-hidden="true"></i>
-            <span>Scope: {formattedPeriodLabel || 'Active School Year'}</span>
+          <div className="ov-section-controls">
+            <div className="ov-analytics-date-control">
+              <i className="fa-regular fa-calendar" aria-hidden="true"></i>
+              <select
+                className="ov-analytics-date-select"
+                value={activePreset}
+                onChange={handlePresetChange}
+                aria-label="Filter analytics by date period"
+              >
+                {DATE_PRESET_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {activePreset === 'custom' && (
+              <div className="ov-analytics-custom-dates">
+                <input
+                  type="date"
+                  className="ov-analytics-date-input"
+                  value={customStartDate}
+                  max={customEndDate || undefined}
+                  onChange={(e) => setCustomStartDate(e.target.value)}
+                  aria-label="Analytics start date"
+                />
+                <span className="ov-analytics-date-sep" aria-hidden="true">–</span>
+                <input
+                  type="date"
+                  className="ov-analytics-date-input"
+                  value={customEndDate}
+                  min={customStartDate || undefined}
+                  onChange={(e) => setCustomEndDate(e.target.value)}
+                  aria-label="Analytics end date"
+                />
+              </div>
+            )}
+
+            <button
+              type="button"
+              className="ov-analytics-sort-btn"
+              onClick={() => setAnalyticsDateOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))}
+              title={analyticsDateOrder === 'asc' ? 'Sorted Oldest to Newest — click to sort Newest to Oldest' : 'Sorted Newest to Oldest — click to sort Oldest to Newest'}
+              aria-label={`Sort trend charts by date: currently ${analyticsDateOrder === 'asc' ? 'Oldest to Newest' : 'Newest to Oldest'}`}
+            >
+              <i
+                className={`fa-solid ${analyticsDateOrder === 'asc' ? 'fa-arrow-up-short-wide' : 'fa-arrow-down-wide-short'}`}
+                aria-hidden="true"
+              ></i>
+              <span>{analyticsDateOrder === 'asc' ? 'Oldest → Newest' : 'Newest → Oldest'}</span>
+            </button>
+
+            <div className="ov-scope-pill">
+              <i className="fa-solid fa-clock" aria-hidden="true"></i>
+              <span>Scope: {formattedPeriodLabel || 'Active School Year'}</span>
+            </div>
           </div>
         </div>
 
@@ -851,44 +915,55 @@ const AdminDashboard = () => {
         </div>
 
         <div className="ov-charts-bottom-grid">
-          <ReferenceAreaLineChartCard
-            number="3"
-            title="Announcements Over Time"
-            color="#1d6ff2"
-            gradId="ovGradAnn"
-            valueLabel="Announcements"
-            series={(overviewData.publishingActivity?.series || []).map((s) => ({ label: s.label, value: s.announcements }))}
-            loading={overviewLoading}
-            error={overviewError}
-            onRetry={fetchOverview}
-          />
+          {(() => {
+            const rawPubSeries = overviewData.publishingActivity?.series || [];
+            const orderedPubSeries = analyticsDateOrder === 'desc' ? [...rawPubSeries].reverse() : rawPubSeries;
+            const rawGrowthSeries = overviewData.userAndPageActivity?.series || [];
+            const orderedGrowthSeries = analyticsDateOrder === 'desc' ? [...rawGrowthSeries].reverse() : rawGrowthSeries;
 
-          <ReferenceAreaLineChartCard
-            number="4"
-            title="Events Publishing Trends"
-            color="#15804b"
-            gradId="ovGradEvt"
-            valueLabel="Events"
-            series={(overviewData.publishingActivity?.series || []).map((s) => ({ label: s.label, value: s.events }))}
-            loading={overviewLoading}
-            error={overviewError}
-            onRetry={fetchOverview}
-          />
+            return (
+              <>
+                <ReferenceAreaLineChartCard
+                  number="3"
+                  title="Announcements Over Time"
+                  color="#1d6ff2"
+                  gradId="ovGradAnn"
+                  valueLabel="Announcements"
+                  series={orderedPubSeries.map((s) => ({ label: s.label, value: s.announcements }))}
+                  loading={overviewLoading}
+                  error={overviewError}
+                  onRetry={fetchOverview}
+                />
 
-          <ReferenceAreaLineChartCard
-            number="5"
-            title="User & Page Growth Trends"
-            color="#ea6a08"
-            gradId="ovGradGrowth"
-            valueLabel="Registrations"
-            series={(overviewData.userAndPageActivity?.series || []).map((s) => ({
-              label: s.label,
-              value: (Number(s.students) || 0) + (Number(s.staff) || 0) + (Number(s.pages) || 0),
-            }))}
-            loading={overviewLoading}
-            error={overviewError}
-            onRetry={fetchOverview}
-          />
+                <ReferenceAreaLineChartCard
+                  number="4"
+                  title="Events Publishing Trends"
+                  color="#15804b"
+                  gradId="ovGradEvt"
+                  valueLabel="Events"
+                  series={orderedPubSeries.map((s) => ({ label: s.label, value: s.events }))}
+                  loading={overviewLoading}
+                  error={overviewError}
+                  onRetry={fetchOverview}
+                />
+
+                <ReferenceAreaLineChartCard
+                  number="5"
+                  title="User & Page Growth Trends"
+                  color="#ea6a08"
+                  gradId="ovGradGrowth"
+                  valueLabel="Registrations"
+                  series={orderedGrowthSeries.map((s) => ({
+                    label: s.label,
+                    value: (Number(s.students) || 0) + (Number(s.staff) || 0) + (Number(s.pages) || 0),
+                  }))}
+                  loading={overviewLoading}
+                  error={overviewError}
+                  onRetry={fetchOverview}
+                />
+              </>
+            );
+          })()}
         </div>
 
         {/* ================= 8. RECENT ADMINISTRATIVE ACTIVITY TABLE ================= */}
@@ -898,7 +973,19 @@ const AdminDashboard = () => {
               <i className="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
               <span>Recent Administrative Activity</span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="ov-btn ov-btn-secondary ov-btn-sm"
+                onClick={handleToggleActivityDateSort}
+                title={`Sort activity by date: currently ${activityDateSort === 'desc' ? 'Newest First' : 'Oldest First'}`}
+              >
+                <i
+                  className={`fa-solid ${activityDateSort === 'desc' ? 'fa-arrow-down-wide-short' : 'fa-arrow-up-short-wide'}`}
+                  aria-hidden="true"
+                ></i>
+                <span>{activityDateSort === 'desc' ? 'Newest First' : 'Oldest First'}</span>
+              </button>
               <span className="admin-table-matching">
                 {trimmedSearch ? filteredActivityItems.length : activityPagination.total} Matching
               </span>
@@ -949,7 +1036,20 @@ const AdminDashboard = () => {
                       <th className="col-actor">Actor</th>
                       <th className="col-category">Category</th>
                       <th className="col-resource">Affected Resource</th>
-                      <th className="col-datetime">Date &amp; Time</th>
+                      <th className="col-datetime">
+                        <button
+                          type="button"
+                          className="ov-th-sort-btn"
+                          onClick={handleToggleActivityDateSort}
+                          aria-label={`Sort by Date & Time (${activityDateSort === 'desc' ? 'Newest First' : 'Oldest First'})`}
+                        >
+                          <span>Date &amp; Time</span>
+                          <i
+                            className={`fa-solid ${activityDateSort === 'desc' ? 'fa-sort-down' : 'fa-sort-up'}`}
+                            aria-hidden="true"
+                          ></i>
+                        </button>
+                      </th>
                       <th className="col-status">Status</th>
                     </tr>
                   </thead>

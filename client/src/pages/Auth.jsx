@@ -143,6 +143,7 @@ const INITIAL_REG_DATA = {
   yearLevel: '',
   corPhoto: '',
   studentIdPhoto: '',
+  studentIdBackPhoto: '',
   email: '',
   password: '',
   confirmPassword: '',
@@ -230,6 +231,7 @@ export default function Auth() {
     remarks: '',
     corPhoto: '',
     studentIdPhoto: '',
+    studentIdBackPhoto: '',
     submitting: false
   });
 
@@ -500,10 +502,14 @@ export default function Auth() {
       setRegData((prev) => ({ ...prev, corPhoto: dataUrl }));
     } else if (activeCameraTarget === 'id') {
       setRegData((prev) => ({ ...prev, studentIdPhoto: dataUrl }));
+    } else if (activeCameraTarget === 'id_back') {
+      setRegData((prev) => ({ ...prev, studentIdBackPhoto: dataUrl }));
     } else if (activeCameraTarget === 'resubmit_cor') {
       setResubmitModal((prev) => ({ ...prev, corPhoto: dataUrl }));
     } else if (activeCameraTarget === 'resubmit_id') {
       setResubmitModal((prev) => ({ ...prev, studentIdPhoto: dataUrl }));
+    } else if (activeCameraTarget === 'resubmit_id_back') {
+      setResubmitModal((prev) => ({ ...prev, studentIdBackPhoto: dataUrl }));
     }
     stopCameraStream();
   };
@@ -599,10 +605,10 @@ export default function Auth() {
       return;
     }
     if (regStep === 3) {
-      if (!regData.corPhoto || !regData.studentIdPhoto) {
+      if (!regData.corPhoto || !regData.studentIdPhoto || !regData.studentIdBackPhoto) {
         showAlert(
           'Photos Required',
-          'Please take live camera photos of both your Certificate of Registration (COR) and WMSU Student ID.',
+          'Please take live camera photos of your Certificate of Registration (COR) and both the front and back of your WMSU Student ID.',
           'warning'
         );
         return;
@@ -726,6 +732,7 @@ export default function Auth() {
             remarks: data.verification_remarks || 'Please capture clearer photos of your COR and Student ID.',
             corPhoto: '',
             studentIdPhoto: '',
+            studentIdBackPhoto: '',
             submitting: false
           });
         } else if (data.verificationState === 'rejected') {
@@ -760,15 +767,16 @@ export default function Auth() {
       remarks: '',
       corPhoto: '',
       studentIdPhoto: '',
+      studentIdBackPhoto: '',
       submitting: false
     });
   };
 
   const handleResubmitSubmit = async () => {
-    if (!resubmitModal.corPhoto || !resubmitModal.studentIdPhoto) {
+    if (!resubmitModal.corPhoto || !resubmitModal.studentIdPhoto || !resubmitModal.studentIdBackPhoto) {
       showAlert(
         'Photos Required',
-        'Please capture live camera photos of both your Certificate of Registration (COR) and WMSU Student ID.',
+        'Please capture live camera photos of your Certificate of Registration (COR) and both the front and back of your WMSU Student ID.',
         'warning'
       );
       return;
@@ -783,7 +791,8 @@ export default function Auth() {
         body: JSON.stringify({
           resubmitToken: resubmitModal.token,
           corPhoto: resubmitModal.corPhoto,
-          studentIdPhoto: resubmitModal.studentIdPhoto
+          studentIdPhoto: resubmitModal.studentIdPhoto,
+          studentIdBackPhoto: resubmitModal.studentIdBackPhoto
         })
       });
       const data = await response.json();
@@ -808,11 +817,17 @@ export default function Auth() {
   const renderCameraViewfinder = () => {
     if (!activeCameraTarget) return null;
     const isCor = activeCameraTarget === 'cor' || activeCameraTarget === 'resubmit_cor';
+    const isIdBack = activeCameraTarget === 'id_back' || activeCameraTarget === 'resubmit_id_back';
+    const targetLabel = isCor
+      ? 'Certificate of Registration (COR)'
+      : isIdBack
+        ? 'WMSU Student ID (Back)'
+        : 'WMSU Student ID (Front)';
     return (
       <div className="camera-viewfinder">
         <div className="camera-viewfinder-header">
           <span>
-            Live Camera — {isCor ? 'Certificate of Registration (COR)' : 'WMSU Student ID'}
+            Live Camera — {targetLabel}
           </span>
         </div>
         <video
@@ -837,7 +852,14 @@ export default function Auth() {
     );
   };
 
-  const renderDocCaptureGrid = ({ corPhoto, studentIdPhoto, corTarget, idTarget }) => (
+  const renderDocCaptureGrid = ({
+    corPhoto,
+    studentIdPhoto,
+    studentIdBackPhoto,
+    corTarget,
+    idTarget,
+    idBackTarget
+  }) => (
     <div className="camera-capture-grid">
       <div className={`camera-doc-card ${corPhoto ? 'captured' : ''}`}>
         <div className="camera-doc-row">
@@ -879,9 +901,9 @@ export default function Auth() {
               <line x1="13" y1="14" x2="17" y2="14"></line>
             </svg>
             <div className="camera-doc-text">
-              <div className="camera-doc-title">WMSU Student ID</div>
+              <div className="camera-doc-title">WMSU Student ID (Front)</div>
               <span className={`camera-empty-hint ${studentIdPhoto ? 'is-captured' : ''}`}>
-                {studentIdPhoto ? 'Live photo captured' : 'Live photo required'}
+                {studentIdPhoto ? 'Live photo captured' : 'Front side photo required'}
               </span>
             </div>
           </div>
@@ -896,7 +918,38 @@ export default function Auth() {
         </div>
         {studentIdPhoto && (
           <div className="captured-preview-wrap">
-            <img src={studentIdPhoto} alt="Captured Student ID" className="captured-preview-img" />
+            <img src={studentIdPhoto} alt="Captured Student ID Front" className="captured-preview-img" />
+          </div>
+        )}
+      </div>
+
+      <div className={`camera-doc-card ${studentIdBackPhoto ? 'captured' : ''}`}>
+        <div className="camera-doc-row">
+          <div className="camera-doc-info">
+            <svg className="camera-placeholder-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+              <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+              <line x1="2" y1="10" x2="22" y2="10"></line>
+              <line x1="6" y1="14" x2="14" y2="14"></line>
+            </svg>
+            <div className="camera-doc-text">
+              <div className="camera-doc-title">WMSU Student ID (Back)</div>
+              <span className={`camera-empty-hint ${studentIdBackPhoto ? 'is-captured' : ''}`}>
+                {studentIdBackPhoto ? 'Live photo captured' : 'Back side photo required'}
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            className={studentIdBackPhoto ? 'btn-auth-secondary btn-compact' : 'btn-auth-submit btn-compact'}
+            onClick={() => startCamera(idBackTarget)}
+            disabled={cameraLoading}
+          >
+            {cameraLoading ? 'Starting...' : studentIdBackPhoto ? 'Retake' : 'Open Camera'}
+          </button>
+        </div>
+        {studentIdBackPhoto && (
+          <div className="captured-preview-wrap">
+            <img src={studentIdBackPhoto} alt="Captured Student ID Back" className="captured-preview-img" />
           </div>
         )}
       </div>
@@ -925,8 +978,8 @@ export default function Auth() {
       showAlert('Terms Required', 'You must agree to the Terms & Conditions before registering.', 'warning');
       return;
     }
-    if (!regData.corPhoto || !regData.studentIdPhoto) {
-      showAlert('Photos Required', 'Please capture live photos of both your COR and Student ID.', 'warning');
+    if (!regData.corPhoto || !regData.studentIdPhoto || !regData.studentIdBackPhoto) {
+      showAlert('Photos Required', 'Please capture live photos of your COR and both the front and back of your Student ID.', 'warning');
       setRegStep(3);
       return;
     }
@@ -941,6 +994,7 @@ export default function Auth() {
       year_level: regData.yearLevel,
       cor_photo: regData.corPhoto,
       student_id_photo: regData.studentIdPhoto,
+      student_id_back_photo: regData.studentIdBackPhoto,
       email: normalizedEmail,
       password: regData.password,
       confirm_password: regData.confirmPassword,
@@ -1408,8 +1462,10 @@ export default function Auth() {
                   {renderDocCaptureGrid({
                     corPhoto: regData.corPhoto,
                     studentIdPhoto: regData.studentIdPhoto,
+                    studentIdBackPhoto: regData.studentIdBackPhoto,
                     corTarget: 'cor',
-                    idTarget: 'id'
+                    idTarget: 'id',
+                    idBackTarget: 'id_back'
                   })}
 
                   <div className="step-actions-row">
@@ -1888,8 +1944,10 @@ export default function Auth() {
             {renderDocCaptureGrid({
               corPhoto: resubmitModal.corPhoto,
               studentIdPhoto: resubmitModal.studentIdPhoto,
+              studentIdBackPhoto: resubmitModal.studentIdBackPhoto,
               corTarget: 'resubmit_cor',
-              idTarget: 'resubmit_id'
+              idTarget: 'resubmit_id',
+              idBackTarget: 'resubmit_id_back'
             })}
 
             <div className="step-actions-row" style={{ marginTop: '1rem' }}>

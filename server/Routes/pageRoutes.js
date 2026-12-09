@@ -25,7 +25,11 @@ const {
     notifyEventUpdated
 } = require('../utils/notificationService');
 const { searchPortalContent } = require('../utils/searchHelper');
-const { getActiveAcademicYear, getActiveAcademicYearId: getStrictActiveAcademicYearId } = require('../utils/schoolYearHelper');
+const {
+    ensureSchoolYearSchema,
+    getActiveAcademicYear,
+    getActiveAcademicYearId: getStrictActiveAcademicYearId
+} = require('../utils/schoolYearHelper');
 const { getAllSettings } = require('../utils/systemSettingsService');
 const {
     ensureEventRegistrationSchema,
@@ -531,6 +535,18 @@ const handleSaveUserSettings = async (req, res) => {
 };
 router.put('/settings', handleSaveUserSettings);
 router.post('/settings', handleSaveUserSettings);
+
+// -------- ACTIVE SCHOOL YEAR (/api/active-academic-year) -------- //
+router.get('/active-academic-year', async (req, res) => {
+    try {
+        await ensureSchoolYearSchema(pool);
+        const activeAcademicYear = await getActiveAcademicYear(pool);
+        return res.status(200).json({ activeAcademicYear });
+    } catch (error) {
+        console.error('Error fetching active academic year:', error.message);
+        return res.status(500).json({ message: 'Failed to load active school year.' });
+    }
+});
 
 // -------- UNIVERSITY-WIDE SPOTLIGHT CAROUSEL (/api/spotlight) -------- //
 router.get('/spotlight', async (req, res) => {

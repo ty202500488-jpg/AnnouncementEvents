@@ -1169,14 +1169,14 @@ const UserManagement = () => {
                   <div className="doc-preview-box">
                     <div className="doc-header">
                       <i className="fa-solid fa-id-card icon-id"></i>
-                      <span>WMSU Student ID Card</span>
+                      <span>WMSU Student ID (Front)</span>
                     </div>
                     {selectedUser.has_student_id_image || selectedUser.student_id_image_data ? (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: '0.5rem' }}>
                         {selectedUser.student_id_image_data && (
                           <img
                             src={selectedUser.student_id_image_data}
-                            alt="Captured Student ID"
+                            alt="Captured Student ID Front"
                             style={{ width: '100%', maxHeight: '180px', objectFit: 'contain', borderRadius: '8px', border: '1px solid #e2e8f0', background: '#0f172a' }}
                           />
                         )}
@@ -1190,7 +1190,35 @@ const UserManagement = () => {
                         </button>
                       </div>
                     ) : (
-                      <span className="no-doc-text">No Student ID photo stored in database</span>
+                      <span className="no-doc-text">No Student ID (Front) photo stored in database</span>
+                    )}
+                  </div>
+
+                  <div className="doc-preview-box">
+                    <div className="doc-header">
+                      <i className="fa-regular fa-id-card icon-id"></i>
+                      <span>WMSU Student ID (Back)</span>
+                    </div>
+                    {selectedUser.has_student_id_back_image || selectedUser.student_id_back_image_data ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: '0.5rem' }}>
+                        {selectedUser.student_id_back_image_data && (
+                          <img
+                            src={selectedUser.student_id_back_image_data}
+                            alt="Captured Student ID Back"
+                            style={{ width: '100%', maxHeight: '180px', objectFit: 'contain', borderRadius: '8px', border: '1px solid #e2e8f0', background: '#0f172a' }}
+                          />
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleOpenFullDocument(selectedUser.id, 'id_back')}
+                          className="btn-doc-view"
+                        >
+                          <i className="fa-solid fa-eye" aria-hidden="true"></i>
+                          <span>View</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="no-doc-text">No Student ID (Back) photo stored in database</span>
                     )}
                   </div>
                   </div>
@@ -1443,14 +1471,14 @@ const UserManagement = () => {
                       <div className="doc-preview-box">
                         <div className="doc-header">
                           <i className="fa-solid fa-id-card icon-id"></i>
-                          <span>WMSU Student ID Card</span>
+                          <span>WMSU Student ID (Front)</span>
                         </div>
                         {selectedUser.has_student_id_image || selectedUser.student_id_image_data ? (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: '0.5rem' }}>
                             {selectedUser.student_id_image_data && (
                               <img
                                 src={selectedUser.student_id_image_data}
-                                alt="Captured Student ID"
+                                alt="Captured Student ID Front"
                                 style={{ width: '100%', maxHeight: '180px', objectFit: 'contain', borderRadius: '8px', border: '1px solid #e2e8f0', background: '#0f172a' }}
                               />
                             )}
@@ -1464,7 +1492,35 @@ const UserManagement = () => {
                             </button>
                           </div>
                         ) : (
-                          <span className="no-doc-text">No Student ID photo stored in database</span>
+                          <span className="no-doc-text">No Student ID (Front) photo stored in database</span>
+                        )}
+                      </div>
+
+                      <div className="doc-preview-box">
+                        <div className="doc-header">
+                          <i className="fa-regular fa-id-card icon-id"></i>
+                          <span>WMSU Student ID (Back)</span>
+                        </div>
+                        {selectedUser.has_student_id_back_image || selectedUser.student_id_back_image_data ? (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: '0.5rem' }}>
+                            {selectedUser.student_id_back_image_data && (
+                              <img
+                                src={selectedUser.student_id_back_image_data}
+                                alt="Captured Student ID Back"
+                                style={{ width: '100%', maxHeight: '180px', objectFit: 'contain', borderRadius: '8px', border: '1px solid #e2e8f0', background: '#0f172a' }}
+                              />
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleOpenFullDocument(selectedUser.id, 'id_back')}
+                              className="btn-doc-view"
+                            >
+                              <i className="fa-solid fa-eye" aria-hidden="true"></i>
+                              <span>View</span>
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="no-doc-text">No Student ID (Back) photo stored in database</span>
                         )}
                       </div>
                     </div>

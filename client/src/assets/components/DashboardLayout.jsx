@@ -31,6 +31,7 @@ export default function DashboardLayout({ children, activePage, hideRightSidebar
 
   const [departments, setDepartments] = useState([]);
   const [loadingDepts, setLoadingDepts] = useState(true);
+  const [activeSchoolYear, setActiveSchoolYear] = useState(null);
 
   // SHARED SIDEBAR STATE
   const {
@@ -107,6 +108,22 @@ export default function DashboardLayout({ children, activePage, hideRightSidebar
     }
   };
 
+  const fetchActiveSchoolYear = async () => {
+    try {
+      const response = await fetch('/api/active-academic-year', {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      if (!response.ok) return;
+      const data = await response.json();
+      if (data && Object.prototype.hasOwnProperty.call(data, 'activeAcademicYear')) {
+        setActiveSchoolYear(data.activeAcademicYear || null);
+      }
+    } catch (err) {
+      console.error('Failed to fetch active school year:', err);
+    }
+  };
+
   useEffect(() => {
     loadUserData();
 
@@ -133,11 +150,16 @@ export default function DashboardLayout({ children, activePage, hideRightSidebar
 
     fetchApprovedPages();
     fetchNotifications();
+    fetchActiveSchoolYear();
 
     const pollId = setInterval(fetchNotifications, 30000);
     const onNotificationsUpdated = () => fetchNotifications();
+    const onWindowFocus = () => {
+      fetchNotifications();
+      fetchActiveSchoolYear();
+    };
     window.addEventListener('notifications-updated', onNotificationsUpdated);
-    window.addEventListener('focus', onNotificationsUpdated);
+    window.addEventListener('focus', onWindowFocus);
 
     const handleClickOutside = (e) => {
       if (profileDropdownRef.current && !profileDropdownRef.current.contains(e.target)) {
@@ -156,7 +178,7 @@ export default function DashboardLayout({ children, activePage, hideRightSidebar
     return () => {
       clearInterval(pollId);
       window.removeEventListener('notifications-updated', onNotificationsUpdated);
-      window.removeEventListener('focus', onNotificationsUpdated);
+      window.removeEventListener('focus', onWindowFocus);
       document.removeEventListener('mousedown', handleClickOutside);
     };
   }, []);
@@ -335,6 +357,7 @@ export default function DashboardLayout({ children, activePage, hideRightSidebar
         profileDropdownRef={profileDropdownRef}
         profileMenuItems={buildPortalProfileMenuItems({ role: 'student' })}
         onLogout={handleLogout}
+        activeSchoolYear={activeSchoolYear}
       />
 
       {/* MAIN CONTAINER GRID */}
@@ -359,6 +382,19 @@ export default function DashboardLayout({ children, activePage, hideRightSidebar
 
         {/* DYNAMIC CENTER CONTENT */}
         <div className="fb-center-track">
+          {activeSchoolYear?.start_year && activeSchoolYear?.end_year && (
+            <div
+              className="fb-mobile-sy-bar"
+              aria-label={`Active School Year: S.Y. ${activeSchoolYear.start_year}-${activeSchoolYear.end_year}${activeSchoolYear.semester ? `, ${activeSchoolYear.semester}` : ''}`}
+            >
+              <span className="fb-sy-indicator fb-sy-indicator--mobile">
+                S.Y.{' '}
+                <span className="fb-brand-accent">
+                  {activeSchoolYear.start_year}-{activeSchoolYear.end_year}
+                </span>
+              </span>
+            </div>
+          )}
           {!hideRightSidebar && (
             <div className="mobile-spotlight-slot">
               <UniversityWideSpotlight role="student" variant="mobile" />

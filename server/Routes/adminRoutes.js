@@ -264,8 +264,10 @@ router.get('/overview', async (req, res) => {
             endDate = '',
             activityPage = 1,
             activityLimit = 10,
-            activitySearch = ''
+            activitySearch = '',
+            activitySort = 'desc'
         } = req.query;
+        const activitySortDir = String(activitySort || '').toLowerCase() === 'asc' ? 'ASC' : 'DESC';
 
         const hasStart = Boolean(String(startDate).trim());
         const hasEnd = Boolean(String(endDate).trim());
@@ -604,7 +606,7 @@ router.get('/overview', async (req, res) => {
                                          AND l.target_id ~ '^[0-9]+$'
                                          AND l.target_id::int = tay.academic_year_id
              ${actWhere}
-             ORDER BY l.created_at DESC, l.log_id DESC
+             ORDER BY l.created_at ${activitySortDir}, l.log_id ${activitySortDir}
              LIMIT $${actDataParams.length - 1} OFFSET $${actDataParams.length}`,
             actDataParams
         );
@@ -1877,12 +1879,16 @@ router.get('/users', async (req, res) => {
                         sp.year_level,
                         (sp.cor_image IS NOT NULL) AS has_cor_image,
                         (sp.student_id_image IS NOT NULL) AS has_student_id_image,
+                        (sp.student_id_back_image IS NOT NULL) AS has_student_id_back_image,
                         CASE WHEN sp.cor_image IS NOT NULL
                              THEN 'data:' || COALESCE(sp.cor_mime_type, 'image/jpeg') || ';base64,' || encode(sp.cor_image, 'base64')
                              ELSE NULL END AS cor_image_data,
                         CASE WHEN sp.student_id_image IS NOT NULL
                              THEN 'data:' || COALESCE(sp.student_id_mime_type, 'image/jpeg') || ';base64,' || encode(sp.student_id_image, 'base64')
                              ELSE NULL END AS student_id_image_data,
+                        CASE WHEN sp.student_id_back_image IS NOT NULL
+                             THEN 'data:' || COALESCE(sp.student_id_back_mime_type, 'image/jpeg') || ';base64,' || encode(sp.student_id_back_image, 'base64')
+                             ELSE NULL END AS student_id_back_image_data,
                         sp.verification_status,
                         sp.verification_status AS status,
                         sp.verification_remarks,
@@ -2068,12 +2074,16 @@ router.get('/users', async (req, res) => {
                     sp.verification_status,
                     (sp.cor_image IS NOT NULL) AS has_cor_image,
                     (sp.student_id_image IS NOT NULL) AS has_student_id_image,
+                    (sp.student_id_back_image IS NOT NULL) AS has_student_id_back_image,
                     CASE WHEN sp.cor_image IS NOT NULL
                          THEN 'data:' || COALESCE(sp.cor_mime_type, 'image/jpeg') || ';base64,' || encode(sp.cor_image, 'base64')
                          ELSE NULL END AS cor_image_data,
                     CASE WHEN sp.student_id_image IS NOT NULL
                          THEN 'data:' || COALESCE(sp.student_id_mime_type, 'image/jpeg') || ';base64,' || encode(sp.student_id_image, 'base64')
                          ELSE NULL END AS student_id_image_data,
+                    CASE WHEN sp.student_id_back_image IS NOT NULL
+                         THEN 'data:' || COALESCE(sp.student_id_back_mime_type, 'image/jpeg') || ';base64,' || encode(sp.student_id_back_image, 'base64')
+                         ELSE NULL END AS student_id_back_image_data,
                     d.department_name AS college,
                     d.department_code AS college_code,
                     pr.program_name AS program
@@ -2560,12 +2570,20 @@ router.get('/documents/view', async (req, res) => {
     try {
         const userId = Number(req.query.userId);
         const docType = String(req.query.type || '').toLowerCase();
-        if (!userId || !['cor', 'id'].includes(docType)) {
-            return res.status(400).send('Valid userId and type (cor or id) are required.');
+        if (!userId || !['cor', 'id', 'id_back'].includes(docType)) {
+            return res.status(400).send('Valid userId and type (cor, id, or id_back) are required.');
         }
 
-        const colImage = docType === 'cor' ? 'cor_image' : 'student_id_image';
-        const colMime = docType === 'cor' ? 'cor_mime_type' : 'student_id_mime_type';
+        const colImage = docType === 'cor'
+            ? 'cor_image'
+            : docType === 'id_back'
+                ? 'student_id_back_image'
+                : 'student_id_image';
+        const colMime = docType === 'cor'
+            ? 'cor_mime_type'
+            : docType === 'id_back'
+                ? 'student_id_back_mime_type'
+                : 'student_id_mime_type';
         const result = await pool.query(
             `SELECT ${colImage} AS img, ${colMime} AS mime FROM student_profiles WHERE user_id = $1 LIMIT 1`,
             [userId]
@@ -5205,7 +5223,10 @@ async function executeSchoolYearActivationTransaction(client, targetId, adminUse
         const prevLabel = `${prevYear.start_year}–${prevYear.end_year} (${prevYear.semester})`;
         archivedYearLabels.push(prevLabel);
         completedYearIds.push(prevYear.academic_year_id);
-        const autoArchiveReason = reasonText || `School Year Transition: ${prevLabel} completed & archived upon activating ${targetYear.start_year}–${targetYear.end_year} (${targetYear.semester})`;
+        const trimmedReason = String(reasonText || '').trim();
+        const autoArchiveReason = trimmedReason
+            ? (/^school year transition/i.test(trimmedReason) ? trimmedReason : `School Year Transition: ${trimmedReason}`)
+            : `School Year Transition: ${prevLabel} completed & archived upon activating ${targetYear.start_year}–${targetYear.end_year} (${targetYear.semester})`;
 
         // Count historical registrations & attendance preserved under this school year (never deleted or detached)
         const preservedStatsRes = await client.query(
@@ -5313,12 +5334,42 @@ async function executeSchoolYearActivationTransaction(client, targetId, adminUse
         [adminUserId, targetId]
     );
 
+    // Restore posts belonging to this school year that were auto-archived during a prior school year transition
+    // (leaves manually archived or moderation-taken-down posts untouched)
+    const restoredPostsRes = await client.query(
+        `UPDATE posts
+         SET is_archived = FALSE,
+             archive_status = 'active',
+             status = COALESCE(
+                 NULLIF(previous_status, 'Archived'),
+                 CASE WHEN post_type = 'event' THEN 'Upcoming' ELSE 'Published' END
+             ),
+             archived_at = NULL,
+             archived_by = NULL,
+             archive_reason = NULL,
+             updated_at = NOW()
+         WHERE academic_year_id = $1
+           AND is_archived = TRUE
+           AND COALESCE(archive_status, 'archived') = 'archived'
+           AND (
+               COALESCE(archive_reason, '') ILIKE 'School Year Transition%'
+               OR COALESCE(archive_reason, '') ILIKE 'Activated SY % via System Settings%'
+           )
+         RETURNING post_type`,
+        [targetId]
+    );
+
+    const restoredAnnouncementsCount = restoredPostsRes.rows.filter(r => r.post_type === 'announcement').length;
+    const restoredEventsCount = restoredPostsRes.rows.filter(r => r.post_type === 'event').length;
+
     return {
         activatedYear: activeUpdRes.rows[0],
         previousArchivedYears: archivedYearLabels,
         completedYearIds,
         archivedAnnouncementsCount,
         archivedEventsCount,
+        restoredAnnouncementsCount,
+        restoredEventsCount,
         preservedCrossYearEventsCount,
         preservedRegistrationsCount,
         preservedAttendanceCount
@@ -5886,8 +5937,13 @@ const handleActivateAcademicYear = async (req, res) => {
             details: transitionSummary
         });
 
+        const restoredTotal = (transitionSummary.restoredAnnouncementsCount || 0) + (transitionSummary.restoredEventsCount || 0);
+        const restoredNote = restoredTotal > 0
+            ? ` Restored ${transitionSummary.restoredAnnouncementsCount} announcements and ${transitionSummary.restoredEventsCount} events from this school year.`
+            : '';
+
         return res.json({
-            message: `Activated School Year ${active.start_year}–${active.end_year} (${active.semester}). Previous school year marked Completed (${transitionSummary.archivedAnnouncementsCount} announcements, ${transitionSummary.archivedEventsCount} events archived; ${transitionSummary.preservedRegistrationsCount} registrations & ${transitionSummary.preservedAttendanceCount} attendance records preserved).`,
+            message: `Activated School Year ${active.start_year}–${active.end_year} (${active.semester}). Previous school year marked Completed (${transitionSummary.archivedAnnouncementsCount} announcements, ${transitionSummary.archivedEventsCount} events archived; ${transitionSummary.preservedRegistrationsCount} registrations & ${transitionSummary.preservedAttendanceCount} attendance records preserved).${restoredNote}`,
             current: active,
             activePeriod: active,
             transitionSummary

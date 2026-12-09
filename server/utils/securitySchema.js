@@ -17,7 +17,15 @@ function ensureSecuritySchema(pool) {
             await pool.query(`
                 ALTER TABLE pending_registrations
                     ADD COLUMN IF NOT EXISTS otp_attempts SMALLINT DEFAULT 0 NOT NULL,
-                    ADD COLUMN IF NOT EXISTS last_sent_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL;
+                    ADD COLUMN IF NOT EXISTS last_sent_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+                    ADD COLUMN IF NOT EXISTS student_id_back_image BYTEA,
+                    ADD COLUMN IF NOT EXISTS student_id_back_mime_type VARCHAR(100);
+            `);
+
+            await pool.query(`
+                ALTER TABLE student_profiles
+                    ADD COLUMN IF NOT EXISTS student_id_back_image BYTEA,
+                    ADD COLUMN IF NOT EXISTS student_id_back_mime_type VARCHAR(100);
             `);
 
             await pool.query(`

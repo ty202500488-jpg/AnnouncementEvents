@@ -295,7 +295,8 @@ router.post('/', registerLimiter, async (req, res) => {
             confirm_password,
             terms_accepted,
             cor_photo,
-            student_id_photo
+            student_id_photo,
+            student_id_back_photo
         } = req.body;
 
         if (!student_id || !first_name || !last_name || !department_id || !year_level || !email || !password) {
@@ -304,9 +305,10 @@ router.post('/', registerLimiter, async (req, res) => {
 
         const parsedCor = parseBase64Image(cor_photo);
         const parsedId = parseBase64Image(student_id_photo);
-        if (!parsedCor || !parsedId) {
+        const parsedIdBack = parseBase64Image(student_id_back_photo);
+        if (!parsedCor || !parsedId || !parsedIdBack) {
             return res.status(400).json({
-                message: 'Valid live camera photos of both your Certificate of Registration (COR) and Student ID are required.'
+                message: 'Valid live camera photos of your Certificate of Registration (COR) and both the front and back of your Student ID are required.'
             });
         }
 
@@ -444,8 +446,9 @@ router.post('/', registerLimiter, async (req, res) => {
                 first_name, middle_initial, last_name, email, password_hash,
                 student_number, department_id, program_id, year_level,
                 cor_image, cor_mime_type, student_id_image, student_id_mime_type,
+                student_id_back_image, student_id_back_mime_type,
                 token_hash, expires_at
-             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
              RETURNING pending_id`,
             [
                 first_name.trim(),
@@ -461,6 +464,8 @@ router.post('/', registerLimiter, async (req, res) => {
                 parsedCor.mimeType,
                 parsedId.buffer,
                 parsedId.mimeType,
+                parsedIdBack.buffer,
+                parsedIdBack.mimeType,
                 tokenHash,
                 expiresAt
             ]
@@ -753,8 +758,9 @@ router.post('/verify-otp', otpVerifyLimiter, async (req, res) => {
             `INSERT INTO student_profiles (
                 user_id, student_number, department_id, program_id, year_level,
                 cor_image, cor_mime_type, student_id_image, student_id_mime_type,
+                student_id_back_image, student_id_back_mime_type,
                 verification_status
-             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
             [
                 newUserId,
                 pending.student_number,
@@ -765,6 +771,8 @@ router.post('/verify-otp', otpVerifyLimiter, async (req, res) => {
                 pending.cor_mime_type,
                 pending.student_id_image,
                 pending.student_id_mime_type,
+                pending.student_id_back_image || null,
+                pending.student_id_back_mime_type || null,
                 initialVerifStatus
             ]
         );
@@ -916,8 +924,9 @@ router.get('/confirm-email', async (req, res) => {
                 `INSERT INTO student_profiles (
                     user_id, student_number, department_id, program_id, year_level,
                     cor_image, cor_mime_type, student_id_image, student_id_mime_type,
+                    student_id_back_image, student_id_back_mime_type,
                     verification_status
-                 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+                 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
                 [
                     newUserId,
                     pending.student_number,
@@ -928,6 +937,8 @@ router.get('/confirm-email', async (req, res) => {
                     pending.cor_mime_type,
                     pending.student_id_image,
                     pending.student_id_mime_type,
+                    pending.student_id_back_image || null,
+                    pending.student_id_back_mime_type || null,
                     initialVerifStatus
                 ]
             );
@@ -2274,7 +2285,7 @@ router.post('/reset-password', passwordResetLimiter, async (req, res) => {
 // -------- RESUBMIT STUDENT VERIFICATION DOCUMENTS (PRE-LOGIN CORRECTION FLOW) -------- //
 router.post('/resubmit-verification', registerLimiter, async (req, res) => {
     try {
-        const { resubmitToken, corPhoto, studentIdPhoto } = req.body || {};
+        const { resubmitToken, corPhoto, studentIdPhoto, studentIdBackPhoto } = req.body || {};
         if (!resubmitToken) {
             return res.status(401).json({ message: 'Resubmission token is missing. Please sign in again.' });
         }
@@ -2292,9 +2303,10 @@ router.post('/resubmit-verification', registerLimiter, async (req, res) => {
 
         const parsedCor = parseBase64Image(corPhoto);
         const parsedStudentId = parseBase64Image(studentIdPhoto);
-        if (!parsedCor || !parsedStudentId) {
+        const parsedStudentIdBack = parseBase64Image(studentIdBackPhoto);
+        if (!parsedCor || !parsedStudentId || !parsedStudentIdBack) {
             return res.status(400).json({
-                message: 'Valid live camera photos of both your COR and WMSU Student ID (max 5MB each) are required.'
+                message: 'Valid live camera photos of your COR and both the front and back of your WMSU Student ID (max 5MB each) are required.'
             });
         }
 
@@ -2330,11 +2342,21 @@ router.post('/resubmit-verification', registerLimiter, async (req, res) => {
                  cor_mime_type = $2,
                  student_id_image = $3,
                  student_id_mime_type = $4,
+                 student_id_back_image = $5,
+                 student_id_back_mime_type = $6,
                  verification_status = 'Pending',
                  verification_remarks = NULL,
                  updated_at = NOW()
-             WHERE user_id = $5`,
-            [parsedCor.buffer, parsedCor.mimeType, parsedStudentId.buffer, parsedStudentId.mimeType, target.user_id]
+             WHERE user_id = $7`,
+            [
+                parsedCor.buffer,
+                parsedCor.mimeType,
+                parsedStudentId.buffer,
+                parsedStudentId.mimeType,
+                parsedStudentIdBack.buffer,
+                parsedStudentIdBack.mimeType,
+                target.user_id
+            ]
         );
 
         await logAudit(req, {

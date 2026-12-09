@@ -409,6 +409,7 @@ export function PortalNavbar({
   profileMenuItems = [],
   onLogout,
   onCreatePost = null,
+  activeSchoolYear = null,
 }) {
   const navigate = useNavigate();
   const [showQrModal, setShowQrModal] = useState(false);
@@ -590,6 +591,19 @@ export function PortalNavbar({
 
         {/* Right: Actions & Profile Dropdown */}
         <div className="fb-header-actions">
+          {activeSchoolYear?.start_year && activeSchoolYear?.end_year && (
+            <div
+              className="fb-sy-indicator"
+              title={`Active School Year: S.Y. ${activeSchoolYear.start_year}-${activeSchoolYear.end_year}${activeSchoolYear.semester ? ` · ${activeSchoolYear.semester}` : ''}`}
+              aria-label={`Active School Year: S.Y. ${activeSchoolYear.start_year}-${activeSchoolYear.end_year}${activeSchoolYear.semester ? `, ${activeSchoolYear.semester}` : ''}`}
+            >
+              S.Y.{' '}
+              <span className="fb-brand-accent">
+                {activeSchoolYear.start_year}-{activeSchoolYear.end_year}
+              </span>
+            </div>
+          )}
+
           {typeof onCreatePost === 'function' && (
             <>
               <button
@@ -933,18 +947,6 @@ export function PortalNavbar({
               title={profileTitle ? `${profileTitle}${profileSubtitle ? ` · ${profileSubtitle}` : ''}` : 'Account menu'}
             >
               <span className="fb-avatar-badge" aria-hidden="true">{profileInitials}</span>
-              {profileTitle && (
-                <div className="fb-profile-text">
-                  <span className="fb-profile-name">{profileTitle}</span>
-                  {profileSubtitle && (
-                    <span className="fb-profile-subtitle">{profileSubtitle}</span>
-                  )}
-                </div>
-              )}
-              <i className="fa-solid fa-chevron-down fb-profile-caret" aria-hidden="true"></i>
-              <span className="fb-profile-chevron-badge" aria-hidden="true">
-                <i className="fa-solid fa-chevron-down"></i>
-              </span>
             </button>
 
             {showProfileDropdown && (
