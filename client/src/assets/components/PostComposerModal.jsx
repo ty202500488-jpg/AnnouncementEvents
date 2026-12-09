@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { EventRequirementsPicker, PostPageAvatar, PortalToast } from './PortalShellElements';
+import EventGeofenceField from './EventGeofenceField';
+import { normalizeEventGeofenceValue } from '../../utils/attendanceUtils';
 
 function getLocalDateTimeValue(hoursAhead = 0) {
   const d = new Date(Date.now() + hoursAhead * 60 * 60 * 1000);
@@ -26,6 +28,7 @@ export default function PostComposerModal({
   const [body, setBody] = useState('');
   const [eventDate, setEventDate] = useState('');
   const [location, setLocation] = useState('');
+  const [geofence, setGeofence] = useState(() => normalizeEventGeofenceValue(null));
   const [capacity, setCapacity] = useState('');
   const [requiresRegistration, setRequiresRegistration] = useState(true);
   const [registrationMode, setRegistrationMode] = useState('first_come');
@@ -61,6 +64,7 @@ export default function PostComposerModal({
     setBody('');
     setEventDate('');
     setLocation('');
+    setGeofence(normalizeEventGeofenceValue(null));
     setCapacity('');
     setRequiresRegistration(true);
     setRegistrationMode('first_come');
@@ -132,6 +136,19 @@ export default function PostComposerModal({
       }
     }
 
+    if (
+      postType === 'event' &&
+      (geofence.geofence_mode === 'current_location' || geofence.geofence_mode === 'custom_pin') &&
+      (geofence.geofence_lat === null || geofence.geofence_lng === null)
+    ) {
+      setToast({
+        title: 'Set Attendance Location',
+        message: 'Please capture your current GPS location or drop a pin on the map before publishing.',
+        type: 'warning',
+      });
+      return;
+    }
+
     const token = localStorage.getItem('token');
     const spotlightPayload = {
       is_university_wide: isUniversityWide,
@@ -154,6 +171,11 @@ export default function PostComposerModal({
               event_description: body.trim(),
               event_date: eventDate || new Date().toISOString().split('T')[0],
               location: location.trim() || 'TBD',
+              geofence_mode: geofence.geofence_mode,
+              geofence_lat: geofence.geofence_lat,
+              geofence_lng: geofence.geofence_lng,
+              geofence_radius_meters: geofence.geofence_radius_meters,
+              geofence_label: geofence.geofence_label || (location.trim() || null),
               capacity: capacity ? parseInt(capacity, 10) : null,
               category_id: categoryId ? parseInt(categoryId, 10) : null,
               audience,
@@ -511,6 +533,18 @@ export default function PostComposerModal({
                     style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', fontSize: '0.8125rem', color: '#0f172a', boxSizing: 'border-box' }}
                   />
                 </div>
+              </div>
+
+              <div style={{ background: '#f8fafc', padding: '0.75rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0' }}>
+                <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '0.35rem' }}>
+                  Attendance Location Check
+                </label>
+                <EventGeofenceField
+                  value={geofence}
+                  venueName={location}
+                  onChange={setGeofence}
+                  disabled={submitting}
+                />
               </div>
 
               <EventRequirementsPicker

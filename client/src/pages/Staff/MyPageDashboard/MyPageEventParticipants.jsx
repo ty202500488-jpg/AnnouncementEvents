@@ -4,6 +4,8 @@ import MyPageManagementLayout from '../../../assets/components/MyPageManagementL
 import { RegistrationSubmissionPreview } from '../../../assets/components/EventRegistrationsManagerModal';
 import Pagination from '../../../assets/components/Pagination';
 import ConfirmationModal from '../../../assets/components/ConfirmationModal';
+import EventGeofenceField from '../../../assets/components/EventGeofenceField';
+import { formatGeofenceSummary, normalizeEventGeofenceValue } from '../../../utils/attendanceUtils';
 import '../../styles/MyPageAttendance.css';
 
 const ATT_API_BASE = '/api/mypage/attendance';
@@ -92,6 +94,9 @@ export default function MyPageEventParticipants({
 
   // QR Modal State
   const [showQrModal, setShowQrModal] = useState(false);
+  const [editingGeofence, setEditingGeofence] = useState(false);
+  const [geofenceDraft, setGeofenceDraft] = useState(() => normalizeEventGeofenceValue(null));
+  const [geofenceSaving, setGeofenceSaving] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [qrLoading, setQrLoading] = useState(false);
   const [qrError, setQrError] = useState('');
@@ -800,6 +805,116 @@ export default function MyPageEventParticipants({
         )}
 
         {/* SHARED EVENT SELECTOR & ATTENDANCE WINDOW BAR */}
+        {eventData?.event && (
+          <div
+            style={{
+              background: '#ffffff',
+              border: '1px solid #e2e8f0',
+              borderRadius: '0.85rem',
+              padding: '0.75rem 1rem',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.6rem',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.83rem', color: '#0f172a' }}>
+                <i className="fa-solid fa-location-dot" style={{ color: '#7B0D1E' }} aria-hidden="true"></i>
+                <strong>Attendance Check-In Location:</strong>
+                <span style={{ color: '#475569' }}>
+                  {formatGeofenceSummary(eventData.event, eventData.event.location)}
+                </span>
+              </div>
+              {!editingGeofence ? (
+                <button
+                  type="button"
+                  className="ov-btn ov-btn-secondary ov-btn-sm"
+                  onClick={() => {
+                    setGeofenceDraft(normalizeEventGeofenceValue(eventData.event));
+                    setEditingGeofence(true);
+                  }}
+                >
+                  <i className="fa-solid fa-map-pin" aria-hidden="true"></i>
+                  <span>Edit Location</span>
+                </button>
+              ) : (
+                <div style={{ display: 'inline-flex', gap: '0.4rem' }}>
+                  <button
+                    type="button"
+                    className="ov-btn ov-btn-ghost ov-btn-sm"
+                    disabled={geofenceSaving}
+                    onClick={() => setEditingGeofence(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="ov-btn ov-btn-primary ov-btn-sm"
+                    disabled={geofenceSaving}
+                    onClick={async () => {
+                      if (
+                        (geofenceDraft.geofence_mode === 'current_location' || geofenceDraft.geofence_mode === 'custom_pin') &&
+                        (geofenceDraft.geofence_lat === null || geofenceDraft.geofence_lng === null)
+                      ) {
+                        setToast({ type: 'error', message: 'Please set a GPS location or map pin before saving.' });
+                        return;
+                      }
+                      setGeofenceSaving(true);
+                      try {
+                        const res = await fetch(`${ATT_API_BASE}/events/${selectedEventId}/geofence`, {
+                          method: 'PATCH',
+                          headers: {
+                            ...getAuthHeaders(),
+                            'Content-Type': 'application/json',
+                          },
+                          body: JSON.stringify(geofenceDraft),
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok) {
+                          setToast({ type: 'error', message: data.message || 'Failed to update attendance location.' });
+                          return;
+                        }
+                        setEventData((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                event: {
+                                  ...prev.event,
+                                  geofence_mode: data.geofence?.geofence_mode ?? geofenceDraft.geofence_mode,
+                                  geofence_lat: data.geofence?.geofence_lat ?? geofenceDraft.geofence_lat,
+                                  geofence_lng: data.geofence?.geofence_lng ?? geofenceDraft.geofence_lng,
+                                  geofence_radius_meters: data.geofence?.geofence_radius_meters ?? geofenceDraft.geofence_radius_meters,
+                                  geofence_label: data.geofence?.geofence_label ?? geofenceDraft.geofence_label,
+                                },
+                              }
+                            : prev
+                        );
+                        setEditingGeofence(false);
+                        setToast({ type: 'success', message: 'Attendance location updated.' });
+                      } catch {
+                        setToast({ type: 'error', message: 'Network error while updating attendance location.' });
+                      } finally {
+                        setGeofenceSaving(false);
+                      }
+                    }}
+                  >
+                    {geofenceSaving ? 'Saving...' : 'Save Location'}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {editingGeofence && (
+              <EventGeofenceField
+                value={geofenceDraft}
+                venueName={eventData.event.location || ''}
+                onChange={setGeofenceDraft}
+                disabled={geofenceSaving}
+              />
+            )}
+          </div>
+        )}
+
         <section
           className="ov-filter-bar-card"
           aria-label="Event Selector and Attendance Window Controls"
@@ -817,6 +932,7 @@ export default function MyPageEventParticipants({
                 disabled={events.length === 0}
                 onChange={(e) => {
                   setQrError('');
+                  setEditingGeofence(false);
                   setRegPage(1);
                   setAttPage(1);
                   setSelectedEventId(e.target.value);

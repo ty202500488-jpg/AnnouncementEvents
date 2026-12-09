@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import MyPageDashboardLayout from '../../../assets/components/MyPageDashboardLayout';
 import HiddenPostCard from '../../../assets/components/HiddenPostCard';
+import EventGeofenceField from '../../../assets/components/EventGeofenceField';
+import { normalizeEventGeofenceValue } from '../../../utils/attendanceUtils';
 import {
   PostPageAvatar,
   EventPostMeta,
@@ -131,6 +133,7 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
   const [quickBody, setQuickBody] = useState('');
   const [eventDate, setEventDate] = useState('');
   const [location, setLocation] = useState('');
+  const [geofence, setGeofence] = useState(() => normalizeEventGeofenceValue(null));
   const [capacity, setCapacity] = useState('');
   const [requiresRegistration, setRequiresRegistration] = useState(true);
   const [registrationMode, setRegistrationMode] = useState('first_come');
@@ -489,6 +492,7 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
     setQuickBody('');
     setEventDate('');
     setLocation('');
+    setGeofence(normalizeEventGeofenceValue(null));
     setCapacity('');
     setRequiresRegistration(true);
     setRegistrationMode('first_come');
@@ -514,6 +518,7 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
     setCategoryId(item.category_id ? String(item.category_id) : '');
     setEventDate(item.event_date ? String(item.event_date).split('T')[0] : '');
     setLocation(item.location || item.venue || '');
+    setGeofence(normalizeEventGeofenceValue(item));
     setCapacity(item.capacity || item.max_capacity ? String(item.capacity || item.max_capacity) : '');
     setRequiresRegistration(item.requires_registration !== false);
     setRegistrationMode(item.registration_mode || 'first_come');
@@ -556,6 +561,19 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
       }
     }
 
+    if (
+      isSubmittingEvent &&
+      (geofence.geofence_mode === 'current_location' || geofence.geofence_mode === 'custom_pin') &&
+      (geofence.geofence_lat === null || geofence.geofence_lng === null)
+    ) {
+      showToast(
+        'Set Attendance Location',
+        'Please capture your current GPS location or drop a pin on the map before saving.',
+        'warning'
+      );
+      return;
+    }
+
     const spotlightPayload = {
       is_university_wide: isUniversityWide,
       expires_at: isUniversityWide && spotlightExpiresAt ? new Date(spotlightExpiresAt).toISOString() : null,
@@ -580,6 +598,11 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
           event_description: quickBody,
           event_date: eventDate || new Date().toISOString().split('T')[0],
           location: location || 'TBD',
+          geofence_mode: geofence.geofence_mode,
+          geofence_lat: geofence.geofence_lat,
+          geofence_lng: geofence.geofence_lng,
+          geofence_radius_meters: geofence.geofence_radius_meters,
+          geofence_label: geofence.geofence_label || (location?.trim() || null),
           capacity: capacity ? parseInt(capacity) : null,
           category_id: categoryId ? parseInt(categoryId) : null,
           audience,
@@ -654,6 +677,11 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
               event_description: quickBody,
               event_date: eventDate || new Date().toISOString().split('T')[0],
               location: location || 'TBD',
+              geofence_mode: geofence.geofence_mode,
+              geofence_lat: geofence.geofence_lat,
+              geofence_lng: geofence.geofence_lng,
+              geofence_radius_meters: geofence.geofence_radius_meters,
+              geofence_label: geofence.geofence_label || (location?.trim() || null),
               capacity: capacity ? parseInt(capacity) : null,
               category_id: categoryId ? parseInt(categoryId) : null,
               audience,
@@ -1006,6 +1034,17 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
                           style={{ width: '100%', padding: '0.4rem 0.5rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', fontSize: '0.75rem', backgroundColor: '#ffffff', color: '#0f172a', boxSizing: 'border-box' }}
                         />
                       </div>
+                    </div>
+
+                    <div style={{ background: '#f8fafc', padding: '0.75rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1' }}>
+                      <label style={{ fontSize: '10px', fontWeight: 700, color: '#881337', display: 'block', marginBottom: '4px' }}>
+                        ATTENDANCE LOCATION CHECK
+                      </label>
+                      <EventGeofenceField
+                        value={geofence}
+                        venueName={location}
+                        onChange={setGeofence}
+                      />
                     </div>
 
                     <EventRequirementsPicker
