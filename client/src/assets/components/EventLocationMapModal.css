@@ -39,6 +39,10 @@
   z-index: 1;
 }
 
+.elm-leaflet-canvas .leaflet-tile-pane {
+  filter: saturate(0.82) brightness(1.03) contrast(0.96);
+}
+
 .elm-top-overlay {
   position: absolute;
   top: 14px;
