@@ -8,6 +8,8 @@ const {
     ensureAttendanceSchema,
     getCampusGeofenceConfig,
     evaluateCampusGeofence,
+    validateEventGeofenceInput,
+    resolveEventGeofenceConfig,
     evaluateAttendanceSession,
     validateAttendanceSchedule,
     generateStaticQrToken,
@@ -176,16 +178,70 @@ const authorizeStaffForEvent = async (req, res, next) => {
     }
 };
 
-// Public/Authenticated Campus Geofence Configuration for Student & Staff UI
-router.get('/geofence-config', authenticateToken, (req, res) => {
-    const config = getCampusGeofenceConfig();
-    return res.json({
-        enabled: config.enabled,
-        campusName: config.campusName,
-        lat: config.lat,
-        lng: config.lng,
-        radiusMeters: config.radiusMeters
-    });
+// Public/Authenticated Campus or Per-Event Geofence Configuration for Student & Staff UI
+router.get('/geofence-config', authenticateToken, async (req, res) => {
+    const globalConfig = getCampusGeofenceConfig();
+    const rawEventId = req.query?.eventId;
+    const rawToken = req.query?.token;
+
+    try {
+        if (rawEventId !== undefined && String(rawEventId).trim() !== '') {
+            const eventId = Number(rawEventId);
+            if (!Number.isInteger(eventId) || eventId <= 0) {
+                return res.status(400).json({ message: 'Invalid eventId query parameter.' });
+            }
+            await ensureAttendanceSchema(pool);
+            const { rows } = await pool.query(
+                `SELECT post_id, location, geofence_mode, geofence_lat, geofence_lng,
+                        geofence_radius_meters, geofence_label
+                 FROM event_details
+                 WHERE post_id = $1
+                 LIMIT 1`,
+                [eventId]
+            );
+            if (rows.length === 0) {
+                return res.status(404).json({ message: 'Event not found.' });
+            }
+            const resolved = resolveEventGeofenceConfig(rows[0], globalConfig);
+            return res.json({ ...resolved, scope: 'event', eventId });
+        }
+
+        if (rawToken !== undefined && String(rawToken).trim() !== '') {
+            const cleanToken = extractAttendanceQrToken(rawToken);
+            if (!cleanToken) {
+                return res.status(400).json({ message: 'Invalid token query parameter.' });
+            }
+            await ensureAttendanceSchema(pool);
+            const { rows } = await pool.query(
+                `SELECT eas.event_post_id, ed.location, ed.geofence_mode, ed.geofence_lat,
+                        ed.geofence_lng, ed.geofence_radius_meters, ed.geofence_label
+                 FROM event_attendance_sessions eas
+                 LEFT JOIN event_details ed ON ed.post_id = eas.event_post_id
+                 WHERE eas.qr_token = $1
+                 LIMIT 1`,
+                [cleanToken]
+            );
+            if (rows.length === 0) {
+                return res.status(404).json({ message: 'Attendance QR token not found.' });
+            }
+            const resolved = resolveEventGeofenceConfig(rows[0], globalConfig);
+            return res.json({ ...resolved, scope: 'event', eventId: rows[0].event_post_id });
+        }
+
+        return res.json({
+            enabled: globalConfig.enabled,
+            mode: 'wmsu_main',
+            campusName: globalConfig.campusName,
+            venueName: globalConfig.campusName,
+            lat: globalConfig.lat,
+            lng: globalConfig.lng,
+            radiusMeters: globalConfig.radiusMeters,
+            scope: 'global',
+        });
+    } catch (err) {
+        console.error('Geofence config lookup error:', err);
+        return res.status(500).json({ message: 'Unable to load attendance geofence configuration.' });
+    }
 });
 
 // Get Authorized Events for Staff
@@ -210,13 +266,19 @@ router.get('/events', requireStaffOrAdmin, async (req, res) => {
             }
         }
 
+        await ensureAttendanceSchema(pool);
         const activeAyId = await getActiveAcademicYearId(pool);
         const { rows } = await pool.query(
             `SELECT DISTINCT p.post_id AS id,
                     p.title,
                     ed.event_date,
                     ed.location AS venue,
-                    ed.location
+                    ed.location,
+                    ed.geofence_mode,
+                    ed.geofence_lat,
+                    ed.geofence_lng,
+                    ed.geofence_radius_meters,
+                    ed.geofence_label
              FROM posts p
              JOIN event_details ed ON p.post_id = ed.post_id
              JOIN pages pg ON p.page_id = pg.page_id
@@ -246,7 +308,9 @@ router.get('/events/:eventId', requireStaffOrAdmin, authorizeStaffForEvent, asyn
         const eventRes = await pool.query(
             `SELECT p.post_id AS event_id, p.post_id AS id, p.title, p.title AS event_title,
                     p.content AS event_description, ed.event_date, ed.end_date,
-                    ed.location, ed.location AS venue, ed.capacity
+                    ed.location, ed.location AS venue, ed.capacity,
+                    ed.geofence_mode, ed.geofence_lat, ed.geofence_lng,
+                    ed.geofence_radius_meters, ed.geofence_label
              FROM posts p
              JOIN event_details ed ON p.post_id = ed.post_id
              WHERE p.post_id = $1`,
@@ -307,6 +371,53 @@ router.get('/events/:eventId', requireStaffOrAdmin, authorizeStaffForEvent, asyn
     } catch (err) {
         console.error(err);
         return res.status(500).json({ message: 'Error fetching attendance details' });
+    }
+});
+
+// Update Per-Event Attendance Geofence Location
+router.patch('/events/:eventId/geofence', requireStaffOrAdmin, authorizeStaffForEvent, async (req, res) => {
+    const eventId = Number(req.params.eventId);
+    const validation = validateEventGeofenceInput(req.body);
+    if (!validation.valid) {
+        return res.status(400).json({ message: validation.message });
+    }
+
+    try {
+        await ensureAttendanceSchema(pool);
+        const { geofence_mode, geofence_lat, geofence_lng, geofence_radius_meters, geofence_label } = validation.value;
+        const { rows } = await pool.query(
+            `UPDATE event_details
+             SET geofence_mode = $1,
+                 geofence_lat = $2,
+                 geofence_lng = $3,
+                 geofence_radius_meters = $4,
+                 geofence_label = $5
+             WHERE post_id = $6
+             RETURNING post_id, location, geofence_mode, geofence_lat, geofence_lng,
+                       geofence_radius_meters, geofence_label`,
+            [geofence_mode, geofence_lat, geofence_lng, geofence_radius_meters, geofence_label, eventId]
+        );
+        if (rows.length === 0) {
+            return res.status(404).json({ message: 'Event not found.' });
+        }
+        const resolved = resolveEventGeofenceConfig(rows[0], getCampusGeofenceConfig());
+        await logAudit(req.user.id, 'UPDATE_EVENT_GEOFENCE', 'event', eventId, {
+            geofence_mode,
+            geofence_lat,
+            geofence_lng,
+            geofence_radius_meters,
+            geofence_label
+        });
+        return res.json({
+            message: 'Attendance location updated.',
+            geofence: {
+                ...rows[0],
+                resolved
+            }
+        });
+    } catch (err) {
+        console.error('Error updating event geofence:', err);
+        return res.status(500).json({ message: 'Failed to update event attendance location.' });
     }
 });
 
@@ -602,10 +713,13 @@ async function processQrCheckIn(
     }
 
     const sessionRes = await db.query(
-        `SELECT session_id, event_post_id, status, open_time, close_time,
-                scheduled_open_time, scheduled_close_time, closed_manually_at
-         FROM event_attendance_sessions
-         WHERE qr_token = $1
+        `SELECT eas.session_id, eas.event_post_id, eas.status, eas.open_time, eas.close_time,
+                eas.scheduled_open_time, eas.scheduled_close_time, eas.closed_manually_at,
+                ed.location, ed.geofence_mode, ed.geofence_lat, ed.geofence_lng,
+                ed.geofence_radius_meters, ed.geofence_label
+         FROM event_attendance_sessions eas
+         LEFT JOIN event_details ed ON ed.post_id = eas.event_post_id
+         WHERE eas.qr_token = $1
          LIMIT 1`,
         [cleanToken]
     );
@@ -631,27 +745,34 @@ async function processQrCheckIn(
         return { httpStatus: 400, body: { message: 'Attendance window is closed for this event.' } };
     }
 
-    const geo = evaluateCampusGeofence(
-        { latitude, longitude },
+    const effectiveGeofence = resolveEventGeofenceConfig(
+        sessionRow,
         geofenceConfig || getCampusGeofenceConfig()
     );
+    const geo = evaluateCampusGeofence({ latitude, longitude }, effectiveGeofence);
     if (!geo.allowed) {
         if (geo.reason === 'INVALID_COORDINATES') {
             return {
                 httpStatus: 400,
                 body: {
                     message: 'Location access is required to record attendance.',
-                    code: 'LOCATION_REQUIRED'
+                    code: 'LOCATION_REQUIRED',
+                    venueName: geo.campusName
                 }
             };
         }
+        const radiusLabel =
+            geo.radiusMeters >= 1000
+                ? `${(geo.radiusMeters / 1000).toFixed(1).replace(/\.0$/, '')} km`
+                : `${geo.radiusMeters} m`;
         return {
             httpStatus: 403,
             body: {
-                message: `You must be within ${geo.campusName} to record attendance.`,
+                message: `You must be within ${radiusLabel} of ${geo.campusName} to record attendance.`,
                 code: 'OUTSIDE_GEOFENCE',
                 distanceMeters: geo.distanceMeters,
-                radiusMeters: geo.radiusMeters
+                radiusMeters: geo.radiusMeters,
+                venueName: geo.campusName
             }
         };
     }

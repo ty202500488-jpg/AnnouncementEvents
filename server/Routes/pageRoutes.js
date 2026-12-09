@@ -43,6 +43,10 @@ const {
     getPinnedPostForPage,
     clearPinnedStatusForPost
 } = require('../utils/pinnedPostHelper');
+const {
+    ensureAttendanceSchema,
+    validateEventGeofenceInput
+} = require('../utils/attendanceHelper');
 
 ensureUniversityWideColumn(pool).catch((err) => {
     console.error('Warning: failed to ensure posts.is_university_wide column:', err.message);
@@ -55,6 +59,9 @@ ensureEventRegistrationSchema(pool).catch((err) => {
 });
 ensurePinnedPostSchema(pool).catch((err) => {
     console.warn('Warning: failed to ensure pinned post schema:', err.message);
+});
+ensureAttendanceSchema(pool).catch((err) => {
+    console.warn('Warning: failed to ensure attendance geofence schema:', err.message);
 });
 
 function parseBase64Image(dataUrl) {
@@ -579,6 +586,11 @@ router.get('/spotlight', async (req, res) => {
                     ed.end_date,
                     ed.location,
                     ed.location AS venue,
+                    ed.geofence_mode,
+                    ed.geofence_lat,
+                    ed.geofence_lng,
+                    ed.geofence_radius_meters,
+                    ed.geofence_label,
                     ed.organizer_info,
                     ed.capacity,
                     COALESCE(ed.requires_registration, TRUE) AS requires_registration,
@@ -710,6 +722,11 @@ const handleDashboardFetch = async (req, res) => {
                     ed.end_date,
                     ed.location,
                     ed.location AS venue,
+                    ed.geofence_mode,
+                    ed.geofence_lat,
+                    ed.geofence_lng,
+                    ed.geofence_radius_meters,
+                    ed.geofence_label,
                     ed.capacity,
                     ed.capacity AS max_capacity,
                     COALESCE(ed.requires_registration, TRUE) AS requires_registration,
@@ -876,6 +893,11 @@ router.get('/mypage/posts', async (req, res) => {
                     ed.end_date,
                     ed.location,
                     ed.location AS venue,
+                    ed.geofence_mode,
+                    ed.geofence_lat,
+                    ed.geofence_lng,
+                    ed.geofence_radius_meters,
+                    ed.geofence_label,
                     ed.capacity,
                     ed.capacity AS max_capacity,
                     COALESCE(ed.requires_registration, TRUE) AS requires_registration,
@@ -1459,11 +1481,19 @@ router.post('/events', async (req, res) => {
         const postRow = formatPostImageRow(postRes.rows[0]);
 
         // 2. Insert into 1:1 subtype event_details table
+        await ensureAttendanceSchema(pool);
+        const geoValidation = validateEventGeofenceInput(req.body);
+        if (!geoValidation.valid) {
+            await client.query('ROLLBACK');
+            return res.status(400).json({ message: geoValidation.message });
+        }
+        const geoVal = geoValidation.value;
         const detailRes = await client.query(
             `INSERT INTO event_details (
                 post_id, event_date, end_date, location, organizer_info, capacity,
-                requires_registration, registration_mode, registration_requirements
-             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)
+                requires_registration, registration_mode, registration_requirements,
+                geofence_mode, geofence_lat, geofence_lng, geofence_radius_meters, geofence_label
+             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, $13, $14)
              RETURNING *`,
             [
                 postRow.post_id,
@@ -1474,7 +1504,12 @@ router.post('/events', async (req, res) => {
                 capNum,
                 requiresReg,
                 regMode,
-                JSON.stringify(regRequirements)
+                JSON.stringify(regRequirements),
+                geoVal.geofence_mode,
+                geoVal.geofence_lat,
+                geoVal.geofence_lng,
+                geoVal.geofence_radius_meters,
+                geoVal.geofence_label
             ]
         );
         const detailRow = detailRes.rows[0];
@@ -1813,6 +1848,23 @@ router.put('/events/:id', async (req, res) => {
             }
             nextCapacity = parsedCap;
         }
+        const hasGeofenceField = [
+            'geofence_mode', 'geofenceMode',
+            'geofence_lat', 'geofenceLat',
+            'geofence_lng', 'geofenceLng',
+            'geofence_radius_meters', 'geofenceRadiusMeters',
+            'geofence_label', 'geofenceLabel'
+        ].some((k) => Object.prototype.hasOwnProperty.call(req.body || {}, k));
+        let geoVal = null;
+        if (hasGeofenceField) {
+            await ensureAttendanceSchema(pool);
+            const geoValidation = validateEventGeofenceInput(req.body);
+            if (!geoValidation.valid) {
+                await client.query('ROLLBACK');
+                return res.status(400).json({ message: geoValidation.message });
+            }
+            geoVal = geoValidation.value;
+        }
         const detailRes = await client.query(
             `UPDATE event_details
              SET event_date = COALESCE($1, event_date),
@@ -1820,7 +1872,12 @@ router.put('/events/:id', async (req, res) => {
                  capacity = CASE WHEN $5::boolean THEN $3 ELSE capacity END,
                  requires_registration = COALESCE($6::boolean, requires_registration),
                  registration_mode = COALESCE($7, registration_mode),
-                 registration_requirements = COALESCE($8::jsonb, registration_requirements)
+                 registration_requirements = COALESCE($8::jsonb, registration_requirements),
+                 geofence_mode = CASE WHEN $9::boolean THEN $10 ELSE geofence_mode END,
+                 geofence_lat = CASE WHEN $9::boolean THEN $11 ELSE geofence_lat END,
+                 geofence_lng = CASE WHEN $9::boolean THEN $12 ELSE geofence_lng END,
+                 geofence_radius_meters = CASE WHEN $9::boolean THEN $13 ELSE geofence_radius_meters END,
+                 geofence_label = CASE WHEN $9::boolean THEN $14 ELSE geofence_label END
              WHERE post_id = $4
              RETURNING *`,
             [
@@ -1831,7 +1888,13 @@ router.put('/events/:id', async (req, res) => {
                 hasCapacityField,
                 nextRequiresReg,
                 nextRegMode,
-                nextRegReqs
+                nextRegReqs,
+                hasGeofenceField,
+                geoVal ? geoVal.geofence_mode : null,
+                geoVal ? geoVal.geofence_lat : null,
+                geoVal ? geoVal.geofence_lng : null,
+                geoVal ? geoVal.geofence_radius_meters : null,
+                geoVal ? geoVal.geofence_label : null
             ]
         );
 
@@ -2110,6 +2173,11 @@ async function handleGetPagePosts(req, res) {
                     ed.end_date,
                     ed.location,
                     ed.location AS venue,
+                    ed.geofence_mode,
+                    ed.geofence_lat,
+                    ed.geofence_lng,
+                    ed.geofence_radius_meters,
+                    ed.geofence_label,
                     ed.capacity,
                     ed.capacity AS max_capacity,
                     ed.organizer_info,

@@ -24,6 +24,10 @@ const {
     notifyPostArchivedOrDeleted,
     notifyEventUpdated
 } = require('../utils/notificationService');
+const {
+    ensureAttendanceSchema,
+    validateEventGeofenceInput
+} = require('../utils/attendanceHelper');
 
 ensureNotificationSchema(pool).catch((err) => {
     console.warn('Warning: failed to ensure notification schema:', err.message);
@@ -31,6 +35,10 @@ ensureNotificationSchema(pool).catch((err) => {
 
 ensureSchoolYearSchema(pool).catch((err) => {
     console.warn('Warning: failed to ensure school year schema:', err.message);
+});
+
+ensureAttendanceSchema(pool).catch((err) => {
+    console.warn('Warning: failed to ensure attendance geofence schema:', err.message);
 });
 
 const DEFAULT_SETTINGS = {
@@ -1298,10 +1306,18 @@ router.post('/content-feed', async (req, res) => {
                 }
                 capNum = parsedCap;
             }
+            await ensureAttendanceSchema(pool);
+            const geoValidation = validateEventGeofenceInput(req.body);
+            if (!geoValidation.valid) {
+                await client.query('ROLLBACK');
+                return res.status(400).json({ message: geoValidation.message });
+            }
+            const geoVal = geoValidation.value;
             await client.query(
                 `INSERT INTO event_details (
-                    post_id, event_date, end_date, location, organizer_info, capacity, registration_deadline
-                 ) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+                    post_id, event_date, end_date, location, organizer_info, capacity, registration_deadline,
+                    geofence_mode, geofence_lat, geofence_lng, geofence_radius_meters, geofence_label
+                 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
                 [
                     postRow.post_id,
                     event_start || new Date().toISOString(),
@@ -1309,7 +1325,12 @@ router.post('/content-feed', async (req, res) => {
                     venue || 'University Campus',
                     organizer || null,
                     capNum,
-                    reg_deadline || null
+                    reg_deadline || null,
+                    geoVal.geofence_mode,
+                    geoVal.geofence_lat,
+                    geoVal.geofence_lng,
+                    geoVal.geofence_radius_meters,
+                    geoVal.geofence_label
                 ]
             );
         }
@@ -1438,6 +1459,23 @@ router.put('/content-feed/:id', async (req, res) => {
                 }
                 capNum = parsedCap;
             }
+            const hasGeofenceField = [
+                'geofence_mode', 'geofenceMode',
+                'geofence_lat', 'geofenceLat',
+                'geofence_lng', 'geofenceLng',
+                'geofence_radius_meters', 'geofenceRadiusMeters',
+                'geofence_label', 'geofenceLabel'
+            ].some((k) => Object.prototype.hasOwnProperty.call(req.body || {}, k));
+            let geoVal = null;
+            if (hasGeofenceField) {
+                await ensureAttendanceSchema(pool);
+                const geoValidation = validateEventGeofenceInput(req.body);
+                if (!geoValidation.valid) {
+                    await client.query('ROLLBACK');
+                    return res.status(400).json({ message: geoValidation.message });
+                }
+                geoVal = geoValidation.value;
+            }
             await client.query(
                 `UPDATE event_details
                  SET event_date = COALESCE($1, event_date),
@@ -1445,7 +1483,12 @@ router.put('/content-feed/:id', async (req, res) => {
                      location = COALESCE($3, location),
                      organizer_info = COALESCE($4, organizer_info),
                      capacity = COALESCE($5, capacity),
-                     registration_deadline = COALESCE($6, registration_deadline)
+                     registration_deadline = COALESCE($6, registration_deadline),
+                     geofence_mode = CASE WHEN $8::boolean THEN $9 ELSE geofence_mode END,
+                     geofence_lat = CASE WHEN $8::boolean THEN $10 ELSE geofence_lat END,
+                     geofence_lng = CASE WHEN $8::boolean THEN $11 ELSE geofence_lng END,
+                     geofence_radius_meters = CASE WHEN $8::boolean THEN $12 ELSE geofence_radius_meters END,
+                     geofence_label = CASE WHEN $8::boolean THEN $13 ELSE geofence_label END
                  WHERE post_id = $7`,
                 [
                     event_start || null,
@@ -1454,7 +1497,13 @@ router.put('/content-feed/:id', async (req, res) => {
                     organizer || null,
                     capNum,
                     reg_deadline || null,
-                    postId
+                    postId,
+                    hasGeofenceField,
+                    geoVal ? geoVal.geofence_mode : null,
+                    geoVal ? geoVal.geofence_lat : null,
+                    geoVal ? geoVal.geofence_lng : null,
+                    geoVal ? geoVal.geofence_radius_meters : null,
+                    geoVal ? geoVal.geofence_label : null
                 ]
             );
         }

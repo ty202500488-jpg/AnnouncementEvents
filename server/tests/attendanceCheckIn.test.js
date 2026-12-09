@@ -29,7 +29,7 @@ function createCheckInMockPool({
                 return { rows: [], rowCount: 0 };
             }
 
-            if (/FROM event_attendance_sessions/i.test(text) && /WHERE qr_token = \$1/i.test(text)) {
+            if (/FROM event_attendance_sessions/i.test(text) && /WHERE (eas\.)?qr_token = \$1/i.test(text)) {
                 const token = params[0];
                 const match = state.sessions.find((s) => s.qr_token === token);
                 return { rows: match ? [{ ...match }] : [], rowCount: match ? 1 : 0 };
@@ -404,4 +404,81 @@ test('6. processQrCheckIn records PRESENT inside WMSU geofence, preserves prior 
     assert.ok(upsertQuery);
     assert.match(upsertQuery.text, /WHERE event_attendance_records\.status <> 'PRESENT'/i);
     assert.match(upsertQuery.text, /event_attendance_records\.check_in_method = 'manual_staff'/i);
+});
+
+test('7. processQrCheckIn enforces per-event custom_pin and disabled geofence modes', async () => {
+    const CUSTOM_TOKEN = 'custom_pin_token_1234567890abcdef';
+    const DISABLED_TOKEN = 'disabled_geo_token_1234567890abcd';
+    const KCC_PIN = { lat: 6.9214, lng: 122.0790 }; // ~2.1km from WMSU Main Campus
+
+    const mockDb = createCheckInMockPool({
+        sessions: [
+            {
+                session_id: 201,
+                event_post_id: 21,
+                status: 'OPEN',
+                open_time: new Date('2026-04-01T08:00:00Z').toISOString(),
+                close_time: null,
+                qr_token: CUSTOM_TOKEN,
+                location: 'KCC Mall',
+                geofence_mode: 'custom_pin',
+                geofence_lat: KCC_PIN.lat,
+                geofence_lng: KCC_PIN.lng,
+                geofence_radius_meters: 1000,
+                geofence_label: 'KCC Mall de Zamboanga',
+            },
+            {
+                session_id: 202,
+                event_post_id: 22,
+                status: 'OPEN',
+                open_time: new Date('2026-04-01T08:00:00Z').toISOString(),
+                close_time: null,
+                qr_token: DISABLED_TOKEN,
+                location: 'Zoom Online',
+                geofence_mode: 'disabled',
+                geofence_lat: null,
+                geofence_lng: null,
+                geofence_radius_meters: null,
+                geofence_label: 'Zoom Webinar',
+            },
+        ],
+        registrations: [
+            { registration_id: 501, event_post_id: 21, registrant_user_id: 31, status: 'Registered' },
+            { registration_id: 502, event_post_id: 22, registrant_user_id: 31, status: 'Registered' },
+        ],
+    });
+
+    // Outside KCC custom pin (even if standing right at WMSU Main Campus!) -> 403 with venueName
+    const outsideCustom = await processQrCheckIn(mockDb, {
+        userId: 31,
+        token: CUSTOM_TOKEN,
+        ...WMSU_INSIDE,
+        geofenceConfig: WMSU_CONFIG,
+    });
+    assert.equal(outsideCustom.httpStatus, 403);
+    assert.equal(outsideCustom.body.code, 'OUTSIDE_GEOFENCE');
+    assert.equal(outsideCustom.body.venueName, 'KCC Mall de Zamboanga');
+    assert.match(outsideCustom.body.message, /KCC Mall de Zamboanga/i);
+
+    // Inside KCC custom pin (within 1km) -> 200 PRESENT
+    const insideCustom = await processQrCheckIn(mockDb, {
+        userId: 31,
+        token: CUSTOM_TOKEN,
+        latitude: 6.9220,
+        longitude: 122.0795,
+        geofenceConfig: WMSU_CONFIG,
+    });
+    assert.equal(insideCustom.httpStatus, 200);
+    assert.equal(insideCustom.body.status, 'PRESENT');
+
+    // Per-event disabled geofence -> 200 PRESENT even with null coords and enabled global config
+    const disabledEvent = await processQrCheckIn(mockDb, {
+        userId: 31,
+        token: DISABLED_TOKEN,
+        latitude: null,
+        longitude: null,
+        geofenceConfig: WMSU_CONFIG,
+    });
+    assert.equal(disabledEvent.httpStatus, 200);
+    assert.equal(disabledEvent.body.status, 'PRESENT');
 });
