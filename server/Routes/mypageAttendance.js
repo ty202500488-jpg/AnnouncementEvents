@@ -987,12 +987,12 @@ router.put('/records/:recordId/correct', requireStaffOrAdmin, async (req, res) =
              SET status = $1,
                  check_in_method = 'manual_staff',
                  checkin_time = CASE
-                     WHEN $1 = 'PRESENT' THEN COALESCE(checkin_time, NOW())
+                     WHEN $3::boolean THEN COALESCE(checkin_time, NOW())
                      ELSE NULL
                  END
              WHERE attendance_id = $2
              RETURNING attendance_id AS id, status, checkin_time`,
-            [normalizedStatus, recordId]
+            [normalizedStatus, recordId, normalizedStatus === 'PRESENT']
         );
 
         if (oldRecord.registration_id) {
