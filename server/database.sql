@@ -256,6 +256,13 @@ CREATE TABLE IF NOT EXISTS event_details (
     organizer_info TEXT,
     capacity INTEGER CHECK (capacity IS NULL OR capacity > 0),
     registration_deadline TIMESTAMPTZ,
+    geofence_mode VARCHAR(32) NOT NULL DEFAULT 'wmsu_main'
+        CHECK (geofence_mode IN ('wmsu_main', 'current_location', 'custom_pin', 'disabled')),
+    geofence_lat DOUBLE PRECISION,
+    geofence_lng DOUBLE PRECISION,
+    geofence_radius_meters INTEGER
+        CHECK (geofence_radius_meters IS NULL OR (geofence_radius_meters > 0 AND geofence_radius_meters <= 50000)),
+    geofence_label VARCHAR(255),
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 

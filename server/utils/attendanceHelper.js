@@ -5,15 +5,18 @@ const DEFAULT_CAMPUS_GEOFENCE = Object.freeze({
     campusName: 'WMSU Main Campus',
     lat: 6.9135,
     lng: 122.0615,
-    radiusMeters: 450,
+    radiusMeters: 1000,
 });
+
+const EVENT_GEOFENCE_MODES = Object.freeze(['wmsu_main', 'current_location', 'custom_pin', 'disabled']);
+const MAX_GEOFENCE_RADIUS_METERS = 50000;
 
 const EARTH_RADIUS_METERS = 6371000;
 
 let schemaPromise = null;
 
 /**
- * Idempotently ensure static QR and scheduled-window columns exist on event_attendance_sessions.
+ * Idempotently ensure static QR, scheduled-window, and per-event geofence columns exist.
  */
 function ensureAttendanceSchema(pool) {
     if (!schemaPromise) {
@@ -29,6 +32,13 @@ function ensureAttendanceSchema(pool) {
                 CREATE UNIQUE INDEX IF NOT EXISTS idx_event_attendance_sessions_qr_token
                     ON event_attendance_sessions (qr_token)
                     WHERE qr_token IS NOT NULL;
+
+                ALTER TABLE event_details
+                    ADD COLUMN IF NOT EXISTS geofence_mode VARCHAR(32) NOT NULL DEFAULT 'wmsu_main',
+                    ADD COLUMN IF NOT EXISTS geofence_lat DOUBLE PRECISION,
+                    ADD COLUMN IF NOT EXISTS geofence_lng DOUBLE PRECISION,
+                    ADD COLUMN IF NOT EXISTS geofence_radius_meters INTEGER,
+                    ADD COLUMN IF NOT EXISTS geofence_label VARCHAR(255);
             `);
         })().catch((err) => {
             schemaPromise = null;
@@ -144,6 +154,152 @@ function evaluateCampusGeofence(coords, config = getCampusGeofenceConfig()) {
         radiusMeters: resolvedConfig.radiusMeters,
         campusName: resolvedConfig.campusName,
         reason: inside ? 'INSIDE' : 'OUTSIDE',
+    };
+}
+
+/**
+ * Validate and normalize incoming per-event geofence payload from event create/edit or geofence PATCH.
+ */
+function validateEventGeofenceInput(body) {
+    const input = body && typeof body === 'object' ? body : {};
+    const rawMode = input.geofence_mode ?? input.geofenceMode;
+    const mode =
+        rawMode === undefined || rawMode === null || String(rawMode).trim() === ''
+            ? 'wmsu_main'
+            : String(rawMode).trim().toLowerCase();
+
+    if (!EVENT_GEOFENCE_MODES.includes(mode)) {
+        return {
+            valid: false,
+            message: `Invalid attendance location mode. Must be one of: ${EVENT_GEOFENCE_MODES.join(', ')}.`,
+        };
+    }
+
+    const rawRadius = input.geofence_radius_meters ?? input.geofenceRadiusMeters;
+    let radiusMeters = null;
+    if (rawRadius !== undefined && rawRadius !== null && String(rawRadius).trim() !== '') {
+        const parsedRadius = parseNumericInput(rawRadius);
+        if (parsedRadius === null || !Number.isInteger(parsedRadius) || parsedRadius <= 0 || parsedRadius > MAX_GEOFENCE_RADIUS_METERS) {
+            return {
+                valid: false,
+                message: `Geofence radius must be a whole number between 1 and ${MAX_GEOFENCE_RADIUS_METERS} meters.`,
+            };
+        }
+        radiusMeters = parsedRadius;
+    }
+
+    const rawLabel = input.geofence_label ?? input.geofenceLabel;
+    const label =
+        typeof rawLabel === 'string' && rawLabel.trim()
+            ? rawLabel.trim().slice(0, 255)
+            : null;
+
+    if (mode === 'current_location' || mode === 'custom_pin') {
+        const lat = parseStrictCoordinate(input.geofence_lat ?? input.geofenceLat, -90, 90);
+        const lng = parseStrictCoordinate(input.geofence_lng ?? input.geofenceLng, -180, 180);
+        if (lat === null || lng === null) {
+            return {
+                valid: false,
+                message: 'Valid latitude (-90 to 90) and longitude (-180 to 180) are required for custom or current event locations.',
+            };
+        }
+        return {
+            valid: true,
+            value: {
+                geofence_mode: mode,
+                geofence_lat: lat,
+                geofence_lng: lng,
+                geofence_radius_meters: radiusMeters,
+                geofence_label: label,
+            },
+        };
+    }
+
+    return {
+        valid: true,
+        value: {
+            geofence_mode: mode,
+            geofence_lat: null,
+            geofence_lng: null,
+            geofence_radius_meters: radiusMeters,
+            geofence_label: label,
+        },
+    };
+}
+
+/**
+ * Resolve effective geofence configuration for a specific event_details row, falling back to global WMSU defaults.
+ */
+function resolveEventGeofenceConfig(eventRow, globalConfig = getCampusGeofenceConfig()) {
+    const resolvedGlobal = globalConfig || getCampusGeofenceConfig();
+    const row = eventRow && typeof eventRow === 'object' ? eventRow : {};
+
+    const rawMode = typeof row.geofence_mode === 'string' ? row.geofence_mode.trim().toLowerCase() : 'wmsu_main';
+    const mode = EVENT_GEOFENCE_MODES.includes(rawMode) ? rawMode : 'wmsu_main';
+
+    const rowRadius = parseNumericInput(row.geofence_radius_meters);
+    const radiusMeters =
+        rowRadius !== null && rowRadius > 0 && rowRadius <= MAX_GEOFENCE_RADIUS_METERS
+            ? Math.round(rowRadius)
+            : resolvedGlobal.radiusMeters;
+
+    const cleanLabel =
+        (typeof row.geofence_label === 'string' && row.geofence_label.trim()) ||
+        (typeof row.location === 'string' && row.location.trim()) ||
+        (typeof row.venue === 'string' && row.venue.trim()) ||
+        '';
+
+    if (!resolvedGlobal.enabled) {
+        const venueName = mode === 'wmsu_main' ? resolvedGlobal.campusName : (cleanLabel || resolvedGlobal.campusName);
+        return {
+            enabled: false,
+            mode,
+            campusName: venueName,
+            venueName,
+            lat: null,
+            lng: null,
+            radiusMeters,
+        };
+    }
+
+    if (mode === 'disabled') {
+        const venueName = cleanLabel || 'Online / Unrestricted';
+        return {
+            enabled: false,
+            mode: 'disabled',
+            campusName: venueName,
+            venueName,
+            lat: null,
+            lng: null,
+            radiusMeters,
+        };
+    }
+
+    if (mode === 'current_location' || mode === 'custom_pin') {
+        const lat = parseStrictCoordinate(row.geofence_lat, -90, 90);
+        const lng = parseStrictCoordinate(row.geofence_lng, -180, 180);
+        if (lat !== null && lng !== null) {
+            const venueName = cleanLabel || 'Event Venue';
+            return {
+                enabled: true,
+                mode,
+                campusName: venueName,
+                venueName,
+                lat,
+                lng,
+                radiusMeters,
+            };
+        }
+    }
+
+    return {
+        enabled: true,
+        mode: 'wmsu_main',
+        campusName: resolvedGlobal.campusName,
+        venueName: resolvedGlobal.campusName,
+        lat: resolvedGlobal.lat,
+        lng: resolvedGlobal.lng,
+        radiusMeters,
     };
 }
 
@@ -367,10 +523,13 @@ function mapMyEventRowWithAttendance(row, now = new Date()) {
 
 module.exports = {
     DEFAULT_CAMPUS_GEOFENCE,
+    EVENT_GEOFENCE_MODES,
     ensureAttendanceSchema,
     getCampusGeofenceConfig,
     calculateDistanceMeters,
     evaluateCampusGeofence,
+    validateEventGeofenceInput,
+    resolveEventGeofenceConfig,
     evaluateAttendanceSession,
     validateAttendanceSchedule,
     generateStaticQrToken,

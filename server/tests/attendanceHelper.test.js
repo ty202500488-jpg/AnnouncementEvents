@@ -6,6 +6,8 @@ const {
     getCampusGeofenceConfig,
     calculateDistanceMeters,
     evaluateCampusGeofence,
+    validateEventGeofenceInput,
+    resolveEventGeofenceConfig,
     evaluateAttendanceSession,
     validateAttendanceSchedule,
     generateStaticQrToken,
@@ -20,7 +22,7 @@ test('getCampusGeofenceConfig returns WMSU defaults and respects env overrides',
         campusName: 'WMSU Main Campus',
         lat: 6.9135,
         lng: 122.0615,
-        radiusMeters: 450,
+        radiusMeters: 1000,
     });
 
     const overridden = getCampusGeofenceConfig({
@@ -59,13 +61,13 @@ test('evaluateCampusGeofence allows inside, blocks outside/invalid, and respects
     assert.equal(inside.allowed, true);
     assert.equal(inside.reason, 'INSIDE');
     assert.equal(inside.distanceMeters, 116);
-    assert.equal(inside.radiusMeters, 450);
+    assert.equal(inside.radiusMeters, 1000);
     assert.equal(inside.campusName, 'WMSU Main Campus');
 
     const outside = evaluateCampusGeofence({ latitude: 6.9300, longitude: 122.0800 }, config);
     assert.equal(outside.allowed, false);
     assert.equal(outside.reason, 'OUTSIDE');
-    assert.ok(outside.distanceMeters > 450);
+    assert.ok(outside.distanceMeters > 1000);
 
     const invalidCases = [
         { latitude: null, longitude: 122.0615 },
@@ -252,4 +254,86 @@ test('ensureAttendanceSchema executes idempotent migration SQL and caches promis
     assert.match(queries[0], /ADD COLUMN IF NOT EXISTS scheduled_close_time TIMESTAMPTZ/i);
     assert.match(queries[0], /ADD COLUMN IF NOT EXISTS closed_manually_at TIMESTAMPTZ/i);
     assert.match(queries[0], /CREATE UNIQUE INDEX IF NOT EXISTS idx_event_attendance_sessions_qr_token/i);
+    assert.match(queries[0], /ALTER TABLE event_details/i);
+    assert.match(queries[0], /ADD COLUMN IF NOT EXISTS geofence_mode VARCHAR\(32\)/i);
+    assert.match(queries[0], /ADD COLUMN IF NOT EXISTS geofence_lat DOUBLE PRECISION/i);
+    assert.match(queries[0], /ADD COLUMN IF NOT EXISTS geofence_lng DOUBLE PRECISION/i);
+    assert.match(queries[0], /ADD COLUMN IF NOT EXISTS geofence_radius_meters INTEGER/i);
+    assert.match(queries[0], /ADD COLUMN IF NOT EXISTS geofence_label VARCHAR\(255\)/i);
+});
+
+test('validateEventGeofenceInput validates all 4 modes and rejects missing or out-of-range coordinates', () => {
+    const defaults = validateEventGeofenceInput({});
+    assert.equal(defaults.valid, true);
+    assert.deepEqual(defaults.value, {
+        geofence_mode: 'wmsu_main',
+        geofence_lat: null,
+        geofence_lng: null,
+        geofence_radius_meters: null,
+        geofence_label: null,
+    });
+
+    const disabled = validateEventGeofenceInput({ geofence_mode: 'disabled', geofence_label: 'Online Zoom' });
+    assert.equal(disabled.valid, true);
+    assert.equal(disabled.value.geofence_mode, 'disabled');
+    assert.equal(disabled.value.geofence_lat, null);
+
+    const custom = validateEventGeofenceInput({
+        geofence_mode: 'custom_pin',
+        geofence_lat: 6.9214,
+        geofence_lng: 122.079,
+        geofence_label: 'KCC Mall de Zamboanga',
+    });
+    assert.equal(custom.valid, true);
+    assert.deepEqual(custom.value, {
+        geofence_mode: 'custom_pin',
+        geofence_lat: 6.9214,
+        geofence_lng: 122.079,
+        geofence_radius_meters: null,
+        geofence_label: 'KCC Mall de Zamboanga',
+    });
+
+    assert.equal(validateEventGeofenceInput({ geofence_mode: 'custom_pin', geofence_lat: null, geofence_lng: 122.07 }).valid, false);
+    assert.equal(validateEventGeofenceInput({ geofence_mode: 'current_location', geofence_lat: 95, geofence_lng: 122.07 }).valid, false);
+    assert.equal(validateEventGeofenceInput({ geofence_mode: 'current_location', geofence_lat: '', geofence_lng: '' }).valid, false);
+    assert.equal(validateEventGeofenceInput({ geofence_mode: 'invalid_mode' }).valid, false);
+    assert.equal(validateEventGeofenceInput({ geofence_mode: 'wmsu_main', geofence_radius_meters: 0 }).valid, false);
+    assert.equal(validateEventGeofenceInput({ geofence_mode: 'wmsu_main', geofence_radius_meters: 90000 }).valid, false);
+});
+
+test('resolveEventGeofenceConfig resolves wmsu_main, custom_pin, current_location, disabled, nullable radius, and global kill-switch', () => {
+    const globalCfg = getCampusGeofenceConfig({ CAMPUS_GEOFENCE_RADIUS_METERS: '1200' });
+
+    const legacy = resolveEventGeofenceConfig({ location: 'CCS Gym' }, globalCfg);
+    assert.equal(legacy.enabled, true);
+    assert.equal(legacy.mode, 'wmsu_main');
+    assert.equal(legacy.lat, 6.9135);
+    assert.equal(legacy.lng, 122.0615);
+    assert.equal(legacy.radiusMeters, 1200);
+
+    const custom = resolveEventGeofenceConfig({
+        location: 'KCC Mall',
+        geofence_mode: 'custom_pin',
+        geofence_lat: 6.9214,
+        geofence_lng: 122.079,
+        geofence_radius_meters: null,
+        geofence_label: 'KCC Mall de Zamboanga',
+    }, globalCfg);
+    assert.equal(custom.enabled, true);
+    assert.equal(custom.mode, 'custom_pin');
+    assert.equal(custom.lat, 6.9214);
+    assert.equal(custom.lng, 122.079);
+    assert.equal(custom.campusName, 'KCC Mall de Zamboanga');
+    assert.equal(custom.venueName, 'KCC Mall de Zamboanga');
+    assert.equal(custom.radiusMeters, 1200);
+
+    const disabledEvent = resolveEventGeofenceConfig({ geofence_mode: 'disabled', location: 'Zoom' }, globalCfg);
+    assert.equal(disabledEvent.enabled, false);
+    assert.equal(disabledEvent.mode, 'disabled');
+
+    const globalOff = resolveEventGeofenceConfig(
+        { geofence_mode: 'custom_pin', geofence_lat: 6.9214, geofence_lng: 122.079 },
+        getCampusGeofenceConfig({ CAMPUS_GEOFENCE_ENABLED: 'false' })
+    );
+    assert.equal(globalOff.enabled, false);
 });
