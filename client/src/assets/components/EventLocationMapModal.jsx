@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { ArrowLeft, LocateFixed, MapPin, Navigation, Search, X } from 'lucide-react';
@@ -100,6 +101,12 @@ export default function EventLocationMapModal({
       setPinCoords({ lat: roundedLat, lng: roundedLng });
       if (nextLabel) {
         setPinLabel(nextLabel);
+      } else {
+        setPinLabel((prev) =>
+          !prev || prev === DEFAULT_CAMPUS_GEOFENCE.campusName
+            ? initialLabel || 'Custom Event Location'
+            : prev
+        );
       }
     };
 
@@ -110,11 +117,11 @@ export default function EventLocationMapModal({
 
     marker.on('dragend', (e) => {
       const pos = e.target.getLatLng();
-      updatePin(pos.lat, pos.lng, initialLabel || 'Custom Event Location');
+      updatePin(pos.lat, pos.lng);
     });
 
     map.on('click', (e) => {
-      updatePin(e.latlng.lat, e.latlng.lng, initialLabel || 'Custom Event Location');
+      updatePin(e.latlng.lat, e.latlng.lng);
       setSearchResults([]);
     });
 
@@ -150,7 +157,10 @@ export default function EventLocationMapModal({
   };
 
   const handleSearch = async (e) => {
-    e.preventDefault();
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     const q = searchQuery.trim();
     if (!q) return;
     setSearching(true);
@@ -191,7 +201,7 @@ export default function EventLocationMapModal({
         const lat = pos.coords.latitude;
         const lng = pos.coords.longitude;
         setUserCoords({ lat, lng });
-        moveMapPin(lat, lng, initialLabel || 'Current Location');
+        moveMapPin(lat, lng, initialLabel && initialLabel !== DEFAULT_CAMPUS_GEOFENCE.campusName ? initialLabel : 'Current Location');
         setLocating(false);
       },
       (err) => {
@@ -216,7 +226,7 @@ export default function EventLocationMapModal({
     ? calculateClientDistanceMeters(userCoords.lat, userCoords.lng, pinCoords.lat, pinCoords.lng)
     : null;
 
-  return (
+  const modalContent = (
     <div
       className="elm-backdrop"
       role="dialog"
@@ -241,23 +251,31 @@ export default function EventLocationMapModal({
             </button>
 
             <div className="elm-search-wrap">
-              <form className="elm-search-form" onSubmit={handleSearch}>
+              <div className="elm-search-form" role="search">
                 <input
                   type="text"
                   className="elm-search-input"
                   placeholder="Search venue or landmark..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      handleSearch();
+                    }
+                  }}
                 />
                 <button
-                  type="submit"
+                  type="button"
                   className="elm-search-btn"
                   disabled={searching}
+                  onClick={handleSearch}
                   aria-label="Search place"
                 >
                   <Search size={14} />
                 </button>
-              </form>
+              </div>
 
               {searchResults.length > 0 && (
                 <div className="elm-search-results">
@@ -359,4 +377,6 @@ export default function EventLocationMapModal({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 }

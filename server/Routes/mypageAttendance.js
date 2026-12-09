@@ -401,12 +401,18 @@ router.patch('/events/:eventId/geofence', requireStaffOrAdmin, authorizeStaffFor
             return res.status(404).json({ message: 'Event not found.' });
         }
         const resolved = resolveEventGeofenceConfig(rows[0], getCampusGeofenceConfig());
-        await logAudit(req.user.id, 'UPDATE_EVENT_GEOFENCE', 'event', eventId, {
-            geofence_mode,
-            geofence_lat,
-            geofence_lng,
-            geofence_radius_meters,
-            geofence_label
+        await logAudit(req, {
+            action: 'UPDATE_EVENT_GEOFENCE',
+            module: 'attendance',
+            targetType: 'event',
+            targetId: eventId,
+            details: {
+                geofence_mode,
+                geofence_lat,
+                geofence_lng,
+                geofence_radius_meters,
+                geofence_label
+            }
         });
         return res.json({
             message: 'Attendance location updated.',
@@ -755,7 +761,7 @@ async function processQrCheckIn(
             return {
                 httpStatus: 400,
                 body: {
-                    message: 'Location access is required to record attendance.',
+                    message: `Location access is required to record attendance for ${geo.campusName}.`,
                     code: 'LOCATION_REQUIRED',
                     venueName: geo.campusName
                 }

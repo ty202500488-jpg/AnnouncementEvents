@@ -232,7 +232,7 @@ test('2. processQrCheckIn returns 400 LOCATION_REQUIRED when coordinates are mis
         });
         assert.equal(res.httpStatus, 400);
         assert.equal(res.body.code, 'LOCATION_REQUIRED');
-        assert.equal(res.body.message, 'Location access is required to record attendance.');
+        assert.equal(res.body.message, 'Location access is required to record attendance for WMSU Main Campus.');
     }
 });
 
@@ -470,6 +470,19 @@ test('7. processQrCheckIn enforces per-event custom_pin and disabled geofence mo
     });
     assert.equal(insideCustom.httpStatus, 200);
     assert.equal(insideCustom.body.status, 'PRESENT');
+
+    // Missing GPS for custom_pin event -> 400 LOCATION_REQUIRED naming the venue
+    const missingCoordsCustom = await processQrCheckIn(mockDb, {
+        userId: 31,
+        token: CUSTOM_TOKEN,
+        latitude: null,
+        longitude: null,
+        geofenceConfig: WMSU_CONFIG,
+    });
+    assert.equal(missingCoordsCustom.httpStatus, 400);
+    assert.equal(missingCoordsCustom.body.code, 'LOCATION_REQUIRED');
+    assert.equal(missingCoordsCustom.body.venueName, 'KCC Mall de Zamboanga');
+    assert.match(missingCoordsCustom.body.message, /KCC Mall de Zamboanga/i);
 
     // Per-event disabled geofence -> 200 PRESENT even with null coords and enabled global config
     const disabledEvent = await processQrCheckIn(mockDb, {

@@ -181,12 +181,19 @@ export default function QRCheckInScanner({
       }
 
       if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        if (response.status === 404 || response.status === 400) {
+          setLocationState('verified');
+          setStatus('error');
+          setMessage(errData.message || 'Invalid or expired QR code.');
+          return false;
+        }
         setLocationDetail({
           geofenceEnabled: true,
-          campusName: 'WMSU Main Campus',
+          campusName: eventTitle || 'Event Venue',
           distanceMeters: null,
           radiusMeters: null,
-          errorMessage: 'Unable to verify campus geofence settings. Tap Retry Location Check or ask event staff for manual check-in.',
+          errorMessage: 'Unable to verify attendance location settings. Tap Retry Location Check or ask event staff for manual check-in.',
         });
         setLocationState('blocked_error');
         return false;
@@ -275,7 +282,7 @@ export default function QRCheckInScanner({
       setLocationState('blocked_error');
       return false;
     }
-  }, [expectedEventId, isGenericScanMode, navigate, stopCamera, token]);
+  }, [eventTitle, expectedEventId, isGenericScanMode, navigate, stopCamera, token]);
 
   const submitTokenCheckIn = useCallback(async (rawToken) => {
     const cleanToken = extractAttendanceToken(rawToken);
@@ -645,7 +652,7 @@ export default function QRCheckInScanner({
               <i className="fa-solid fa-location-dot"></i>
             </div>
             <h3 style={{ margin: '0 0 0.4rem 0', fontSize: '1.15rem', color: '#0f172a' }}>
-              Outside Campus Area
+              Outside Attendance Area
             </h3>
             <p style={{ margin: '0 0 0.5rem 0', color: '#475569', fontSize: '0.875rem', lineHeight: 1.5 }}>
               You appear to be{' '}
@@ -659,7 +666,7 @@ export default function QRCheckInScanner({
               .
             </p>
             <p style={{ margin: '0 0 1.25rem 0', color: '#64748b', fontSize: '0.8125rem', lineHeight: 1.45 }}>
-              QR check-in is only available on campus. Move within campus grounds and retry, or ask event staff for manual attendance check-in.
+              QR check-in requires being within the allowed radius of {locationDetail.campusName}. Move closer and retry, or ask event staff for manual attendance check-in.
             </p>
             <div style={{ display: 'flex', justifyContent: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
               <button
@@ -724,6 +731,11 @@ export default function QRCheckInScanner({
             <h3 style={{ margin: '0 0 0.4rem 0', fontSize: '1.15rem', color: '#0f172a' }}>
               Location Required
             </h3>
+            {locationDetail.campusName && (
+              <p style={{ margin: '0 0 0.35rem 0', color: '#7B0D1E', fontSize: '0.82rem', fontWeight: 700 }}>
+                {locationDetail.campusName}
+              </p>
+            )}
             <p style={{ margin: '0 0 1.25rem 0', color: '#475569', fontSize: '0.875rem', lineHeight: 1.5 }}>
               {locationDetail.errorMessage ||
                 'Enable Location Services for this browser and tap Retry Location Check, or ask event staff to manually record your attendance.'}

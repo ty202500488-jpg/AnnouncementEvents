@@ -150,7 +150,7 @@ export default function EventGeofenceField({
         isOpen={mapOpen}
         initialLat={normalized.geofence_lat ?? DEFAULT_CAMPUS_GEOFENCE.lat}
         initialLng={normalized.geofence_lng ?? DEFAULT_CAMPUS_GEOFENCE.lng}
-        initialLabel={normalized.geofence_label || venueName?.trim() || DEFAULT_CAMPUS_GEOFENCE.campusName}
+        initialLabel={normalized.geofence_label || venueName?.trim() || ''}
         radiusMeters={normalized.geofence_radius_meters || DEFAULT_CAMPUS_GEOFENCE.radiusMeters}
         onClose={() => setMapOpen(false)}
         onConfirm={({ lat, lng, label }) => {

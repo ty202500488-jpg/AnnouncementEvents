@@ -5,6 +5,8 @@ import AdminAccountActions from '../../assets/components/AdminAccountActions';
 import AdminPostCard, { resolveAdminMediaUrl } from '../../assets/components/AdminPostCard';
 import EventRegistrationsManagerModal from '../../assets/components/EventRegistrationsManagerModal';
 import ConfirmationModal from '../../assets/components/ConfirmationModal';
+import EventGeofenceField from '../../assets/components/EventGeofenceField';
+import { normalizeEventGeofenceValue } from '../../utils/attendanceUtils';
 import UniversityWideSpotlight from '../../assets/components/UniversityWideSpotlight';
 import SpotlightExpirationPicker from '../../assets/components/SpotlightExpirationPicker';
 import {
@@ -364,7 +366,8 @@ const ContentFeed = () => {
       venue: item.venue || '',
       organizer: item.organizer || '',
       reg_deadline: toLocalDateTimeInput(item.reg_deadline),
-      capacity: item.capacity || ''
+      capacity: item.capacity || '',
+      ...normalizeEventGeofenceValue(item)
     });
     setActiveModal('edit');
   };
@@ -390,13 +393,26 @@ const ContentFeed = () => {
       venue: '',
       organizer: '',
       reg_deadline: '',
-      capacity: ''
+      capacity: '',
+      ...normalizeEventGeofenceValue(null)
     });
   };
 
   // Handle Submission for Create / Edit
   const handleSubmitForm = async (e) => {
     e.preventDefault();
+
+    const isSubmittingEvent =
+      activeModal === 'create_event' ||
+      (activeModal === 'edit' && String(selectedItem?.type || '').toLowerCase() === 'event');
+    if (
+      isSubmittingEvent &&
+      (formData.geofence_mode === 'current_location' || formData.geofence_mode === 'custom_pin') &&
+      (formData.geofence_lat === null || formData.geofence_lat === undefined || formData.geofence_lng === null || formData.geofence_lng === undefined)
+    ) {
+      setModalError('Please capture your current GPS location or drop a pin on the map before saving.');
+      return;
+    }
 
     const isCreateMode = activeModal === 'create_announcement' || activeModal === 'create_event';
     const isEditingSpotlight = Boolean(activeModal === 'edit' && selectedItem?.is_university_wide);
@@ -1272,6 +1288,15 @@ const ContentFeed = () => {
                         <div>
                           <label htmlFor="event-deadline" style={{ fontSize: '10px', fontWeight: 700, color: '#881337', display: 'block', marginBottom: '2px' }}>REG. DEADLINE</label>
                           <input id="event-deadline" type="datetime-local" name="reg_deadline" value={formData.reg_deadline} onChange={handleInputChange} style={{ width: '100%', padding: '0.4rem 0.5rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', fontSize: '0.75rem', backgroundColor: '#ffffff', color: '#0f172a', boxSizing: 'border-box' }} />
+                        </div>
+                        <div style={{ gridColumn: '1 / -1' }}>
+                          <label style={{ fontSize: '10px', fontWeight: 700, color: '#881337', display: 'block', marginBottom: '4px' }}>ATTENDANCE LOCATION CHECK</label>
+                          <EventGeofenceField
+                            value={formData}
+                            venueName={formData.venue}
+                            onChange={(nextGeo) => setFormData((prev) => ({ ...prev, ...nextGeo }))}
+                            disabled={submitting}
+                          />
                         </div>
                       </div>
                     )}
