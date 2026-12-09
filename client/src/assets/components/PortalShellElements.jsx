@@ -373,6 +373,7 @@ export function PortalSidebarBrand({ homeHref = '/', ariaLabel = 'CRIMSON Home',
  */
 export function PortalNavbar({
   homeHref = '/',
+  hideSearch = false,
   homeAriaLabel = 'CRIMSON Home',
   isMobileMenuOpen,
   onToggleMobileMenu,
