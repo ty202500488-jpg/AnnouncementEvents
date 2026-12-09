@@ -63,6 +63,7 @@ export default function QRCheckInScanner({
   const token = isModal ? undefined : params?.token;
   const navigate = useNavigate();
   const isScanMode = isModal || !token || token === 'scan';
+  const isGenericScanMode = isScanMode && !expectedEventId;
   const dashboardPath = role === 'staff' ? '/staff/dashboard' : '/student/dashboard';
   const scanPath = role === 'staff' ? '/staff/attendance/check-in/scan' : '/student/attendance/check-in/scan';
 
@@ -86,6 +87,7 @@ export default function QRCheckInScanner({
   const coordsRef = useRef(null);
   const geofenceEnabledRef = useRef(true);
   const geofenceConfigRef = useRef(null);
+  const gpsDeniedRef = useRef(false);
   const locationCheckIdRef = useRef(0);
   const autoSubmittedTokenRef = useRef(null);
   const autoStartedCameraRef = useRef(false);
@@ -125,8 +127,46 @@ export default function QRCheckInScanner({
     setLocationState('checking');
     setLocationDetail((prev) => ({ ...prev, errorMessage: '' }));
 
+    // Generic header scanner does not know which event is being scanned yet:
+    // never block camera startup at WMSU — capture GPS best-effort in background and let server enforce per-event geofence on scan.
+    if (isGenericScanMode) {
+      geofenceConfigRef.current = null;
+      geofenceEnabledRef.current = false;
+      gpsDeniedRef.current = false;
+      setLocationDetail({
+        geofenceEnabled: false,
+        campusName: 'Event Venue (verified on scan)',
+        distanceMeters: null,
+        radiusMeters: null,
+        errorMessage: '',
+      });
+      setLocationState('verified');
+
+      if (navigator.geolocation) {
+        getCurrentPositionAsync(forceFresh)
+          .then((pos) => {
+            if (checkId !== locationCheckIdRef.current || !isMountedRef.current) return;
+            coordsRef.current = {
+              latitude: pos.coords.latitude,
+              longitude: pos.coords.longitude,
+              checkedAt: Date.now(),
+            };
+          })
+          .catch(() => {
+            if (checkId !== locationCheckIdRef.current || !isMountedRef.current) return;
+            gpsDeniedRef.current = true;
+          });
+      }
+      return true;
+    }
+
     try {
-      const response = await fetch('/api/mypage/attendance/geofence-config', {
+      const configUrl = expectedEventId
+        ? `/api/mypage/attendance/geofence-config?eventId=${encodeURIComponent(expectedEventId)}`
+        : token && token !== 'scan'
+          ? `/api/mypage/attendance/geofence-config?token=${encodeURIComponent(token)}`
+          : '/api/mypage/attendance/geofence-config';
+      const response = await fetch(configUrl, {
         method: 'GET',
         headers: {
           Authorization: `Bearer ${authToken}`,
@@ -235,7 +275,7 @@ export default function QRCheckInScanner({
       setLocationState('blocked_error');
       return false;
     }
-  }, [navigate, stopCamera]);
+  }, [expectedEventId, isGenericScanMode, navigate, stopCamera, token]);
 
   const submitTokenCheckIn = useCallback(async (rawToken) => {
     const cleanToken = extractAttendanceToken(rawToken);
@@ -260,7 +300,26 @@ export default function QRCheckInScanner({
     setMessage('Verifying attendance token...');
 
     try {
-      if (
+      if (isGenericScanMode) {
+        if (
+          (!coordsRef.current || Date.now() - coordsRef.current.checkedAt > 60000) &&
+          !gpsDeniedRef.current &&
+          navigator.geolocation
+        ) {
+          try {
+            const pos = await getCurrentPositionAsync(false);
+            coordsRef.current = {
+              latitude: pos.coords.latitude,
+              longitude: pos.coords.longitude,
+              checkedAt: Date.now(),
+            };
+          } catch {
+            // Non-fatal in generic mode: online/disabled events still succeed without GPS;
+            // geofenced events will return 400 LOCATION_REQUIRED from the server.
+            gpsDeniedRef.current = true;
+          }
+        }
+      } else if (
         geofenceEnabledRef.current &&
         (!coordsRef.current || Date.now() - coordsRef.current.checkedAt > 60000)
       ) {
@@ -340,6 +399,29 @@ export default function QRCheckInScanner({
         setStatus('success');
         setMessage(data.message || 'Attendance recorded successfully!');
         onCheckInSuccess?.(data);
+      } else if (data?.code === 'OUTSIDE_GEOFENCE') {
+        setLocationDetail({
+          geofenceEnabled: true,
+          campusName: data.venueName || geofenceConfigRef.current?.campusName || 'Event Venue',
+          distanceMeters: typeof data.distanceMeters === 'number' ? data.distanceMeters : null,
+          radiusMeters: typeof data.radiusMeters === 'number' ? data.radiusMeters : null,
+          errorMessage: data.message || '',
+        });
+        setLocationState('blocked_outside');
+        setStatus(isScanMode ? 'scanner' : 'error');
+        setMessage(data.message || 'You are outside the event attendance radius.');
+      } else if (data?.code === 'LOCATION_REQUIRED') {
+        setLocationDetail({
+          geofenceEnabled: true,
+          campusName: data.venueName || geofenceConfigRef.current?.campusName || 'Event Venue',
+          distanceMeters: null,
+          radiusMeters: geofenceConfigRef.current?.radiusMeters ?? null,
+          errorMessage:
+            data.message || 'Location access is required for this event. Enable GPS and tap Retry Location Check.',
+        });
+        setLocationState('blocked_error');
+        setStatus(isScanMode ? 'scanner' : 'error');
+        setMessage(data.message || 'Location access is required to record attendance.');
       } else {
         setStatus('error');
         setMessage(data.message || 'Failed to record attendance.');
@@ -351,7 +433,7 @@ export default function QRCheckInScanner({
     } finally {
       submittingRef.current = false;
     }
-  }, [expectedEventId, isScanMode, navigate, onCheckInSuccess, stopCamera]);
+  }, [expectedEventId, isGenericScanMode, isScanMode, navigate, onCheckInSuccess, stopCamera]);
 
   const startCamera = useCallback(async () => {
     const requestId = ++cameraRequestIdRef.current;
