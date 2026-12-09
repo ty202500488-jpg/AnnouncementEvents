@@ -802,11 +802,25 @@ export default function MyPageAttendance() {
                       setSelectedEventId(e.target.value);
                     }}
                   >
-                    {events.map((evt) => (
-                      <option key={evt.id} value={evt.id}>
-                        {evt.title} ({new Date(evt.event_date).toLocaleDateString()})
-                      </option>
-                    ))}
+                    {events.map((evt) => {
+                      const parsedDate = evt.event_date ? new Date(evt.event_date) : null;
+                      const formattedDate =
+                        parsedDate && !Number.isNaN(parsedDate.getTime())
+                          ? parsedDate.toLocaleDateString('en-US', {
+                              month: 'short',
+                              day: 'numeric',
+                              year: 'numeric',
+                            })
+                          : '';
+                      const label = formattedDate
+                        ? `${evt.title || 'Untitled Event'} — ${formattedDate}`
+                        : (evt.title || 'Untitled Event');
+                      return (
+                        <option key={evt.id} value={evt.id}>
+                          {label}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
 

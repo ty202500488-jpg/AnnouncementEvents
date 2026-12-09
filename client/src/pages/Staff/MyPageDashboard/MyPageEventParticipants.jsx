@@ -170,7 +170,7 @@ export default function MyPageEventParticipants({
           mergedMap.set(String(evt.id), {
             id: String(evt.id),
             title: evt.title,
-            event_date: evt.event_date || null,
+            event_date: evt.event_date || evt.date || null,
             registration_count: Number(evt.registration_count) || 0,
           });
         }
@@ -922,15 +922,26 @@ export default function MyPageEventParticipants({
               >
                 {events.length === 0 && <option value="">No events available</option>}
                 {events.map((evt) => {
-                  const datePart = evt.event_date
-                    ? ` · ${new Date(evt.event_date).toLocaleDateString()}`
-                    : '';
-                  const countPart = ` (${evt.registration_count} reg.)`;
+                  const parsedDate = evt.event_date ? new Date(evt.event_date) : null;
+                  const formattedDate =
+                    parsedDate && !Number.isNaN(parsedDate.getTime())
+                      ? parsedDate.toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })
+                      : '';
+                  const regCount = Number(evt.registration_count) || 0;
+                  const label = [
+                    evt.title || 'Untitled Event',
+                    formattedDate ? `— ${formattedDate}` : '',
+                    `(${regCount} Registered)`,
+                  ]
+                    .filter(Boolean)
+                    .join(' ');
                   return (
                     <option key={evt.id} value={evt.id}>
-                      {evt.title}
-                      {datePart}
-                      {countPart}
+                      {label}
                     </option>
                   );
                 })}
@@ -939,12 +950,10 @@ export default function MyPageEventParticipants({
 
             {eventData && (
               <div className="att-window-actions">
-                <span className={`status-badge ${effectiveStatus.toLowerCase()}`}>
-                  {effectiveStatus === 'ACTIVE' && (
-                    <span className="att-live-dot" aria-hidden="true" />
-                  )}
-                  <span>Status: {effectiveStatus}</span>
-                </span>
+                <div className="ov-scope-pill">
+                  <i className="fa-solid fa-shield-halved" aria-hidden="true"></i>
+                  <span>Window: {effectiveStatus}</span>
+                </div>
 
                 {effectiveStatus !== 'ACTIVE' ? (
                   <button
@@ -1072,19 +1081,6 @@ export default function MyPageEventParticipants({
               <span>Attendance</span>
               <span className="att-view-tab-count">{attRecords.length.toLocaleString()}</span>
             </button>
-          </div>
-
-          <div className="ov-section-connector" aria-hidden="true">
-            <span className="ov-connector-dot" />
-            <span className="ov-connector-line" />
-            <span className="ov-connector-pill" />
-            <span className="ov-connector-line" />
-            <span className="ov-connector-dot" />
-          </div>
-
-          <div className="ov-scope-pill">
-            <i className="fa-solid fa-shield-halved" aria-hidden="true"></i>
-            <span>Window: {effectiveStatus}</span>
           </div>
         </div>
 

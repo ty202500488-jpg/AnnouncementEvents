@@ -15,10 +15,10 @@ async function fetchActiveSchoolYearLabel(force = false) {
     .then((res) => (res.ok ? res.json() : null))
     .then((data) => {
       const ay = data?.academicYear;
-      if (ay?.label) {
-        cachedSchoolYearLabel = ay.label;
-      } else if (ay?.start_year && ay?.end_year) {
-        cachedSchoolYearLabel = `S.Y. ${ay.start_year}-${ay.end_year}`;
+      if (ay?.start_year && ay?.end_year) {
+        cachedSchoolYearLabel = `SY ${ay.start_year}–${ay.end_year}`;
+      } else if (ay?.label) {
+        cachedSchoolYearLabel = ay.label.replace(/^S\.Y\./i, 'SY').replace(/-/g, '–');
       }
       return cachedSchoolYearLabel;
     })

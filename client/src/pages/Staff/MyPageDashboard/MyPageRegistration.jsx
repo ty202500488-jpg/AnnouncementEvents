@@ -377,9 +377,31 @@ export default function MyPageRegistration({ onSwitchToStaffDashboard }) {
                 }}
               >
                 {events.length === 0 && <option value="">No events available</option>}
-                {events.map(evt => (
-                  <option key={evt.id} value={evt.id}>{evt.title} ({evt.registration_count})</option>
-                ))}
+                {events.map((evt) => {
+                  const rawDate = evt.event_date || evt.date;
+                  const parsedDate = rawDate ? new Date(rawDate) : null;
+                  const formattedDate =
+                    parsedDate && !Number.isNaN(parsedDate.getTime())
+                      ? parsedDate.toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })
+                      : '';
+                  const regCount = Number(evt.registration_count) || 0;
+                  const label = [
+                    evt.title || 'Untitled Event',
+                    formattedDate ? `— ${formattedDate}` : '',
+                    `(${regCount} Registered)`,
+                  ]
+                    .filter(Boolean)
+                    .join(' ');
+                  return (
+                    <option key={evt.id} value={evt.id}>
+                      {label}
+                    </option>
+                  );
+                })}
               </select>
             </div>
 

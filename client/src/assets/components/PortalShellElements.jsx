@@ -10,6 +10,7 @@ import { formatPostTimestamp } from '../../utils/dateUtils';
 import { formatNotificationDisplay, getNotificationBadgeMeta, dispatchNotificationsUpdated } from '../../utils/notificationUtils';
 import { getAttendanceButtonState } from '../../utils/attendanceUtils';
 import { useActiveSchoolYear } from '../../utils/useActiveSchoolYear';
+import { useSystemConfig } from '../../context/SystemConfigContext';
 
 const MAX_COLLAPSED_DEPTS = 5;
 
@@ -335,7 +336,10 @@ export function DepartmentPagesSidebarList({
  */
 export function PortalSidebarBrand({ homeHref = '/', ariaLabel = 'CRIMSON Home', onNavigate }) {
   const navigate = useNavigate();
-  const schoolYearLabel = useActiveSchoolYear();
+  const { config } = useSystemConfig();
+  const fallbackSy = useActiveSchoolYear();
+  const activeSy = config?.active_academic_year;
+  const schoolYearLabel = activeSy?.start_year && activeSy?.end_year ? `SY ${activeSy.start_year}–${activeSy.end_year}` : fallbackSy;
   return (
     <div className="fb-sidebar-brand">
       <a
@@ -354,7 +358,7 @@ export function PortalSidebarBrand({ homeHref = '/', ariaLabel = 'CRIMSON Home',
           className="fb-brand-img"
           style={{ height: '48px', width: '48px', objectFit: 'contain', borderRadius: '50%' }}
         />
-        <span className="fb-brand-text">
+        <span className="fb-brand-text-group">
           <span
             className="fb-brand-wordmark"
             style={{ fontFamily: "'Unbounded', sans-serif", fontWeight: 800, letterSpacing: '0.05em' }}
@@ -454,7 +458,10 @@ export function PortalNavbar({
     return () => document.removeEventListener('mousedown', handleOutside);
   }, [showNotifMenu]);
 
-  const schoolYearLabel = useActiveSchoolYear();
+  const { config } = useSystemConfig();
+  const fallbackSy = useActiveSchoolYear();
+  const activeSy = config?.active_academic_year;
+  const schoolYearLabel = activeSy?.start_year && activeSy?.end_year ? `SY ${activeSy.start_year}–${activeSy.end_year}` : fallbackSy;
 
   useEffect(() => {
     if (!showQrModal) return undefined;
@@ -495,7 +502,7 @@ export function PortalNavbar({
               className="fb-brand-img"
               style={{ height: '48px', width: '48px', objectFit: 'contain', borderRadius: '50%' }}
             />
-            <span className="fb-brand-text">
+            <span className="fb-brand-text-group">
               <span
                 className="fb-brand-wordmark"
                 style={{ fontFamily: "'Unbounded', sans-serif", fontWeight: 800, letterSpacing: '0.05em' }}
