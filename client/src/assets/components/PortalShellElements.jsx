@@ -942,6 +942,15 @@ export function PortalNavbar({
               title={profileTitle ? `${profileTitle}${profileSubtitle ? ` · ${profileSubtitle}` : ''}` : 'Account menu'}
             >
               <span className="fb-avatar-badge" aria-hidden="true">{profileInitials}</span>
+              {profileTitle && (
+                <span className="fb-profile-text profile-details-text">
+                  <span className="fb-profile-name">{profileTitle}</span>
+                  {profileSubtitle && (
+                    <span className="fb-profile-subtitle">{profileSubtitle}</span>
+                  )}
+                </span>
+              )}
+              <i className="fa-solid fa-chevron-down fb-profile-caret" aria-hidden="true"></i>
             </button>
 
             {showProfileDropdown && (

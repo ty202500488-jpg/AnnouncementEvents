@@ -285,7 +285,6 @@ export default function MyPageActivities({ onSwitchToStaffDashboard }) {
             aria-label={`View details for ${item.title}`}
           >
             <i className="fa-regular fa-eye" aria-hidden="true"></i>
-            <span>View Details</span>
           </button>
         </div>
       </div>
@@ -581,11 +580,12 @@ export default function MyPageActivities({ onSwitchToStaffDashboard }) {
                           <td style={{ textAlign: 'right' }}>
                             <button
                               type="button"
-                              className="ov-btn ov-btn-secondary ov-btn-sm"
+                              className="ov-btn ov-btn-secondary ov-btn-sm mpa-detail-btn"
                               onClick={() => setSelectedPost(item)}
+                              title="View post details"
+                              aria-label={`View details for ${item.title}`}
                             >
                               <i className="fa-solid fa-eye" aria-hidden="true"></i>
-                              <span>View Details</span>
                             </button>
                           </td>
                         </tr>
