@@ -54,7 +54,7 @@ const UserManagement = () => {
 
   // Form States
   const [reviewReason, setReviewReason] = useState('');
-  const [grantFormData, setGrantFormData] = useState({ userId: '', pageId: '', roleScope: 'page_editor' });
+  const [grantFormData, setGrantFormData] = useState({ userId: '', pageId: '', roleScope: 'page_manager' });
   const [editFormData, setEditFormData] = useState({ firstName: '', lastName: '', studentId: '', college: '', program: '' });
   const [createFormData, setCreateFormData] = useState({
     firstName: '',
@@ -294,7 +294,7 @@ const UserManagement = () => {
       if (response.ok) {
         setFeedback({ type: 'success', message: data.message || 'Staff access successfully granted.' });
         setActiveModal(null);
-        setGrantFormData({ userId: '', pageId: '', roleScope: 'page_editor' });
+        setGrantFormData({ userId: '', pageId: '', roleScope: 'page_manager' });
         fetchTabData();
       } else {
         throw new Error(data.message || 'Failed to grant staff access.');
@@ -992,7 +992,6 @@ const UserManagement = () => {
                       <th>Staff Member</th>
                       <th>WMSU Email</th>
                       <th>Assigned Organization / Page</th>
-                      <th>Permission Scope</th>
                       <th>Granted Date</th>
                       <th className="text-right">Action</th>
                     </tr>
@@ -1000,7 +999,7 @@ const UserManagement = () => {
                   <tbody>
                     {staffAssignments.length === 0 ? (
                       <tr>
-                        <td colSpan={7} style={{ padding: 0, borderBottom: 'none' }}>
+                        <td colSpan={6} style={{ padding: 0, borderBottom: 'none' }}>
                           <div className="um-empty-state">
                             <i className="fa-solid fa-user-gear empty-icon"></i>
                             <h3>No Staff Assignments</h3>
@@ -1023,30 +1022,6 @@ const UserManagement = () => {
                             <i className="fa-solid fa-layer-group margin-right-4"></i>
                             {s.page_name || 'No Page Assigned Yet'}
                           </span>
-                        </td>
-                        <td>
-                          {(() => {
-                            const raw = String(s.role_scope || '').trim();
-                            const norm = raw.toLowerCase();
-                            let label = 'Page Staff';
-                            let variant = '';
-                            if (norm === 'admin') {
-                              label = 'Page Admin';
-                              variant = 'is-admin';
-                            } else if (norm === 'page_manager' || norm === 'manager') {
-                              label = 'Page Manager';
-                              variant = 'is-manager';
-                            } else if (norm === 'page_editor' || norm === 'editor') {
-                              label = 'Page Editor';
-                              variant = 'is-editor';
-                            } else if (norm.includes('unassigned')) {
-                              label = 'Unassigned';
-                              variant = 'is-unassigned';
-                            } else if (raw) {
-                              label = raw;
-                            }
-                            return <span className={`scope-badge ${variant}`}>{label}</span>;
-                          })()}
                         </td>
                         <td className="text-slate-500">
                           {(() => {
@@ -1323,19 +1298,6 @@ const UserManagement = () => {
                   </select>
                 </div>
 
-                <div className="form-group">
-                  <label htmlFor="select-scope">Permission Scope</label>
-                  <select 
-                    id="select-scope"
-                    className="um-select" 
-                    value={grantFormData.roleScope}
-                    onChange={(e) => setGrantFormData(prev => ({ ...prev, roleScope: e.target.value }))}
-                  >
-                    <option value="page_editor">Page Editor (Announcements & Events)</option>
-                    <option value="page_manager">Page Manager (Full Page Operations)</option>
-                  </select>
-                </div>
-
                 <div className="modal-footer">
                   <button type="button" className="btn-um-secondary" onClick={() => setActiveModal(null)}>
                     Cancel
@@ -1417,11 +1379,8 @@ const UserManagement = () => {
                         <div><strong>Program:</strong> {selectedUser.program || selectedUser.course || 'N/A'}</div>
                       </>
                     )}
-                    {(selectedUser.page_name || selectedUser.role_scope) && (
-                      <>
-                        <div><strong>Assigned Page:</strong> {selectedUser.page_name || 'Organization Page'}</div>
-                        <div><strong>Permission Scope:</strong> {selectedUser.role_scope || 'Page Staff'}</div>
-                      </>
+                    {selectedUser.page_name && (
+                      <div><strong>Assigned Page:</strong> {selectedUser.page_name}</div>
                     )}
                     <div>
                       <strong>{selectedUser.granted_at ? 'Granted On:' : 'Registered On:'}</strong>{' '}
