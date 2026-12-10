@@ -2652,8 +2652,7 @@ router.delete('/staff-access/:id', async (req, res) => {
             const target = memberLookup.rows[0];
             const email = String(target.email || '').trim().toLowerCase();
             const roleName = String(target.role_name || '').trim().toLowerCase();
-            const roleOnPage = String(target.role_on_page || '').trim().toLowerCase();
-            if (email === 'admin.io' || roleName === 'admin' || roleOnPage === 'admin') {
+            if (email === 'admin.io' || roleName === 'admin') {
                 return res.status(403).json({ message: 'System Administrator access cannot be revoked.' });
             }
         }
@@ -3073,8 +3072,7 @@ router.delete('/pages/staff/:staffId', async (req, res) => {
             const target = memberLookup.rows[0];
             const email = String(target.email || '').trim().toLowerCase();
             const roleName = String(target.role_name || '').trim().toLowerCase();
-            const roleOnPage = String(target.role_on_page || '').trim().toLowerCase();
-            if (email === 'admin.io' || roleName === 'admin' || roleOnPage === 'admin') {
+            if (email === 'admin.io' || roleName === 'admin') {
                 return res.status(403).json({ message: 'System Administrator access cannot be revoked.' });
             }
         }

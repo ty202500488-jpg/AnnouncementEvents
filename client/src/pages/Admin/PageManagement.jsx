@@ -392,8 +392,7 @@ const PageManagement = () => {
   const isProtectedAdminStaff = (st) => {
     const email = String(st?.email || '').trim().toLowerCase();
     const userRole = String(st?.role_name || '').trim().toLowerCase();
-    const scope = String(st?.role_scope || st?.role || '').trim().toLowerCase();
-    return email === 'admin.io' || userRole === 'admin' || scope === 'admin';
+    return email === 'admin.io' || userRole === 'admin';
   };
 
   // Revoke Staff Assignment
@@ -1158,19 +1157,6 @@ const PageManagement = () => {
                     />
                   </div>
 
-                  <div>
-                    <label htmlFor="role-scope">Scope</label>
-                    <select 
-                      id="role-scope"
-                      className="pm-select"
-                      value={staffFormData.roleScope}
-                      onChange={(e) => setStaffFormData(prev => ({ ...prev, roleScope: e.target.value }))}
-                    >
-                      <option value="page_editor">Page Editor</option>
-                      <option value="page_manager">Page Manager</option>
-                    </select>
-                  </div>
-
                   <button type="submit" className="btn-pm-primary margin-top-auto" disabled={submitting}>
                     Assign Access
                   </button>
@@ -1188,7 +1174,6 @@ const PageManagement = () => {
                         <tr>
                           <th>Staff Name</th>
                           <th>Email</th>
-                          <th>Scope</th>
                           <th>Assigned Date</th>
                           <th className="text-right">Action</th>
                         </tr>
@@ -1200,7 +1185,6 @@ const PageManagement = () => {
                             <tr key={st.id}>
                               <td className="font-semibold">{st.first_name} {st.last_name}</td>
                               <td className="text-slate-600">{st.email}</td>
-                              <td><span className="scope-badge">{String(st.role_scope || 'Staff').replace(/_/g, ' ')}</span></td>
                               <td className="text-slate-500">{new Date(st.created_at).toLocaleDateString()}</td>
                               <td className="text-right">
                                 {isProtected ? (
