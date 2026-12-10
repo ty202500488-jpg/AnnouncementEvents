@@ -296,7 +296,11 @@ export default function AdminProfile() {
                     <span><strong>{posts.length}</strong> posts</span>
                   </div>
                   {user.bio?.trim() && (
-                    <p className="fb-page-bio">{user.bio.trim()}</p>
+                    <p className="fb-page-bio">
+                      {user.bio.trim().length > 44
+                        ? `${user.bio.trim().slice(0, 44).trimEnd()}…`
+                        : user.bio.trim()}
+                    </p>
                   )}
                 </div>
               </div>
@@ -515,15 +519,21 @@ export default function AdminProfile() {
                 />
 
                 <div style={{ marginBottom: '1rem' }}>
-                  <label htmlFor="admin-bio" style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#334155', marginBottom: '0.25rem' }}>
-                    Description
-                  </label>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
+                    <label htmlFor="admin-bio" style={{ fontSize: '0.75rem', fontWeight: 700, color: '#334155' }}>
+                      Description
+                    </label>
+                    <span style={{ fontSize: '0.72rem', fontWeight: 600, color: (formData.bio || '').length >= 44 ? '#9f1239' : '#64748b' }}>
+                      {(formData.bio || '').length}/44
+                    </span>
+                  </div>
                   <textarea
                     id="admin-bio"
                     name="bio"
-                    rows="4"
+                    rows="3"
+                    maxLength={44}
                     value={formData.bio}
-                    onChange={handleChange}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, bio: e.target.value.slice(0, 44) }))}
                     style={{ width: '100%', padding: '0.625rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', fontSize: '0.875rem', color: '#0f172a', backgroundColor: '#ffffff', fontFamily: 'inherit', resize: 'vertical', boxSizing: 'border-box' }}
                   />
                 </div>

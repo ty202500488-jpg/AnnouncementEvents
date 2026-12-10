@@ -719,7 +719,11 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
                   <span><strong>{posts.length}</strong> posts</span>
                 </div>
                 {pageData?.description?.trim() && (
-                  <p className="fb-page-bio">{pageData.description.trim()}</p>
+                  <p className="fb-page-bio">
+                    {pageData.description.trim().length > 44
+                      ? `${pageData.description.trim().slice(0, 44).trimEnd()}…`
+                      : pageData.description.trim()}
+                  </p>
                 )}
               </div>
             </div>
@@ -968,13 +972,19 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
               </div>
 
               <div style={{ marginBottom: '1rem' }}>
-                <label htmlFor="editBio" style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#334155', marginBottom: '0.25rem' }}>Description</label>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
+                  <label htmlFor="editBio" style={{ fontSize: '0.75rem', fontWeight: 700, color: '#334155' }}>Description</label>
+                  <span style={{ fontSize: '0.72rem', fontWeight: 600, color: (editBio || '').length >= 44 ? '#9f1239' : '#64748b' }}>
+                    {(editBio || '').length}/44
+                  </span>
+                </div>
                 <textarea
                   id="editBio"
                   style={{ width: '100%', padding: '0.625rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', fontSize: '0.875rem', boxSizing: 'border-box' }}
-                  rows="4"
+                  rows="3"
+                  maxLength={44}
                   value={editBio}
-                  onChange={(e) => setEditBio(e.target.value)}
+                  onChange={(e) => setEditBio(e.target.value.slice(0, 44))}
                 ></textarea>
               </div>
 

@@ -147,14 +147,15 @@
 
 .fb-profile-block {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 1.25rem;
-  margin-top: -65px;
+  min-width: 0;
 }
 
 .fb-avatar-box {
   width: 135px;
   height: 135px;
+  margin-top: -65px;
   border-radius: 50%;
   background-color: #ffffff;
   border: 4px solid #ffffff;
@@ -188,7 +189,9 @@
 }
 
 .fb-name-meta {
-  padding-bottom: 0.75rem;
+  padding-top: 0.75rem;
+  padding-bottom: 0.5rem;
+  min-width: 0;
 }
 
 .fb-page-title {
@@ -210,13 +213,13 @@
 }
 
 .fb-page-bio {
-  margin: 0.45rem 0 0;
+  margin: 0.4rem 0 0;
   font-size: 0.875rem;
   line-height: 1.45;
   color: #475569;
-  max-width: 600px;
+  max-width: 560px;
   white-space: pre-line;
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .fb-badge-pill {
@@ -797,13 +800,13 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 0.45rem;
-    margin-top: -40px;
     width: 100%;
   }
 
   .fb-avatar-box {
     width: 76px;
     height: 76px;
+    margin-top: -40px;
     border-width: 3px;
   }
 
@@ -812,6 +815,7 @@
   }
 
   .fb-name-meta {
+    padding-top: 0;
     padding-bottom: 0;
     width: 100%;
   }
