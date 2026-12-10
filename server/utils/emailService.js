@@ -1,4 +1,5 @@
 const nodemailer = require('nodemailer');
+const MailComposer = require('nodemailer/lib/mail-composer');
 
 let cachedTransporter = null;
 let cachedConfigKey = null;
@@ -60,6 +61,19 @@ function resolveSmtpConfig() {
  * Never exposes credentials or passwords.
  */
 function getEmailConfigStatus() {
+  const gcfg = resolveGmailApiConfig();
+  if (gcfg.configured) {
+    return {
+      configured: true,
+      transportMode: 'gmail_api',
+      host: 'gmail.googleapis.com',
+      port: 443,
+      secure: true,
+      hasUser: true,
+      hasFrom: true,
+      devFallbackEnabled: isDevFallbackEnabled(),
+    };
+  }
   const cfg = resolveSmtpConfig();
   return {
     configured: cfg.configured,
@@ -78,7 +92,118 @@ function resetTransporterCache() {
   cachedConfigKey = null;
 }
 
+/**
+ * Gmail API (HTTPS / port 443) configuration via OAuth2 refresh token.
+ * Preferred on hosts that block outbound SMTP (e.g. Render free tier).
+ */
+function resolveGmailApiConfig() {
+  const clientId = String(process.env.GMAIL_CLIENT_ID || '').trim();
+  const clientSecret = String(process.env.GMAIL_CLIENT_SECRET || '').trim();
+  const refreshToken = String(process.env.GMAIL_REFRESH_TOKEN || '').trim();
+  const sender = String(
+    process.env.GMAIL_SENDER || process.env.SMTP_USER || process.env.EMAIL_USER || ''
+  ).trim();
+  return {
+    configured: Boolean(clientId && clientSecret && refreshToken && sender),
+    clientId,
+    clientSecret,
+    refreshToken,
+    sender,
+  };
+}
+
+function createGmailApiTransport(gcfg) {
+  let accessToken = null;
+  let accessTokenExpiresAt = 0;
+
+  async function getAccessToken(forceRefresh = false) {
+    if (!forceRefresh && accessToken && Date.now() < accessTokenExpiresAt - 60 * 1000) {
+      return accessToken;
+    }
+    const res = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: gcfg.clientId,
+        client_secret: gcfg.clientSecret,
+        refresh_token: gcfg.refreshToken,
+        grant_type: 'refresh_token',
+      }),
+      signal: AbortSignal.timeout(15000),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.access_token) {
+      const err = new Error(
+        `Gmail OAuth token refresh failed: ${data.error || res.status} ${data.error_description || ''}`.trim()
+      );
+      err.code = 'GMAIL_OAUTH_FAILED';
+      throw err;
+    }
+    accessToken = data.access_token;
+    accessTokenExpiresAt = Date.now() + Number(data.expires_in || 3600) * 1000;
+    return accessToken;
+  }
+
+  async function sendMail(mailOptions) {
+    const raw = await new MailComposer({
+      ...mailOptions,
+      from: mailOptions.from || gcfg.sender,
+    })
+      .compile()
+      .build();
+
+    const encoded = raw
+      .toString('base64')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+
+    const doSend = async (token) =>
+      fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ raw: encoded }),
+        signal: AbortSignal.timeout(20000),
+      });
+
+    let res = await doSend(await getAccessToken());
+    if (res.status === 401) {
+      res = await doSend(await getAccessToken(true));
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(
+        `Gmail API send failed: ${res.status} ${data?.error?.message || ''}`.trim()
+      );
+      err.code = 'GMAIL_API_SEND_FAILED';
+      throw err;
+    }
+    return { messageId: data.id, threadId: data.threadId };
+  }
+
+  async function verify() {
+    await getAccessToken(true);
+    return true;
+  }
+
+  return { sendMail, verify, isGmailApi: true };
+}
+
 function getTransporter() {
+  const gcfg = resolveGmailApiConfig();
+  if (gcfg.configured) {
+    const gKey = `gmail_api|${gcfg.clientId}|${gcfg.sender}|${gcfg.refreshToken.length}`;
+    if (cachedTransporter && cachedConfigKey === gKey) {
+      return cachedTransporter;
+    }
+    cachedTransporter = createGmailApiTransport(gcfg);
+    cachedConfigKey = gKey;
+    return cachedTransporter;
+  }
+
   const cfg = resolveSmtpConfig();
   if (!cfg.configured) {
     return null;
@@ -151,7 +276,10 @@ function escapeHtml(value) {
 
 function getFromAddress() {
   const cfg = resolveSmtpConfig();
-  return cfg.from || '"CRIMSON — WMSU" <no-reply@wmsu.edu.ph>';
+  if (cfg.from) return cfg.from;
+  const gcfg = resolveGmailApiConfig();
+  if (gcfg.sender) return `"CRIMSON — WMSU" <${gcfg.sender}>`;
+  return '"CRIMSON — WMSU" <no-reply@wmsu.edu.ph>';
 }
 
 /**
@@ -402,6 +530,7 @@ async function sendPasswordResetEmail(toEmail, firstName, otpCode) {
 module.exports = {
   EmailDeliveryError,
   resolveSmtpConfig,
+  resolveGmailApiConfig,
   getEmailConfigStatus,
   resetTransporterCache,
   verifyEmailTransport,
