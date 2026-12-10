@@ -2735,7 +2735,7 @@ router.get('/pages', async (req, res) => {
         const whereSql = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
         const orderSql = sort === 'oldest' ? 'p.created_at ASC' : 'p.created_at DESC';
 
-        const [countRes, summaryRes, deptsRes] = await Promise.all([
+        const [countRes, summaryRes, deptsRes, turnoverCountRes] = await Promise.all([
             pool.query(
                 `SELECT COUNT(*)::int AS total
                  FROM pages p
@@ -2758,7 +2758,12 @@ router.get('/pages', async (req, res) => {
                  FROM departments
                  WHERE LOWER(status) = 'active'
                  ORDER BY department_name ASC`
-            )
+            ),
+            pool.query(
+                `SELECT COUNT(*)::int AS pending_turnover
+                 FROM page_transfer_requests
+                 WHERE status = 'Pending Admin Approval'`
+            ).catch(() => ({ rows: [{ pending_turnover: 0 }] }))
         ]);
 
         const total = countRes.rows[0].total;
@@ -2800,7 +2805,10 @@ router.get('/pages', async (req, res) => {
 
         return res.json({
             pages: pagesRes.rows,
-            counts: summaryRes.rows[0],
+            counts: {
+                ...(summaryRes.rows[0] || {}),
+                pendingTurnover: turnoverCountRes.rows[0]?.pending_turnover || 0
+            },
             departments: deptsRes.rows,
             pagination: {
                 page: pageNum,

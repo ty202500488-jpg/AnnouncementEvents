@@ -19,7 +19,8 @@ const SearchableUserSelect = ({
   label = 'Select User',
   placeholder = 'Search by name, WMSU email, or ID...',
   required = false,
-  disabled = false
+  disabled = false,
+  enableRemoteSearch = true
 }) => {
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
@@ -62,7 +63,7 @@ const SearchableUserSelect = ({
 
   // Live backend search when administrator types a query
   useEffect(() => {
-    if (!debouncedQuery) {
+    if (!enableRemoteSearch || !debouncedQuery) {
       setRemoteUsers([]);
       setLoading(false);
       return;
@@ -97,7 +98,7 @@ const SearchableUserSelect = ({
       });
 
     return () => controller.abort();
-  }, [debouncedQuery]);
+  }, [debouncedQuery, enableRemoteSearch]);
 
   // Close dropdown on outside click
   useEffect(() => {

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import StaffDashboardLayout from '../../assets/components/StaffDashboardLayout';
 import HiddenPostCard from '../../assets/components/HiddenPostCard';
+import IncomingTurnoverBanner from '../../assets/components/IncomingTurnoverBanner';
 import {
   EventPostActionBar,
   EventDetailsModal,
@@ -209,6 +210,7 @@ export default function StaffDashboard() {
           paddingBottom: '2rem' 
         }}
       >
+        <IncomingTurnoverBanner />
         {loading ? (
           <p style={{ textAlign: 'center', color: 'var(--slate-500)', padding: '2rem' }}>Loading database feeds...</p>
         ) : visibleFeed.length === 0 ? (

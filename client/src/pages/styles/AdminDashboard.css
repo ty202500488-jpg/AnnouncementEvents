@@ -1271,17 +1271,21 @@ UNIFIED ADMIN PAGE TITLE & BREADCRUMB
     flex: 1 1 0;
     min-width: 0;
   }
-
-  .admin-dashboard-container .admin-ref-field .admin-inline-select {
-    width: 100%;
-    max-width: none;
-  }
 }
 
 .admin-dashboard-container .admin-ref-field .admin-inline-search {
   flex: 0 0 auto;
   width: 100%;
   min-width: 0;
+}
+
+.admin-dashboard-container .admin-ref-field .admin-inline-select,
+.admin-dashboard-container .admin-ref-field input[type="date"].admin-inline-select {
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  height: 36px;
 }
 
 .admin-dashboard-container .admin-ref-label {

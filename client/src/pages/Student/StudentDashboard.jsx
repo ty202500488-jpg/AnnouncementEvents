@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import DashboardLayout from '../../assets/components/DashboardLayout';
 import HiddenPostCard from '../../assets/components/HiddenPostCard';
+import IncomingTurnoverBanner from '../../assets/components/IncomingTurnoverBanner';
 import {
   EventPostMeta,
   EventPostActionBar,
@@ -304,6 +305,7 @@ export default function StudentDashboard() {
           paddingBottom: '2rem' 
         }}
       >
+        <IncomingTurnoverBanner />
         {loading ? (
           <p style={{ textAlign: 'center', color: 'var(--slate-500)', padding: '2rem' }}>Loading database feeds...</p>
         ) : visibleFeed.length === 0 ? (

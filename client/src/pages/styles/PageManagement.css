@@ -757,3 +757,94 @@ MODALS (STRICTLY SCOPED)
     grid-template-columns: 1fr;
   }
 }
+
+/* Page Turnover Status Pills & Modals */
+.page-management-container .status-pill.turnover-status-pending-admin-approval {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+.page-management-container .status-pill.turnover-status-pending-incoming-acceptance {
+  background-color: #e0f2fe;
+  color: #075985;
+}
+
+.page-management-container .status-pill.turnover-status-approved {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+.page-management-container .status-pill.turnover-status-rejected,
+.page-management-container .status-pill.turnover-status-cancelled {
+  background-color: #ffe4e6;
+  color: #be123c;
+}
+
+.pm-turnover-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem 1.25rem;
+  font-size: 0.84rem;
+  color: #334155;
+  padding: 0.85rem 1rem;
+  border-radius: 0.65rem;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.pm-turnover-note-box {
+  padding: 0.75rem 0.95rem;
+  border-radius: 0.6rem;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  font-size: 0.83rem;
+  color: #334155;
+}
+
+.pm-turnover-note-box p {
+  margin: 0.3rem 0 0;
+  color: #475569;
+  white-space: pre-wrap;
+}
+
+.pm-turnover-wait-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.75rem 0.95rem;
+  border-radius: 0.6rem;
+  background-color: #f0f9ff;
+  border: 1px solid #bae6fd;
+  color: #075985;
+  font-size: 0.83rem;
+  font-weight: 600;
+}
+
+.btn-pm-danger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  border: 1px solid #fecdd3;
+  background-color: #fff1f2;
+  color: #be123c;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-pm-danger:hover:not(:disabled) {
+  background-color: #ffe4e6;
+}
+
+.btn-pm-danger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .pm-turnover-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
