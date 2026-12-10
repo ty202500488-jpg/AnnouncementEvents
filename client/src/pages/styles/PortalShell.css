@@ -417,6 +417,7 @@
   flex: 1 1 auto;
   min-width: 0;
   max-width: 560px;
+  margin: 0 auto;
 }
 
 .student-dashboard-wrapper.fb-shell-layout .search-wrapper {
@@ -1593,7 +1594,7 @@
     flex: 1 1 auto;
     width: 100%;
     max-width: 520px;
-    margin: 0;
+    margin: 0 auto;
   }
 
   .student-dashboard-wrapper.fb-shell-layout .header .fb-header-actions {
@@ -1883,6 +1884,30 @@
 
   .student-dashboard-wrapper.fb-shell-layout .header-container {
     gap: 1.5rem;
+  }
+
+  /* Match the desktop 2-column workspace grid so the search bar stays dead-center above the feed */
+  .student-dashboard-wrapper.fb-shell-layout:not(.fb-no-right-sidebar):not(.fb-standalone-navbar):not(.fb-no-left-sidebar) .header {
+    padding: 0;
+  }
+
+  .student-dashboard-wrapper.fb-shell-layout:not(.fb-no-right-sidebar):not(.fb-standalone-navbar):not(.fb-no-left-sidebar) .header-container {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(310px, 26vw, 370px);
+    align-items: center;
+    gap: 0;
+  }
+
+  .student-dashboard-wrapper.fb-shell-layout:not(.fb-no-right-sidebar):not(.fb-standalone-navbar):not(.fb-no-left-sidebar) .search-container {
+    justify-self: center;
+    width: calc(100% - 3rem);
+    max-width: 560px;
+    margin: 0;
+  }
+
+  .student-dashboard-wrapper.fb-shell-layout:not(.fb-no-right-sidebar):not(.fb-standalone-navbar):not(.fb-no-left-sidebar) .header .fb-header-actions {
+    justify-self: end;
+    padding-right: 1.5rem;
   }
 
   .student-dashboard-wrapper.fb-shell-layout .main-container {

@@ -282,10 +282,15 @@ export default function DashboardLayout({ children, activePage, hideRightSidebar
 
   const activeFeedScope = new URLSearchParams(location.search).get('scope') === 'following' ? 'following' : 'all';
   const mainScopeFilter =
-    activePage === 'announcements' || activePage === 'events'
+    activePage === 'home' || activePage === 'announcements' || activePage === 'events'
       ? {
           activeScope: activeFeedScope,
-          basePath: activePage === 'events' ? '/student/events' : '/student/announcements',
+          basePath:
+            activePage === 'home'
+              ? '/student/dashboard'
+              : activePage === 'events'
+                ? '/student/events'
+                : '/student/announcements',
         }
       : null;
 

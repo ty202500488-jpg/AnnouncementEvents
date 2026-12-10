@@ -2194,7 +2194,7 @@ const handleVerifyStudent = async (req, res) => {
                  verified_by = $2,
                  verified_at = NOW(),
                  verification_remarks = $3,
-                 verified_academic_year_id = CASE WHEN $1 = 'Verified' THEN COALESCE($5, verified_academic_year_id) ELSE verified_academic_year_id END,
+                 verified_academic_year_id = COALESCE($5::int, verified_academic_year_id),
                  updated_at = NOW()
              WHERE user_id = $4`,
             [finalVerifStatus, req.user.user_id, reason || remarks || null, targetUserId, activeAcademicYearId]

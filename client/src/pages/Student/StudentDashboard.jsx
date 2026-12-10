@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import DashboardLayout from '../../assets/components/DashboardLayout';
 import HiddenPostCard from '../../assets/components/HiddenPostCard';
 import {
@@ -259,11 +259,15 @@ export default function StudentDashboard() {
     }
   };
 
+  const [searchParams] = useSearchParams();
+  const feedScope = searchParams.get('scope') === 'following' ? 'following' : 'all';
+
   const visibleFeed = feed.filter((item, idx) => {
     const key = `${item._type}-${item.id || idx}`;
     const pageKey = item.page_id || item.department_name || item.page_name;
     if (pageKey && hiddenPageKeys.includes(pageKey)) return false;
     if (hiddenPosts[key]?.dismissed) return false;
+    if (feedScope === 'following' && !item.is_followed) return false;
 
     const audienceKind = normalizePostAudience(item.audience);
     if (audienceKind === 'private') return !!item.is_owner;
@@ -304,7 +308,11 @@ export default function StudentDashboard() {
           <p style={{ textAlign: 'center', color: 'var(--slate-500)', padding: '2rem' }}>Loading database feeds...</p>
         ) : visibleFeed.length === 0 ? (
           <article className="card" style={{ padding: '1.75rem', textAlign: 'center' }}>
-            <p style={{ color: 'var(--slate-600)' }}>No posts available yet.</p>
+            <p style={{ color: 'var(--slate-600)' }}>
+              {feedScope === 'following'
+                ? 'No posts from followed pages yet.'
+                : 'No posts available yet.'}
+            </p>
           </article>
         ) : (
           visibleFeed.map((item, index) => {

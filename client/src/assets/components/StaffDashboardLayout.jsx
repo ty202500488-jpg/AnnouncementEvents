@@ -301,10 +301,15 @@ export default function StaffDashboardLayout({ children, activePage, hideRightSi
 
   const activeFeedScope = new URLSearchParams(location.search).get('scope') === 'following' ? 'following' : 'all';
   const mainScopeFilter =
-    activePage === 'announcements' || activePage === 'events'
+    activePage === 'home' || activePage === 'announcements' || activePage === 'events'
       ? {
           activeScope: activeFeedScope,
-          basePath: activePage === 'events' ? '/staff/events' : '/staff/announcements',
+          basePath:
+            activePage === 'home'
+              ? '/staff/dashboard'
+              : activePage === 'events'
+                ? '/staff/events'
+                : '/staff/announcements',
         }
       : null;
 
