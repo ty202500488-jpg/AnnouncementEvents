@@ -15,6 +15,7 @@ import {
   isPostPinEligible,
   pinPagePostRequest,
   unpinPagePostRequest,
+  normalizeEditableAudience,
 } from '../../../assets/components/PortalShellElements';
 import { formatPostTimestamp } from '../../../utils/dateUtils';
 import '../../styles/MyPageDashboard.css';
@@ -27,10 +28,13 @@ export default function MyPageAnnouncements() {
   const [editingPost, setEditingPost] = useState(null);
   const [postTitle, setPostTitle] = useState('');
   const [postContent, setPostContent] = useState('');
+  const [postAudience, setPostAudience] = useState('All Campus');
   const [submittingPost, setSubmittingPost] = useState(false);
   const [deletingPost, setDeletingPost] = useState(null);
   const [filter] = useState('all');
   const [myPageId, setMyPageId] = useState(null);
+  const [pageDepartmentId, setPageDepartmentId] = useState(null);
+  const [pageCollegeCode, setPageCollegeCode] = useState('');
   const [currentPinnedPost, setCurrentPinnedPost] = useState(null);
   const [pinLoadingId, setPinLoadingId] = useState(null);
   const [pendingPinTarget, setPendingPinTarget] = useState(null);
@@ -109,6 +113,7 @@ export default function MyPageAnnouncements() {
     setEditingPost(item);
     setPostTitle(item.title || '');
     setPostContent(item.content || item.description || '');
+    setPostAudience(normalizeEditableAudience(item.audience));
     setActiveMenuKey(null);
   };
 
@@ -117,21 +122,44 @@ export default function MyPageAnnouncements() {
     if (!editingPost) return;
     setSubmittingPost(true);
     try {
-      const result = await updatePostRequest(editingPost, { title: postTitle, content: postContent });
+      const result = await updatePostRequest(editingPost, {
+        title: postTitle,
+        content: postContent,
+        audience: postAudience,
+      });
       if (result.ok) {
+        const updatedRow = result.data?.announcement || result.data?.event || {};
         setAnnouncements((prev) =>
           prev.map((p) =>
             (p.id || p.post_id) === result.id
-              ? { ...p, title: postTitle, content: postContent, description: postContent }
+              ? {
+                  ...p,
+                  title: postTitle,
+                  content: postContent,
+                  description: postContent,
+                  audience: updatedRow.audience ?? postAudience,
+                  moderation_status: updatedRow.moderation_status ?? p.moderation_status,
+                  status: updatedRow.status ?? p.status,
+                  is_pinned: updatedRow.is_pinned !== undefined ? updatedRow.is_pinned : p.is_pinned,
+                }
               : p
           )
         );
         setEditingPost(null);
+        if (String(updatedRow.moderation_status || '').toLowerCase() === 'pending') {
+          showToast(
+            'Submitted for Approval',
+            'Changes saved and submitted for Admin approval before appearing publicly.',
+            'info'
+          );
+        } else {
+          showToast('Post Updated', 'Your announcement has been updated.', 'success');
+        }
       } else {
-        alert(result.message || 'Failed to update post.');
+        showToast('Update Failed', result.message || 'Failed to update post.', 'error');
       }
     } catch {
-      alert('Network error while updating post.');
+      showToast('Network Error', 'Network error while updating post.', 'error');
     } finally {
       setSubmittingPost(false);
     }
@@ -176,6 +204,8 @@ export default function MyPageAnnouncements() {
         }
 
         setMyPageId(statusData.pageId);
+        setPageDepartmentId(statusData.departmentId || statusData.department_id || null);
+        setPageCollegeCode(statusData.collegeCode || '');
 
         const [res, pinRes] = await Promise.all([
           fetch(`/api/mypage/posts?pageId=${statusData.pageId}`, { headers }),
@@ -291,8 +321,12 @@ export default function MyPageAnnouncements() {
         editingPost={editingPost}
         postTitle={postTitle}
         postContent={postContent}
+        postAudience={postAudience}
+        allowCollegeOnly={Boolean(pageDepartmentId)}
+        collegeLabel={pageCollegeCode ? `${pageCollegeCode} Only` : 'College Only'}
         onChangeTitle={setPostTitle}
         onChangeContent={setPostContent}
+        onChangeAudience={setPostAudience}
         onCloseEdit={() => setEditingPost(null)}
         onSubmitEdit={handleSavePostEdit}
         submitting={submittingPost}

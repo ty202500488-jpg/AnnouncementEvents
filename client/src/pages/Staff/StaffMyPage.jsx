@@ -4,7 +4,7 @@ import { useNavigate, useLocation, Link } from 'react-router-dom';
 import StaffDashboardLayout from '../../assets/components/StaffDashboardLayout';
 import MyPageProfile from './MyPageDashboard/MyPageProfile';
 import { formatPostTimestamp } from '../../utils/dateUtils';
-import { EventPostMeta, EventPostActionBar, EventViewRegistrationsButton, PostAudienceBadge, ExpandablePostText, PostApprovalNotice, getPostApprovalState } from '../../assets/components/PortalShellElements';
+import { EventPostMeta, EventPostActionBar, EventViewRegistrationsButton, PostAudienceBadge, ExpandablePostText, PostApprovalNotice, getPostApprovalState, normalizeEditableAudience } from '../../assets/components/PortalShellElements';
 import EventRegistrationsManagerModal from '../../assets/components/EventRegistrationsManagerModal';
 import AvatarCropField from '../../assets/components/AvatarCropField';
 import '../styles/StaffDashboard.css';
@@ -45,6 +45,7 @@ export default function StaffMyPage() {
   const [viewingRegistrationsEvent, setViewingRegistrationsEvent] = useState(null);
   const [postTitle, setPostTitle] = useState('');
   const [postType, setPostType] = useState('Announcement');
+  const [postAudience, setPostAudience] = useState('All Campus');
   const [postContent, setPostContent] = useState('');
   const [postImagePreview, setPostImagePreview] = useState(null);
   const [removePostImage, setRemovePostImage] = useState(false);
@@ -94,7 +95,10 @@ export default function StaffMyPage() {
           description: data.description || data.page_description,
           approvalStatus: formattedApproval,
           pageStatus: data.pageStatus || 'Active',
-          profileImage: imgUrl
+          profileImage: imgUrl,
+          departmentId: data.departmentId || data.department_id || null,
+          collegeName: data.collegeName || '',
+          collegeCode: data.collegeCode || '',
         });
 
         setEditName(pName);
@@ -222,6 +226,7 @@ export default function StaffMyPage() {
     setEditingPost(post);
     setPostTitle(post.title || '');
     setPostType(post.type || 'Announcement');
+    setPostAudience(normalizeEditableAudience(post.audience));
     setPostContent(post.content || post.description || '');
     setPostImagePreview(post.image_url || post.image || null);
     setRemovePostImage(false);
@@ -286,11 +291,13 @@ export default function StaffMyPage() {
       const bodyData = isEvent ? {
         event_title: postTitle,
         event_description: postContent,
+        audience: postAudience,
         image_data: postImagePreview,
         remove_image: removePostImage
       } : {
         title: postTitle,
         content: postContent,
+        audience: postAudience,
         image_data: postImagePreview,
         remove_image: removePostImage
       };
@@ -306,11 +313,23 @@ export default function StaffMyPage() {
 
       if (res.ok) {
         const resData = await res.json().catch(() => ({}));
-        const updatedImg = resData.announcement?.image_url ?? resData.event?.image_url ?? (removePostImage ? null : postImagePreview);
+        const updatedRow = resData.announcement || resData.event || {};
+        const updatedImg = updatedRow.image_url ?? (removePostImage ? null : postImagePreview);
+        const updatedAudience = updatedRow.audience ?? postAudience;
         setPosts(prev => prev.map(p => {
           const pId = isEvent ? (p.event_id || p.id) : (p.announcement_id || p.id);
           return pId === targetId
-            ? { ...p, title: postTitle, content: postContent, description: postContent, image_url: updatedImg }
+            ? {
+                ...p,
+                title: postTitle,
+                content: postContent,
+                description: postContent,
+                audience: updatedAudience,
+                image_url: updatedImg,
+                moderation_status: updatedRow.moderation_status ?? p.moderation_status,
+                status: updatedRow.status ?? p.status,
+                is_pinned: updatedRow.is_pinned !== undefined ? updatedRow.is_pinned : p.is_pinned,
+              }
             : p;
         }));
       } else {
@@ -978,6 +997,24 @@ export default function StaffMyPage() {
                   >
                     <option value="Announcement">Announcement</option>
                     <option value="Event">Event</option>
+                  </select>
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Audience</label>
+                  <select
+                    className="form-select"
+                    value={postAudience}
+                    onChange={(e) => setPostAudience(e.target.value)}
+                  >
+                    <option value="All Campus">Public (All Campus)</option>
+                    {(pageData?.departmentId || postAudience === 'College Only') && (
+                      <option value="College Only">
+                        {pageData?.collegeCode ? `${pageData.collegeCode} Only` : 'College Only'}
+                      </option>
+                    )}
+                    <option value="Followers Only">Followers Only</option>
+                    <option value="Private">Private</option>
                   </select>
                 </div>
 

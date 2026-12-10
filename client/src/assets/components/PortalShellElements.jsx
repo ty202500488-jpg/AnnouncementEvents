@@ -3083,6 +3083,18 @@ export function PinReplaceConfirmModal({
   );
 }
 
+export function normalizeEditableAudience(audience) {
+  const normalized = String(audience || 'All Campus').trim().toLowerCase();
+  if (normalized === 'private') return 'Private';
+  if (normalized === 'followers' || normalized === 'followers only' || normalized === 'only followers') {
+    return 'Followers Only';
+  }
+  if (normalized === 'college only' || normalized === 'college' || normalized === 'department only' || normalized === 'my college') {
+    return 'College Only';
+  }
+  return 'All Campus';
+}
+
 /**
  * Shared Edit & Delete confirmation modals for post owners.
  */
@@ -3091,6 +3103,8 @@ export function PostEditDeleteModals({
   postTitle,
   postContent,
   postAudience,
+  allowCollegeOnly = false,
+  collegeLabel = 'College Only',
   onChangeTitle,
   onChangeContent,
   onChangeAudience,
@@ -3169,12 +3183,15 @@ export function PostEditDeleteModals({
                     Audience
                   </label>
                   <select
-                    value={postAudience || 'All Campus'}
+                    value={normalizeEditableAudience(postAudience)}
                     onChange={(e) => onChangeAudience(e.target.value)}
                     style={{ width: '100%', padding: '0.625rem 0.75rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', fontSize: '0.875rem', backgroundColor: '#ffffff', boxSizing: 'border-box' }}
                   >
-                    <option value="All Campus">Public</option>
-                    <option value="Followers Only">Followers</option>
+                    <option value="All Campus">Public (All Campus)</option>
+                    {(allowCollegeOnly || normalizeEditableAudience(postAudience) === 'College Only') && (
+                      <option value="College Only">{collegeLabel}</option>
+                    )}
+                    <option value="Followers Only">Followers Only</option>
                     <option value="Private">Private</option>
                   </select>
                 </div>
