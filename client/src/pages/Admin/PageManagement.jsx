@@ -448,13 +448,13 @@ const PageManagement = () => {
 
         {/* FEEDBACK ALERT BANNER */}
         {feedback && (
-          <div className={`pm-alert-banner ${feedback.type}`}>
+          <div className={`pm-alert-banner ${feedback.type}`} role="status">
             <div className="alert-content">
-              <i className={`fa-solid ${feedback.type === 'success' ? 'fa-circle-check' : 'fa-triangle-exclamation'}`}></i>
+              <i className={`fa-solid ${feedback.type === 'success' ? 'fa-circle-check' : 'fa-triangle-exclamation'}`} aria-hidden="true"></i>
               <span>{feedback.message}</span>
             </div>
-            <button type="button" className="close-alert-btn" onClick={() => setFeedback(null)}>
-              <i className="fa-solid fa-xmark"></i>
+            <button type="button" className="close-alert-btn" onClick={() => setFeedback(null)} aria-label="Dismiss notification">
+              <i className="fa-solid fa-xmark" aria-hidden="true"></i>
             </button>
           </div>
         )}

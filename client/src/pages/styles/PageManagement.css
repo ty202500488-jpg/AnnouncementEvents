@@ -55,6 +55,66 @@ Theme: Deep Burgundy / Crimson Palette (#7B0D1E)
   gap: 0.75rem;
 }
 
+/* Feedback Alert Banner */
+.page-management-container .pm-alert-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.15rem;
+  border-radius: 10px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.page-management-container .pm-alert-banner.success {
+  background-color: #d1fae5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+
+.page-management-container .pm-alert-banner.error {
+  background-color: #fef2f2;
+  color: #9f1239;
+  border: 1px solid #fecdd3;
+}
+
+.page-management-container .pm-alert-banner .alert-content {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.page-management-container .pm-alert-banner .alert-content i {
+  font-size: 0.95rem;
+  flex-shrink: 0;
+}
+
+.page-management-container .pm-alert-banner .close-alert-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.9rem;
+  opacity: 0.75;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+  flex-shrink: 0;
+}
+
+.page-management-container .pm-alert-banner .close-alert-btn:hover {
+  opacity: 1;
+  background-color: rgba(0, 0, 0, 0.06);
+}
+
 /* Buttons */
 .page-management-container .btn-pm-primary {
   display: inline-flex;

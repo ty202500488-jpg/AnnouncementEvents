@@ -33,7 +33,7 @@ export default function PostComposerModal({
   const [requiresRegistration, setRequiresRegistration] = useState(true);
   const [registrationMode, setRegistrationMode] = useState('first_come');
   const [registrationRequirements, setRegistrationRequirements] = useState([]);
-  const [imagePreview, setImagePreview] = useState(null);
+  const [imagePreviews, setImagePreviews] = useState([]);
   const [isUniversityWide, setIsUniversityWide] = useState(false);
   const [spotlightExpiresAt, setSpotlightExpiresAt] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -70,28 +70,26 @@ export default function PostComposerModal({
     setRegistrationMode('first_come');
     setRegistrationRequirements([]);
     setCategoryId('');
-    setImagePreview(null);
+    setImagePreviews([]);
+    if (fileInputRef.current) fileInputRef.current.value = '';
     setIsUniversityWide(false);
     setSpotlightExpiresAt('');
     onClose?.();
   };
 
-  const handleImageSelect = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 10 * 1024 * 1024) {
-      setToast({ title: 'File Too Large', message: 'Selected image exceeds 10MB limit.', type: 'warning' });
-      return;
-    }
+  const MAX_COMPOSER_IMAGES = 10;
+
+  const readFileAsScaledDataUrl = (file) => new Promise((resolve, reject) => {
     const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Failed to read image file.'));
     reader.onload = () => {
       const rawDataUrl = reader.result;
       if (file.type === 'image/gif') {
-        setImagePreview(rawDataUrl);
+        resolve(rawDataUrl);
         return;
       }
       const img = new Image();
-      img.onerror = () => setImagePreview(rawDataUrl);
+      img.onerror = () => resolve(rawDataUrl);
       img.onload = () => {
         const maxDim = 1600;
         let { width, height } = img;
@@ -105,15 +103,63 @@ export default function PostComposerModal({
         canvas.height = height;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-          setImagePreview(rawDataUrl);
+          resolve(rawDataUrl);
           return;
         }
         ctx.drawImage(img, 0, 0, width, height);
-        setImagePreview(canvas.toDataURL('image/jpeg', 0.85));
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
       };
       img.src = rawDataUrl;
     };
     reader.readAsDataURL(file);
+  });
+
+  const handleImageSelect = async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    const remainingSlots = MAX_COMPOSER_IMAGES - imagePreviews.length;
+    if (remainingSlots <= 0) {
+      setToast({ title: 'Photo Limit Reached', message: `You can attach up to ${MAX_COMPOSER_IMAGES} photos per post.`, type: 'warning' });
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
+    const filesToProcess = files.slice(0, remainingSlots);
+    if (files.length > remainingSlots) {
+      setToast({ title: 'Photo Limit', message: `Only the first ${remainingSlots} photo(s) were added (max ${MAX_COMPOSER_IMAGES} per post).`, type: 'info' });
+    }
+
+    const newUrls = [];
+    for (const file of filesToProcess) {
+      if (file.size > 10 * 1024 * 1024) {
+        setToast({ title: 'File Too Large', message: `"${file.name}" exceeds the 10MB limit and was skipped.`, type: 'warning' });
+        continue;
+      }
+      try {
+        const dataUrl = await readFileAsScaledDataUrl(file);
+        newUrls.push(dataUrl);
+      } catch (err) {
+        console.error('Failed to read image:', err);
+      }
+    }
+
+    if (newUrls.length > 0) {
+      setImagePreviews((prev) => [...prev, ...newUrls].slice(0, MAX_COMPOSER_IMAGES));
+    } else {
+      setToast({ title: 'Image Error', message: 'Could not load the selected image(s).', type: 'error' });
+    }
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleRemoveImageAt = (indexToRemove) => {
+    setImagePreviews((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleClearAllImages = () => {
+    setImagePreviews([]);
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const handleSubmit = async (e) => {
@@ -179,7 +225,8 @@ export default function PostComposerModal({
               capacity: capacity ? parseInt(capacity, 10) : null,
               category_id: categoryId ? parseInt(categoryId, 10) : null,
               audience,
-              image_data: imagePreview || null,
+              images: imagePreviews,
+              image_data: imagePreviews[0] || null,
               requires_registration: requiresRegistration,
               registration_mode: registrationMode,
               registration_requirements: requiresRegistration ? registrationRequirements : [],
@@ -192,7 +239,8 @@ export default function PostComposerModal({
               description: body.trim(),
               category_id: categoryId ? parseInt(categoryId, 10) : null,
               audience,
-              image_data: imagePreview || null,
+              images: imagePreviews,
+              image_data: imagePreviews[0] || null,
               ...spotlightPayload,
             };
 
@@ -559,22 +607,78 @@ export default function PostComposerModal({
           )}
 
           {/* Hidden File Input + Image Preview */}
-          <input type="file" accept="image/*" ref={fileInputRef} onChange={handleImageSelect} style={{ display: 'none' }} />
+          <input type="file" accept="image/*" multiple ref={fileInputRef} onChange={handleImageSelect} style={{ display: 'none' }} />
 
-          {imagePreview && (
-            <div style={{ position: 'relative', width: '100%', borderRadius: '0.625rem', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <img src={imagePreview} alt="Upload preview" style={{ maxWidth: '100%', maxHeight: '240px', width: 'auto', height: 'auto', objectFit: 'contain', display: 'block' }} />
-              <button
-                type="button"
-                onClick={() => {
-                  setImagePreview(null);
-                  if (fileInputRef.current) fileInputRef.current.value = '';
+          {imagePreviews.length > 0 && (
+            <div style={{ width: '100%', borderRadius: '0.625rem', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc', padding: '0.65rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#475569' }}>
+                  {imagePreviews.length} / {MAX_COMPOSER_IMAGES} {imagePreviews.length === 1 ? 'photo' : 'photos'} selected
+                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  {imagePreviews.length < MAX_COMPOSER_IMAGES && (
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      style={{ fontSize: '0.75rem', fontWeight: 700, color: '#881337', background: '#fff1f2', border: '1px solid #fecdd3', borderRadius: '0.4rem', padding: '0.22rem 0.55rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+                    >
+                      <i className="fa-solid fa-plus" style={{ fontSize: '0.68rem' }}></i>
+                      <span>Add Photos</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleClearAllImages}
+                    style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.4rem', padding: '0.22rem 0.5rem', cursor: 'pointer' }}
+                  >
+                    Clear all
+                  </button>
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns:
+                    imagePreviews.length === 1
+                      ? '1fr'
+                      : imagePreviews.length === 2
+                        ? 'repeat(2, minmax(0, 1fr))'
+                        : 'repeat(3, minmax(0, 1fr))',
+                  gap: '0.35rem',
+                  maxHeight: '240px',
+                  overflowY: 'auto',
                 }}
-                style={{ position: 'absolute', top: '0.5rem', right: '0.5rem', backgroundColor: 'rgba(15, 23, 42, 0.78)', color: '#ffffff', border: 'none', borderRadius: '9999px', width: '28px', height: '28px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                aria-label="Remove image"
               >
-                <i className="fa-solid fa-xmark"></i>
-              </button>
+                {imagePreviews.map((src, idx) => (
+                  <div
+                    key={idx}
+                    style={{
+                      position: 'relative',
+                      height: imagePreviews.length === 1 ? '190px' : '110px',
+                      borderRadius: '0.45rem',
+                      overflow: 'hidden',
+                      backgroundColor: '#0f172a',
+                      border: '1px solid #e2e8f0',
+                    }}
+                  >
+                    <img
+                      src={src}
+                      alt={`Upload preview ${idx + 1}`}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveImageAt(idx)}
+                      title="Remove photo"
+                      aria-label={`Remove photo ${idx + 1}`}
+                      style={{ position: 'absolute', top: '0.35rem', right: '0.35rem', backgroundColor: 'rgba(15, 23, 42, 0.78)', color: '#ffffff', border: 'none', borderRadius: '50%', width: '24px', height: '24px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                    >
+                      <i className="fa-solid fa-xmark" style={{ fontSize: '12px' }}></i>
+                    </button>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 
@@ -585,11 +689,11 @@ export default function PostComposerModal({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                title="Add Photo"
-                aria-label="Add Photo"
+                title="Add Photos (up to 10)"
+                aria-label="Add Photos"
                 style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.4rem', padding: '0.4rem 0.55rem', cursor: 'pointer', color: '#15803d', fontSize: '1.05rem' }}
               >
-                <i className="fa-solid fa-image"></i>
+                <i className="fa-solid fa-images"></i>
               </button>
               <button
                 type="button"
