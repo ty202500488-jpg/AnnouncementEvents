@@ -389,8 +389,20 @@ const PageManagement = () => {
     }
   };
 
+  const isProtectedAdminStaff = (st) => {
+    const email = String(st?.email || '').trim().toLowerCase();
+    const userRole = String(st?.role_name || '').trim().toLowerCase();
+    const scope = String(st?.role_scope || st?.role || '').trim().toLowerCase();
+    return email === 'admin.io' || userRole === 'admin' || scope === 'admin';
+  };
+
   // Revoke Staff Assignment
-  const handleRevokePageStaff = async (staffId) => {
+  const handleRevokePageStaff = async (staffMember) => {
+    if (isProtectedAdminStaff(staffMember)) {
+      setFeedback({ type: 'error', message: 'System Administrator access cannot be revoked.' });
+      return;
+    }
+    const staffId = typeof staffMember === 'object' ? staffMember?.id : staffMember;
     setSubmitting(true);
     const token = localStorage.getItem('token');
 
@@ -1182,24 +1194,37 @@ const PageManagement = () => {
                         </tr>
                       </thead>
                       <tbody>
-                        {pageStaffMembers.map(st => (
-                          <tr key={st.id}>
-                            <td className="font-semibold">{st.first_name} {st.last_name}</td>
-                            <td className="text-slate-600">{st.email}</td>
-                            <td><span className="scope-badge">{String(st.role_scope || 'Staff').replace(/_/g, ' ')}</span></td>
-                            <td className="text-slate-500">{new Date(st.created_at).toLocaleDateString()}</td>
-                            <td className="text-right">
-                              <button 
-                                type="button" 
-                                className="btn-table-action danger"
-                                onClick={() => handleRevokePageStaff(st.id)}
-                              >
-                                <i className="fa-solid fa-user-minus" aria-hidden="true"></i>
-                                Revoke
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
+                        {pageStaffMembers.map(st => {
+                          const isProtected = isProtectedAdminStaff(st);
+                          return (
+                            <tr key={st.id}>
+                              <td className="font-semibold">{st.first_name} {st.last_name}</td>
+                              <td className="text-slate-600">{st.email}</td>
+                              <td><span className="scope-badge">{String(st.role_scope || 'Staff').replace(/_/g, ' ')}</span></td>
+                              <td className="text-slate-500">{new Date(st.created_at).toLocaleDateString()}</td>
+                              <td className="text-right">
+                                {isProtected ? (
+                                  <span
+                                    className="scope-badge"
+                                    title="System Administrator access is protected and cannot be revoked"
+                                  >
+                                    <i className="fa-solid fa-shield-halved" aria-hidden="true" style={{ marginRight: '0.35rem' }}></i>
+                                    Protected
+                                  </span>
+                                ) : (
+                                  <button 
+                                    type="button" 
+                                    className="btn-table-action danger"
+                                    onClick={() => handleRevokePageStaff(st)}
+                                  >
+                                    <i className="fa-solid fa-user-minus" aria-hidden="true"></i>
+                                    Revoke
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                     </div>

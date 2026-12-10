@@ -2639,6 +2639,24 @@ router.delete('/staff-access/:id', async (req, res) => {
         }
 
         const memberId = Number(rawId);
+        const memberLookup = await pool.query(
+            `SELECT pm.page_member_id, pm.role_on_page, u.email, r.role_name
+             FROM page_members pm
+             JOIN users u ON pm.user_id = u.user_id
+             LEFT JOIN roles r ON u.role_id = r.role_id
+             WHERE pm.page_member_id = $1
+             LIMIT 1`,
+            [memberId]
+        );
+        if (memberLookup.rowCount > 0) {
+            const target = memberLookup.rows[0];
+            const email = String(target.email || '').trim().toLowerCase();
+            const roleName = String(target.role_name || '').trim().toLowerCase();
+            const roleOnPage = String(target.role_on_page || '').trim().toLowerCase();
+            if (email === 'admin.io' || roleName === 'admin' || roleOnPage === 'admin') {
+                return res.status(403).json({ message: 'System Administrator access cannot be revoked.' });
+            }
+        }
         await pool.query(`DELETE FROM page_members WHERE page_member_id = $1`, [memberId]);
 
         await logAudit(req, {
@@ -2972,9 +2990,11 @@ router.get('/pages/:pageId/staff', async (req, res) => {
                         u.first_name,
                         u.last_name,
                         u.first_name || ' ' || u.last_name AS full_name,
-                        u.email
+                        u.email,
+                        r.role_name
                  FROM page_members pm
                  JOIN users u ON pm.user_id = u.user_id
+                 LEFT JOIN roles r ON u.role_id = r.role_id
                  WHERE pm.page_id = $1 AND LOWER(pm.status) = 'active'
                  ORDER BY pm.assigned_at DESC`,
                 [pageId]
@@ -3040,6 +3060,25 @@ router.post('/pages/:pageId/staff', async (req, res) => {
 router.delete('/pages/staff/:staffId', async (req, res) => {
     try {
         const staffId = Number(req.params.staffId);
+        const memberLookup = await pool.query(
+            `SELECT pm.page_member_id, pm.role_on_page, u.email, r.role_name
+             FROM page_members pm
+             JOIN users u ON pm.user_id = u.user_id
+             LEFT JOIN roles r ON u.role_id = r.role_id
+             WHERE pm.page_member_id = $1
+             LIMIT 1`,
+            [staffId]
+        );
+        if (memberLookup.rowCount > 0) {
+            const target = memberLookup.rows[0];
+            const email = String(target.email || '').trim().toLowerCase();
+            const roleName = String(target.role_name || '').trim().toLowerCase();
+            const roleOnPage = String(target.role_on_page || '').trim().toLowerCase();
+            if (email === 'admin.io' || roleName === 'admin' || roleOnPage === 'admin') {
+                return res.status(403).json({ message: 'System Administrator access cannot be revoked.' });
+            }
+        }
+
         await pool.query(`DELETE FROM page_members WHERE page_member_id = $1`, [staffId]);
 
         await logAudit(req, {
