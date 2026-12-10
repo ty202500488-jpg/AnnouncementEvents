@@ -28,6 +28,7 @@ const {
     ensureAttendanceSchema,
     validateEventGeofenceInput
 } = require('../utils/attendanceHelper');
+const { attachPostImages } = require('../utils/postImagesHelper');
 
 ensureNotificationSchema(pool).catch((err) => {
     console.warn('Warning: failed to ensure notification schema:', err.message);
@@ -1178,8 +1179,10 @@ router.get('/content-feed', async (req, res) => {
             )
         ]);
 
+        const itemsWithImages = await attachPostImages(pool, dataRes.rows);
+
         return res.json({
-            items: dataRes.rows,
+            items: itemsWithImages,
             colleges: collegesRes.rows.map(r => r.department_name),
             academicYears: yearsRes.rows,
             pagination: {
@@ -3187,8 +3190,10 @@ router.get('/post-approval', async (req, res) => {
             params
         );
 
+        const itemsWithImages = await attachPostImages(pool, itemsRes.rows);
+
         return res.json({
-            items: itemsRes.rows,
+            items: itemsWithImages,
             counts: summaryRes.rows[0],
             pagination: {
                 page: pageNum,

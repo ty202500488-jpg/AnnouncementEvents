@@ -34,6 +34,25 @@ function toLocalIsoDate(d) {
   return `${yyyy}-${mm}-${dd}`;
 }
 
+function getReviewImageUrls(item) {
+  if (!item) return [];
+  const rawList = Array.isArray(item.images) && item.images.length > 0
+    ? item.images
+    : Array.isArray(item.image_urls) && item.image_urls.length > 0
+      ? item.image_urls
+      : item.image_url
+        ? [item.image_url]
+        : [];
+  const resolved = [];
+  for (const raw of rawList) {
+    const url = resolveAdminMediaUrl(raw);
+    if (url && !resolved.includes(url)) {
+      resolved.push(url);
+    }
+  }
+  return resolved;
+}
+
 const PostApproval = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -109,25 +128,34 @@ const PostApproval = () => {
   const [adjustedExpiresAt, setAdjustedExpiresAt] = useState('');
   const [expirationReason, setExpirationReason] = useState('');
   const [expirationError, setExpirationError] = useState('');
-  const [zoomedImageUrl, setZoomedImageUrl] = useState(null);
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [isLightboxOpen, setIsLightboxOpen] = useState(false);
 
   const openReviewModal = (item) => {
     setSelectedItem(item);
     setAdjustedExpiresAt(item?.expires_at || '');
     setExpirationReason('');
     setExpirationError('');
-    setZoomedImageUrl(null);
+    setActiveImageIndex(0);
+    setIsLightboxOpen(false);
     setActiveModal('review');
   };
 
   useEffect(() => {
-    if (!zoomedImageUrl) return undefined;
+    if (!isLightboxOpen && activeModal !== 'review') return undefined;
+    const previewList = getReviewImageUrls(selectedItem);
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') setZoomedImageUrl(null);
+      if (e.key === 'Escape' && isLightboxOpen) {
+        setIsLightboxOpen(false);
+      } else if (previewList.length > 1 && e.key === 'ArrowRight' && isLightboxOpen) {
+        setActiveImageIndex((prev) => (prev + 1) % previewList.length);
+      } else if (previewList.length > 1 && e.key === 'ArrowLeft' && isLightboxOpen) {
+        setActiveImageIndex((prev) => (prev - 1 + previewList.length) % previewList.length);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [zoomedImageUrl]);
+  }, [isLightboxOpen, activeModal, selectedItem]);
 
   // Handle Tab Switch
   const handleTabChange = (tabId) => {
@@ -742,7 +770,20 @@ const PostApproval = () => {
         {/* 1. DETAILED REVIEW MODAL (OPTION A: TWO-COLUMN WORKSPACE) */}
         {activeModal === 'review' && selectedItem && (() => {
           const isPending = String(selectedItem.status || '').toLowerCase() === 'pending';
-          const previewImageUrl = resolveAdminMediaUrl(selectedItem.image_url);
+          const previewImages = getReviewImageUrls(selectedItem);
+          const safeImageIndex = previewImages.length > 0 ? Math.min(activeImageIndex, previewImages.length - 1) : 0;
+          const previewImageUrl = previewImages[safeImageIndex] || null;
+          const hasMultipleImages = previewImages.length > 1;
+          const handlePrevImage = (e) => {
+            e?.stopPropagation();
+            if (!hasMultipleImages) return;
+            setActiveImageIndex((prev) => (prev - 1 + previewImages.length) % previewImages.length);
+          };
+          const handleNextImage = (e) => {
+            e?.stopPropagation();
+            if (!hasMultipleImages) return;
+            setActiveImageIndex((prev) => (prev + 1) % previewImages.length);
+          };
           const pageAvatarUrl = resolveAdminMediaUrl(selectedItem.page_avatar_url);
           const pageName = selectedItem.page_name || 'University Office';
           const pageCode = selectedItem.page_code || pageName.split(' ').map((w) => w[0]).join('').slice(0, 3).toUpperCase();
@@ -816,21 +857,65 @@ const PostApproval = () => {
                       </div>
 
                       {previewImageUrl ? (
-                        <div className="pa-preview-media-frame">
-                          <img
-                            src={previewImageUrl}
-                            alt={selectedItem.title}
-                            className="pa-preview-media-img"
-                            onClick={() => setZoomedImageUrl(previewImageUrl)}
-                          />
-                          <button
-                            type="button"
-                            className="pa-preview-zoom-btn"
-                            onClick={() => setZoomedImageUrl(previewImageUrl)}
-                          >
-                            <i className="fa-solid fa-up-right-and-down-left-from-center" aria-hidden="true"></i>
-                            <span>Expand</span>
-                          </button>
+                        <div className="pa-preview-media-wrapper">
+                          <div className="pa-preview-media-frame">
+                            <img
+                              src={previewImageUrl}
+                              alt={`${selectedItem.title}${hasMultipleImages ? ` (${safeImageIndex + 1} of ${previewImages.length})` : ''}`}
+                              className="pa-preview-media-img"
+                              onClick={() => setIsLightboxOpen(true)}
+                            />
+                            {hasMultipleImages && (
+                              <>
+                                <span className="pa-preview-image-counter">
+                                  {safeImageIndex + 1} / {previewImages.length}
+                                </span>
+                                <button
+                                  type="button"
+                                  className="pa-preview-nav-btn is-prev"
+                                  onClick={handlePrevImage}
+                                  aria-label="Previous image"
+                                  title="Previous image"
+                                >
+                                  <i className="fa-solid fa-chevron-left" aria-hidden="true"></i>
+                                </button>
+                                <button
+                                  type="button"
+                                  className="pa-preview-nav-btn is-next"
+                                  onClick={handleNextImage}
+                                  aria-label="Next image"
+                                  title="Next image"
+                                >
+                                  <i className="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                                </button>
+                              </>
+                            )}
+                            <button
+                              type="button"
+                              className="pa-preview-zoom-btn"
+                              onClick={() => setIsLightboxOpen(true)}
+                            >
+                              <i className="fa-solid fa-up-right-and-down-left-from-center" aria-hidden="true"></i>
+                              <span>Expand</span>
+                            </button>
+                          </div>
+                          {hasMultipleImages && (
+                            <div className="pa-preview-thumbs" role="tablist" aria-label="Post image gallery">
+                              {previewImages.map((imgUrl, idx) => (
+                                <button
+                                  key={`${idx}-${imgUrl.slice(0, 32)}`}
+                                  type="button"
+                                  role="tab"
+                                  aria-selected={idx === safeImageIndex}
+                                  aria-label={`View image ${idx + 1} of ${previewImages.length}`}
+                                  className={`pa-preview-thumb-btn ${idx === safeImageIndex ? 'is-active' : ''}`}
+                                  onClick={() => setActiveImageIndex(idx)}
+                                >
+                                  <img src={imgUrl} alt={`Thumbnail ${idx + 1}`} />
+                                </button>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       ) : selectedItem.is_university_wide ? (
                         <div className="pa-spotlight-logo-note pa-mx-14">
@@ -1001,30 +1086,70 @@ const PostApproval = () => {
         })()}
 
         {/* FULL-SIZE POSTER LIGHTBOX */}
-        {zoomedImageUrl && (
-          <div
-            className="pa-lightbox-backdrop"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Full size post image"
-            onClick={() => setZoomedImageUrl(null)}
-          >
-            <button
-              type="button"
-              className="pa-lightbox-close"
-              onClick={() => setZoomedImageUrl(null)}
-              aria-label="Close full image preview"
+        {isLightboxOpen && selectedItem && (() => {
+          const lightboxImages = getReviewImageUrls(selectedItem);
+          if (lightboxImages.length === 0) return null;
+          const safeIdx = Math.min(activeImageIndex, lightboxImages.length - 1);
+          const currentUrl = lightboxImages[safeIdx];
+          const hasMultiple = lightboxImages.length > 1;
+          return (
+            <div
+              className="pa-lightbox-backdrop"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Full size post image"
+              onClick={() => setIsLightboxOpen(false)}
             >
-              <i className="fa-solid fa-xmark"></i>
-            </button>
-            <img
-              src={zoomedImageUrl}
-              alt={selectedItem?.title || 'Post attachment'}
-              className="pa-lightbox-img"
-              onClick={(e) => e.stopPropagation()}
-            />
-          </div>
-        )}
+              {hasMultiple && (
+                <span className="pa-lightbox-counter" onClick={(e) => e.stopPropagation()}>
+                  {safeIdx + 1} / {lightboxImages.length}
+                </span>
+              )}
+              <button
+                type="button"
+                className="pa-lightbox-close"
+                onClick={() => setIsLightboxOpen(false)}
+                aria-label="Close full image preview"
+              >
+                <i className="fa-solid fa-xmark"></i>
+              </button>
+              {hasMultiple && (
+                <button
+                  type="button"
+                  className="pa-lightbox-nav-btn is-prev"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveImageIndex((prev) => (prev - 1 + lightboxImages.length) % lightboxImages.length);
+                  }}
+                  aria-label="Previous image"
+                  title="Previous image"
+                >
+                  <i className="fa-solid fa-chevron-left" aria-hidden="true"></i>
+                </button>
+              )}
+              <img
+                src={currentUrl}
+                alt={`${selectedItem?.title || 'Post attachment'}${hasMultiple ? ` (${safeIdx + 1} of ${lightboxImages.length})` : ''}`}
+                className="pa-lightbox-img"
+                onClick={(e) => e.stopPropagation()}
+              />
+              {hasMultiple && (
+                <button
+                  type="button"
+                  className="pa-lightbox-nav-btn is-next"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveImageIndex((prev) => (prev + 1) % lightboxImages.length);
+                  }}
+                  aria-label="Next image"
+                  title="Next image"
+                >
+                  <i className="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                </button>
+              )}
+            </div>
+          );
+        })()}
 
         {/* 2. DECISION REASON CONFIRMATION MODAL */}
         {(() => {
