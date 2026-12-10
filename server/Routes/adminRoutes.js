@@ -176,18 +176,28 @@ router.get('/official-page', async (req, res) => {
 router.put('/official-page', async (req, res) => {
     try {
         const pageId = await getOrCreateAdminPageId(req.user.user_id);
-        const { page_name, page_description, avatar_url } = req.body;
+        const { page_name, page_description, avatar_url, cover_url } = req.body;
         const hasAvatarField = Object.prototype.hasOwnProperty.call(req.body || {}, 'avatar_url');
+        const hasCoverField = Object.prototype.hasOwnProperty.call(req.body || {}, 'cover_url');
         const upd = await pool.query(
             `UPDATE pages
              SET page_name = COALESCE(NULLIF(TRIM($1), ''), page_name),
                  page_description = COALESCE($2, page_description),
                  avatar_url = CASE WHEN $5::boolean THEN NULLIF(TRIM(COALESCE($3, '')), '') ELSE avatar_url END,
+                 cover_url = CASE WHEN $7::boolean THEN NULLIF(TRIM(COALESCE($6, '')), '') ELSE cover_url END,
                  status = 'Approved',
                  updated_at = NOW()
              WHERE page_id = $4
              RETURNING page_id, page_name, page_code, page_description, page_type, status, avatar_url, cover_url`,
-            [page_name || null, page_description ?? null, hasAvatarField ? String(avatar_url ?? '') : null, pageId, hasAvatarField]
+            [
+                page_name || null,
+                page_description ?? null,
+                hasAvatarField ? String(avatar_url ?? '') : null,
+                pageId,
+                hasAvatarField,
+                hasCoverField ? String(cover_url ?? '') : null,
+                hasCoverField
+            ]
         );
         return res.json({ message: 'Official page updated successfully.', page: upd.rows[0] });
     } catch (error) {
@@ -1603,11 +1613,6 @@ const handleContentStatus = async (req, res) => {
             affectedPost = upd.rows[0];
             if (affectedPost) {
                 await pool.query(`UPDATE pages SET pinned_post_id = NULL WHERE pinned_post_id = $1`, [postId]).catch(() => {});
-                await pool.query(
-                    `INSERT INTO post_moderation_logs (post_id, reviewer_user_id, decision, reason)
-                     VALUES ($1, $2, 'reject', $3)`,
-                    [postId, req.user.user_id, trimmedReason || 'Administrative Archive']
-                );
             }
         } else if (targetAction === 'takedown' || targetAction === 'rejected') {
             const upd = await pool.query(
@@ -2749,6 +2754,9 @@ router.get('/pages', async (req, res) => {
                     p.status,
                     p.created_at,
                     p.department_id,
+                    CASE WHEN p.avatar_url LIKE 'blob:%' THEN NULL ELSE p.avatar_url END AS avatar_url,
+                    CASE WHEN p.avatar_url LIKE 'blob:%' THEN NULL ELSE p.avatar_url END AS logo_url,
+                    CASE WHEN p.cover_url LIKE 'blob:%' THEN NULL ELSE p.cover_url END AS cover_url,
                     d.department_name AS college,
                     d.department_name AS department,
                     COALESCE(d.department_name, o.organization_name, 'University Unit') AS unit_name,
@@ -3376,7 +3384,16 @@ router.get('/archives/summary', async (req, res) => {
                 params
             ),
             pool.query(`SELECT COUNT(*)::int AS cnt FROM pages WHERE LOWER(status) IN ('archived', 'suspended', 'rejected')`),
-            pool.query(`SELECT COUNT(*)::int AS cnt FROM post_moderation_logs WHERE LOWER(decision) IN ('reject', 'takedown')`),
+            pool.query(
+                `SELECT COUNT(DISTINCT m.post_id)::int AS cnt
+                 FROM post_moderation_logs m
+                 JOIN posts p ON m.post_id = p.post_id
+                 WHERE LOWER(m.decision) IN ('reject', 'takedown')
+                   AND p.is_archived = FALSE
+                   AND LOWER(COALESCE(p.moderation_status, '')) = 'rejected'
+                   ${yearClause ? 'AND p.academic_year_id = $1' : ''}`,
+                params
+            ),
             pool.query(
                 `SELECT academic_year_id AS id,
                         start_year, end_year, semester, is_active,
@@ -3931,7 +3948,11 @@ router.get('/archives', async (req, res) => {
 
             if (effReason === 'ALL' || effReason === 'TAKEN_DOWN') {
                 const modParams = [];
-                const modClauses = [`LOWER(m.decision) IN ('reject', 'takedown')`];
+                const modClauses = [
+                    `LOWER(m.decision) IN ('reject', 'takedown')`,
+                    `p.is_archived = FALSE`,
+                    `LOWER(COALESCE(p.moderation_status, '')) = 'rejected'`
+                ];
                 if (Number.isInteger(Number(academicYearId)) && Number(academicYearId) > 0) {
                     modParams.push(Number(academicYearId));
                     modClauses.push(`p.academic_year_id = $${modParams.length}`);
@@ -3949,7 +3970,8 @@ router.get('/archives', async (req, res) => {
                     modClauses.push(`DATE(m.created_at) <= DATE($${modParams.length})`);
                 }
                 const modRowsRes = await pool.query(
-                    `SELECT m.moderation_id AS id,
+                    `SELECT DISTINCT ON (m.post_id)
+                            m.moderation_id AS id,
                             'MODERATION-' || m.moderation_id AS uid,
                             p.post_id,
                             p.title,
@@ -3971,7 +3993,8 @@ router.get('/archives', async (req, res) => {
                      JOIN posts p ON m.post_id = p.post_id
                      LEFT JOIN pages pg ON p.page_id = pg.page_id
                      LEFT JOIN users u ON m.reviewer_user_id = u.user_id
-                     WHERE ${modClauses.join(' AND ')}`,
+                     WHERE ${modClauses.join(' AND ')}
+                     ORDER BY m.post_id, m.created_at DESC, m.moderation_id DESC`,
                     modParams
                 );
                 combined = combined.concat(modRowsRes.rows);

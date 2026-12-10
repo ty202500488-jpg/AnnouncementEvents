@@ -6,6 +6,7 @@ import MyPageProfile from './MyPageDashboard/MyPageProfile';
 import { formatPostTimestamp } from '../../utils/dateUtils';
 import { EventPostMeta, EventPostActionBar, EventViewRegistrationsButton, PostAudienceBadge, ExpandablePostText, PostApprovalNotice, getPostApprovalState } from '../../assets/components/PortalShellElements';
 import EventRegistrationsManagerModal from '../../assets/components/EventRegistrationsManagerModal';
+import AvatarCropField from '../../assets/components/AvatarCropField';
 import '../styles/StaffDashboard.css';
 import '../styles/MyPage.css';
 
@@ -27,6 +28,7 @@ export default function StaffMyPage() {
   const [editCategory, setEditCategory] = useState('');
   const [editBio, setEditBio] = useState('');
   const [editProfileImage, setEditProfileImage] = useState('');
+  const [editCoverImage, setEditCoverImage] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   // Initial creation form state if page doesn't exist yet
@@ -196,7 +198,8 @@ export default function StaffMyPage() {
           pageName: editName,
           category: editCategory,
           description: editBio,
-          profileImage: editProfileImage
+          profileImage: editProfileImage,
+          coverUrl: editCoverImage
         })
       });
 
@@ -821,18 +824,6 @@ export default function StaffMyPage() {
                   )}
                 </div>
 
-                <div className="form-group">
-                  <label htmlFor="pageProfileImage" className="form-label">Profile Image URL (Logo / Avatar — Optional)</label>
-                  <input 
-                    type="url" 
-                    id="pageProfileImage" 
-                    className="form-input"
-                    placeholder="https://example.com/logo.png" 
-                    value={pageProfileImage}
-                    onChange={(e) => setPageProfileImage(e.target.value)}
-                  />
-                </div>
-
                 <div className="form-group" style={{ marginBottom: 0 }}>
                   <label htmlFor="pageBio" className="form-label">
                     Page Purpose & Description <span style={{ color: 'var(--rose-600)' }}>*</span>
@@ -893,17 +884,19 @@ export default function StaffMyPage() {
                   />
                 </div>
 
-                <div className="form-group">
-                  <label htmlFor="editProfileImage" className="form-label">Profile Image URL (Logo / Avatar)</label>
-                  <input
-                    type="url"
-                    id="editProfileImage"
-                    className="form-input"
-                    placeholder="https://example.com/logo.png"
-                    value={editProfileImage}
-                    onChange={(e) => setEditProfileImage(e.target.value)}
-                  />
-                </div>
+                <AvatarCropField
+                  label="Profile Photo"
+                  value={editProfileImage || ''}
+                  fallbackText={(editName || pageName || 'MP').split(' ').map((w) => w[0]).join('').slice(0, 3).toUpperCase()}
+                  onChange={(nextUrl) => setEditProfileImage(nextUrl)}
+                />
+
+                <AvatarCropField
+                  variant="banner"
+                  label="Cover Banner"
+                  value={editCoverImage || ''}
+                  onChange={(nextUrl) => setEditCoverImage(nextUrl)}
+                />
 
                 <div className="form-group">
                   <label htmlFor="editCategory" className="form-label">Category</label>

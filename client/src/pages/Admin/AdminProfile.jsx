@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import AdminLayout from '../../assets/components/AdminLayout';
 import AdminPostCard from '../../assets/components/AdminPostCard';
 import ConfirmationModal from '../../assets/components/ConfirmationModal';
+import AvatarCropField from '../../assets/components/AvatarCropField';
 import { getInitials } from '../../assets/components/PortalShellElements';
 import '../styles/PageView.css';
 import '../styles/ContentFeed.css';
@@ -79,6 +80,7 @@ export default function AdminProfile() {
               ...prev,
               pageName: pageData.page.page_name || prev.pageName,
               avatarUrl: pageData.page.avatar_url || prev.avatarUrl || '',
+              coverUrl: pageData.page.cover_url || prev.coverUrl || '',
               bio: pageData.page.page_description || prev.bio,
             };
             setFormData(next);
@@ -135,6 +137,7 @@ export default function AdminProfile() {
             page_name: formData.pageName,
             page_description: formData.bio,
             avatar_url: formData.avatarUrl || '',
+            cover_url: formData.coverUrl || '',
           }),
         });
         if (!res.ok) {
@@ -251,9 +254,13 @@ export default function AdminProfile() {
         <section className="fb-cover-container">
           <div className="fb-cover-inner">
             <div className="fb-cover-banner">
-              <div className="fb-cover-overlay">
-                <div className="fb-cover-watermark">WMSU</div>
-              </div>
+              {user.coverUrl ? (
+                <img src={user.coverUrl} alt={`${fullName} Cover`} />
+              ) : (
+                <div className="fb-cover-overlay">
+                  <div className="fb-cover-watermark">WMSU</div>
+                </div>
+              )}
             </div>
 
             <div className="fb-header-content">
@@ -478,20 +485,19 @@ export default function AdminProfile() {
                   />
                 </div>
 
-                <div style={{ marginBottom: '1rem' }}>
-                  <label htmlFor="admin-avatar-url" style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#334155', marginBottom: '0.25rem' }}>
-                    Profile Image URL (Logo / Avatar)
-                  </label>
-                  <input
-                    id="admin-avatar-url"
-                    type="url"
-                    name="avatarUrl"
-                    placeholder="https://example.com/logo.png"
-                    value={formData.avatarUrl || ''}
-                    onChange={handleChange}
-                    style={{ width: '100%', padding: '0.625rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', fontSize: '0.875rem', color: '#0f172a', backgroundColor: '#ffffff', boxSizing: 'border-box' }}
-                  />
-                </div>
+                <AvatarCropField
+                  label="Profile Photo"
+                  value={formData.avatarUrl || ''}
+                  fallbackText={getInitials(formData.pageName || 'WMSU', 'WM')}
+                  onChange={(nextUrl) => setFormData((prev) => ({ ...prev, avatarUrl: nextUrl }))}
+                />
+
+                <AvatarCropField
+                  variant="banner"
+                  label="Cover Banner"
+                  value={formData.coverUrl || ''}
+                  onChange={(nextUrl) => setFormData((prev) => ({ ...prev, coverUrl: nextUrl }))}
+                />
 
                 <div style={{ marginBottom: '1rem' }}>
                   <label htmlFor="admin-bio" style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#334155', marginBottom: '0.25rem' }}>

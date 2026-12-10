@@ -7,6 +7,7 @@ import MyPageDashboardLayout from '../../../assets/components/MyPageDashboardLay
 import { PortalNavbar, PortalMobileBottomNav, PortalToast, PortalFeedPostCard, PostOwnerActionMenu, PinReplaceConfirmModal, EventDetailsModal, buildPortalProfileMenuItems, EventPostActionBar, getInitials, getPostApprovalState, isPostPinEligible, sortPostsWithPinnedFirst, pinPagePostRequest, unpinPagePostRequest } from '../../../assets/components/PortalShellElements';
 import EventRegistrationsManagerModal from '../../../assets/components/EventRegistrationsManagerModal';
 import PostComposerModal from '../../../assets/components/PostComposerModal';
+import AvatarCropField from '../../../assets/components/AvatarCropField';
 import { formatPostTimestamp } from '../../../utils/dateUtils';
 import { usePortalSearch } from '../../../utils/usePortalSearch';
 import { performSecureLogout } from '../../../assets/components/ProtectedRoute';
@@ -37,6 +38,7 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
   const [editCategory, setEditCategory] = useState('Academic College');
   const [editBio, setEditBio] = useState('');
   const [editProfileImage, setEditProfileImage] = useState('');
+  const [editCoverImage, setEditCoverImage] = useState('');
 
   // Post Edit State
   const [editingPost, setEditingPost] = useState(null);
@@ -174,6 +176,7 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
         setEditCategory(data.category || '');
         setEditBio(data.description || data.page_description || '');
         setEditProfileImage(imgUrl);
+        setEditCoverImage(data.coverUrl || data.cover_url || '');
 
         fetchPagePosts(loadedPage.pageId, authToken);
       }
@@ -221,6 +224,7 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
           category: editCategory,
           description: editBio,
           profileImage: editProfileImage,
+          coverUrl: editCoverImage,
         }),
       });
 
@@ -234,6 +238,7 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
           category: editCategory,
           description: editBio || 'No description provided.',
           profileImage: editProfileImage,
+          coverUrl: editCoverImage,
         }));
         setIsEditingPage(false);
       }
@@ -904,17 +909,19 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
                 />
               </div>
 
-              <div style={{ marginBottom: '1rem' }}>
-                <label htmlFor="editProfileImage" style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#334155', marginBottom: '0.25rem' }}>Profile Image URL (Logo / Avatar)</label>
-                <input
-                  type="url"
-                  id="editProfileImage"
-                  style={{ width: '100%', padding: '0.625rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', fontSize: '0.875rem', boxSizing: 'border-box' }}
-                  placeholder="https://example.com/logo.png"
-                  value={editProfileImage}
-                  onChange={(e) => setEditProfileImage(e.target.value)}
-                />
-              </div>
+              <AvatarCropField
+                label="Profile Photo"
+                value={editProfileImage || ''}
+                fallbackText={avatarFallback}
+                onChange={(nextUrl) => setEditProfileImage(nextUrl)}
+              />
+
+              <AvatarCropField
+                variant="banner"
+                label="Cover Banner"
+                value={editCoverImage || ''}
+                onChange={(nextUrl) => setEditCoverImage(nextUrl)}
+              />
 
               <div style={{ marginBottom: '1rem' }}>
                 <label htmlFor="editCategory" style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#334155', marginBottom: '0.25rem' }}>Category</label>

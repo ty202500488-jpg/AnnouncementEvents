@@ -238,7 +238,7 @@ router.get('/my-page-status', async (req, res) => {
 
         const pageQuery = await pool.query(
             `SELECT p.page_id, p.page_name, p.page_code, p.page_description, p.status,
-                    p.department_id, p.organization_id, p.avatar_url,
+                    p.department_id, p.organization_id, p.avatar_url, p.cover_url,
                     COALESCE(p.department_id, o.department_id) AS effective_department_id,
                     d.department_name AS college_name,
                     d.department_code AS college_code,
@@ -268,6 +268,8 @@ router.get('/my-page-status', async (req, res) => {
             description: page.page_description || '',
             profileImage: page.avatar_url || null,
             profile_image: page.avatar_url || null,
+            coverUrl: page.cover_url || null,
+            cover_url: page.cover_url || null,
             followers_count: page.followers_count || 0,
             followersCount: page.followers_count || 0,
             status: String(page.status || 'Pending').toLowerCase(),
@@ -385,7 +387,7 @@ const handleUpdateMyPage = async (req, res) => {
         const user = await assertStaffOrAdmin(req, res);
         if (!user) return;
 
-        const { pageName, description, pageDescription, profileImage, pageId } = req.body;
+        const { pageName, description, pageDescription, profileImage, coverUrl, cover_url, pageId } = req.body;
         const userPage = await getUserPageDetails(user.user_id);
         const targetPageId = pageId ? Number(pageId) : userPage.page_id;
 
@@ -408,13 +410,18 @@ const handleUpdateMyPage = async (req, res) => {
         }
 
         const hasProfileImage = Object.prototype.hasOwnProperty.call(req.body || {}, 'profileImage');
+        const hasCoverImage =
+            Object.prototype.hasOwnProperty.call(req.body || {}, 'coverUrl') ||
+            Object.prototype.hasOwnProperty.call(req.body || {}, 'cover_url');
+        const rawCover = coverUrl !== undefined ? coverUrl : cover_url;
         const categoryVal = req.body?.category ? String(req.body.category).trim() : null;
         const updRes = await pool.query(
             `UPDATE pages
              SET page_name = COALESCE($1, page_name),
                  page_description = COALESCE($2, page_description),
                  avatar_url = CASE WHEN $5::boolean THEN NULLIF(TRIM(COALESCE($3, '')), '') ELSE avatar_url END,
-                 page_type = COALESCE($6, page_type)
+                 page_type = COALESCE($6, page_type),
+                 cover_url = CASE WHEN $8::boolean THEN NULLIF(TRIM(COALESCE($7, '')), '') ELSE cover_url END
              WHERE page_id = $4
              RETURNING *`,
             [
@@ -423,7 +430,9 @@ const handleUpdateMyPage = async (req, res) => {
                 hasProfileImage ? String(profileImage ?? '') : null,
                 targetPageId,
                 hasProfileImage,
-                categoryVal
+                categoryVal,
+                hasCoverImage ? String(rawCover ?? '') : null,
+                hasCoverImage
             ]
         );
 
