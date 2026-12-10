@@ -37,7 +37,9 @@ Theme: Deep Burgundy / Crimson (#881337, #9f1239, #561C24)
   background-color: var(--admin-bg-main);
   color: var(--admin-slate-800);
   height: 100vh;
-  width: 100vw;
+  height: 100dvh;
+  width: 100%;
+  max-width: 100%;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -581,7 +583,8 @@ APP MAIN WRAPPER & DOCKED SIDEBAR
 .admin-dashboard-container .app-container {
   display: flex;
   flex: 1;
-  height: 100vh;
+  height: 100%;
+  min-height: 0;
   padding: 0;
   gap: 0;
   overflow: hidden;
@@ -592,12 +595,13 @@ APP MAIN WRAPPER & DOCKED SIDEBAR
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
 }
 
 .admin-dashboard-container.admin-no-sidebar .app-container {
   flex: 1 1 auto;
-  height: 100vh;
+  height: 100%;
   min-height: 0;
 }
 
@@ -1012,7 +1016,7 @@ MAIN CANVAS CONTENT AREA
     inset: 0;
     background-color: rgba(15, 23, 42, 0.45);
     backdrop-filter: blur(3px);
-    z-index: 40;
+    z-index: 46;
   }
 
   .admin-dashboard-container .sidebar {
@@ -1023,7 +1027,8 @@ MAIN CANVAS CONTENT AREA
     height: auto;
     width: 264px;
     max-width: 85vw;
-    z-index: 45;
+    z-index: 48;
+    padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
     transform: translateX(-100%);
     transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
     box-shadow: 0 18px 40px rgba(15, 23, 42, 0.28);
@@ -1131,7 +1136,7 @@ MAIN CANVAS CONTENT AREA
     display: none;
   }
   .admin-dashboard-container .app-container {
-    height: 100vh;
+    height: 100%;
     padding: 0;
     gap: 0;
   }
@@ -1142,7 +1147,7 @@ MAIN CANVAS CONTENT AREA
     top: 0;
   }
   .admin-dashboard-container .main-viewport {
-    padding: 0.875rem;
+    padding: 0;
   }
   .admin-dashboard-container .main-viewport.admin-main-fullbleed {
     padding: 0;
@@ -1803,6 +1808,7 @@ UNIFIED ADMIN TABLE CARD DESIGN SYSTEM
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 0.75rem;
   padding: 0.95rem 1.25rem;
   border-bottom: 1.5px solid #cbd5e1;
@@ -3031,10 +3037,12 @@ GLOBAL REUSABLE CONFIRMATION MODAL
 .admin-dashboard-container .pm-modal-card .modal-body,
 .admin-dashboard-container .pa-modal-body,
 .admin-dashboard-container .archives-modal-body,
-.admin-dashboard-container .audit-logs-modal-backdrop .modal-body {
+.admin-dashboard-container .audit-logs-modal-backdrop .modal-body,
+.admin-dashboard-container .admin-global-modal-body {
   padding: 1.35rem 1.4rem;
   overflow-y: auto;
   flex: 1 1 auto;
+  min-height: 0;
 }
 
 .admin-dashboard-container .um-modal-card .modal-footer,
@@ -3047,6 +3055,7 @@ GLOBAL REUSABLE CONFIRMATION MODAL
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 0.65rem;
   padding: 0.95rem 1.4rem;
   background-color: #f8fafc;
@@ -3109,9 +3118,82 @@ GLOBAL REUSABLE CONFIRMATION MODAL
 }
 
 @media (max-width: 640px) {
-  /* KPI tiles: smaller label that wraps instead of hitting the icon */
+  /* KPI tiles: balanced 2-col grid on mobile, odd last tile spans full width */
   .admin-dashboard-container .admin-kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.5rem;
+  }
+
+  .admin-dashboard-container .admin-kpi-strip .admin-kpi-tile:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .admin-dashboard-container .admin-ref-field.admin-ref-search {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  /* Global pagination: wrap cleanly on 320px-390px screens without clipping */
+  .admin-dashboard-container .admin-global-pagination {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    padding: 0.75rem 0.85rem;
+    text-align: center;
+  }
+
+  .admin-dashboard-container .admin-global-pagination-controls {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .admin-dashboard-container .pagination-buttons-group {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.25rem;
+    max-width: 100%;
+  }
+
+  .admin-dashboard-container .pagination-nav-btn {
+    padding: 0.35rem 0.6rem;
+    font-size: 0.74rem;
+  }
+
+  .admin-dashboard-container .pagination-num-btn {
+    min-width: 28px;
+    height: 28px;
+    padding: 0 0.35rem;
+    font-size: 0.74rem;
+  }
+
+  /* Global modals: compact padding on mobile */
+  .admin-dashboard-container .um-modal-backdrop,
+  .admin-dashboard-container .pm-modal-backdrop,
+  .admin-dashboard-container .pa-modal-backdrop,
+  .admin-dashboard-container .archives-modal-overlay,
+  .admin-dashboard-container .audit-logs-modal-backdrop,
+  .admin-dashboard-container .admin-global-modal-overlay {
+    padding: 0.75rem;
+  }
+
+  .admin-dashboard-container .um-modal-card .modal-body,
+  .admin-dashboard-container .pm-modal-card .modal-body,
+  .admin-dashboard-container .pa-modal-body,
+  .admin-dashboard-container .archives-modal-body,
+  .admin-dashboard-container .audit-logs-modal-backdrop .modal-body,
+  .admin-dashboard-container .admin-global-modal-body,
+  .admin-dashboard-container .um-modal-card .modal-footer,
+  .admin-dashboard-container .pm-modal-card .modal-footer,
+  .admin-dashboard-container .pa-modal-footer,
+  .admin-dashboard-container .archives-modal-footer,
+  .admin-dashboard-container .audit-logs-modal-backdrop .modal-footer,
+  .admin-dashboard-container .admin-global-modal-footer {
+    padding: 0.85rem 1rem;
+  }
+
+  .admin-dashboard-container .admin-inline-profile-menu {
+    max-width: calc(100vw - 1.5rem);
   }
 
   .admin-dashboard-container .admin-kpi-tile {
@@ -3222,19 +3304,53 @@ GLOBAL REUSABLE CONFIRMATION MODAL
   }
 }
 
-/* Global Mobile Compaction for Admin Portal */
+/* Global Mobile Compaction & Header Clearance for Admin Portal */
 @media (max-width: 767px) {
   .admin-dashboard-container .top-header {
     height: 58px !important;
     padding: 0 0.75rem !important;
   }
 
+  .admin-dashboard-container .main-viewport,
   .admin-dashboard-container .main-viewport:not(.admin-main-fullbleed) {
-    padding: 0.75rem 0.7rem 4.75rem !important;
+    padding: 0 !important;
+  }
+
+  .admin-dashboard-container .main-viewport:not(.admin-main-fullbleed) .admin-viewport-body {
+    padding: 0.85rem 0.85rem calc(5rem + env(safe-area-inset-bottom)) !important;
+  }
+
+  .admin-dashboard-container .pageview-wrapper {
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+
+  /* Reserve right clearance so fixed .admin-mobile-drawer-btn never overlaps top-right page actions */
+  .admin-dashboard-container .ov-page-header,
+  .admin-dashboard-container .pa-header,
+  .admin-dashboard-container .pm-header,
+  .admin-dashboard-container .um-header,
+  .admin-dashboard-container .archives-header,
+  .admin-dashboard-container .audit-logs-header,
+  .admin-dashboard-container .reports-container .reports-header,
+  .admin-dashboard-container .system-settings-page .settings-header {
+    padding-right: 3.1rem;
+  }
+
+  /* Overview 5-card KPI grid: active school year spans full row so 4 stat cards pair cleanly 2x2 */
+  .admin-dashboard-container .ov-kpi-grid .ov-kpi-card.ov-kpi-sy {
+    grid-column: 1 / -1;
   }
 
   .admin-dashboard-container h1,
-  .admin-dashboard-container .ov-title {
+  .admin-dashboard-container .ov-title,
+  .admin-dashboard-container .overview-title,
+  .admin-dashboard-container .pa-title,
+  .admin-dashboard-container .pm-title,
+  .admin-dashboard-container .um-title,
+  .admin-dashboard-container .archives-title,
+  .admin-dashboard-container .audit-logs-title,
+  .admin-dashboard-container .reports-container .header-title,
+  .admin-dashboard-container .system-settings-page .header-title-area h1 {
     font-size: 1.18rem !important;
     line-height: 1.25 !important;
   }
@@ -3269,6 +3385,27 @@ GLOBAL REUSABLE CONFIRMATION MODAL
   .admin-dashboard-container table td {
     padding: 0.55rem 0.65rem !important;
     font-size: 0.75rem !important;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Stacked headers: keep right clearance on row-1 title block only so row-2 action bars span full width */
+  .admin-dashboard-container .ov-page-header,
+  .admin-dashboard-container .pm-header,
+  .admin-dashboard-container .um-header,
+  .admin-dashboard-container .archives-header,
+  .admin-dashboard-container .audit-logs-header,
+  .admin-dashboard-container .reports-container .reports-header {
+    padding-right: 0;
+  }
+
+  .admin-dashboard-container .ov-page-title-block,
+  .admin-dashboard-container .pm-header > div:first-child,
+  .admin-dashboard-container .um-header-title-block,
+  .admin-dashboard-container .archives-header-left,
+  .admin-dashboard-container .audit-header-title-block,
+  .admin-dashboard-container .reports-container .header-text-group {
+    padding-right: 3.1rem;
   }
 }
 

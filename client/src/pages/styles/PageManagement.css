@@ -340,9 +340,7 @@ SUMMARY METRIC CARDS (FIXED TO MATCH OVERVIEW)
   border: 1px solid #e2e8f0;
   border-radius: 16px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.03);
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin !important;
+  overflow: hidden;
 }
 
 .page-management-container .pm-table-card::-webkit-scrollbar {
@@ -665,6 +663,7 @@ MODALS (STRICTLY SCOPED)
   display: flex; 
   align-items: center; 
   justify-content: flex-end; 
+  flex-wrap: wrap;
   gap: 0.75rem; 
 }
 
@@ -744,16 +743,25 @@ MODALS (STRICTLY SCOPED)
 
   .page-management-container .pm-header-actions {
     width: 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem;
   }
 
   .page-management-container .pm-header-actions .btn-pm-primary {
-    width: 100%;
+    flex: 1 1 auto;
+    width: auto;
     justify-content: center;
+  }
+
+  .page-management-container .pm-header-actions .admin-account-divider {
+    display: none;
   }
 }
 
 @media (max-width: 600px) {
-  .pm-modal-backdrop .info-grid {
+  .pm-modal-backdrop .info-grid,
+  .pm-turnover-detail-grid {
     grid-template-columns: 1fr;
   }
 }

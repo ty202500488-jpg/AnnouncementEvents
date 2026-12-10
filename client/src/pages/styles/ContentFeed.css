@@ -308,7 +308,7 @@ Scoped strictly under .content-feed-container & .feed-*
 /* Cards Grid Layout (Matches Staff-style .csf-post-card) */
 .content-feed-container .feed-cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: 1.15rem;
   align-items: stretch;
 }
@@ -676,7 +676,7 @@ Scoped strictly under .content-feed-container & .feed-*
 /* Loading Skeleton Grid */
 .content-feed-container .feed-skeleton-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: 1.25rem;
 }
 
@@ -1145,19 +1145,31 @@ Scoped strictly under .content-feed-container & .feed-*
     bottom: 0;
   }
 
-  .content-feed-container .acf-toolbar-actions {
+  .content-feed-container .acf-toolbar-actions,
+  .content-feed-container .acf-top-navbar .acf-toolbar-actions {
     width: 100%;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.55rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
   }
 
   .content-feed-container .acf-filters-toggle-btn,
   .content-feed-container .acf-create-post-btn {
-    width: 100%;
+    flex: 1 1 auto;
+    width: auto;
     justify-content: center;
-    min-height: 38px;
-    padding: 0.45rem 0.75rem;
+    min-height: 36px;
+    padding: 0.42rem 0.75rem;
+  }
+
+  .content-feed-container .acf-toolbar-actions .admin-account-actions {
+    margin-left: auto;
+  }
+
+  .content-feed-container .acf-toolbar-actions .admin-account-divider {
+    display: none;
   }
 }
 
@@ -1704,6 +1716,48 @@ Scoped strictly under .content-feed-container & .feed-*
     grid-template-columns: 1fr;
     grid-auto-rows: auto;
     gap: 0.85rem;
+  }
+
+  /* Keep single-column mobile feed cards proportional to desktop post cards */
+  .content-feed-container.is-feed-mode .csf-main .pf-post-card {
+    aspect-ratio: auto;
+    height: auto;
+  }
+
+  .content-feed-container.is-feed-mode .csf-main .pf-type-pill {
+    width: auto;
+    height: 22px;
+    padding: 0 0.52rem;
+    gap: 0.26rem;
+  }
+
+  .content-feed-container.is-feed-mode .csf-main .pf-type-pill span {
+    display: inline;
+  }
+
+  .content-feed-container.is-feed-mode .csf-main .pf-post-media {
+    flex: none;
+  }
+
+  .content-feed-container.is-feed-mode .csf-main .pf-post-media > img {
+    position: static;
+    height: auto;
+    max-height: 300px;
+  }
+
+  .content-feed-container.is-feed-mode .csf-main .pf-post-media.is-placeholder {
+    min-height: 140px;
+  }
+
+  .content-feed-container.is-feed-mode .csf-main .pf-event-strip {
+    flex-wrap: wrap;
+    padding: 0.48rem 0.65rem;
+  }
+
+  .content-feed-container.is-feed-mode .csf-main .pf-event-strip-items {
+    flex-wrap: wrap;
+    overflow: visible;
+    gap: 0.35rem 0.65rem;
   }
 }
 
@@ -2650,6 +2704,9 @@ Scoped strictly under .content-feed-container & .feed-*
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
+    padding: 0.75rem 3.5rem 0.55rem 0.85rem;
+    background-color: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
   }
 
   .content-feed-container .acf-mobile-search-row {
@@ -2660,45 +2717,7 @@ Scoped strictly under .content-feed-container & .feed-*
   }
 
   .content-feed-container .acf-mobile-search-row .acf-header-search-pill {
-    flex: 1 1 240px;
-  }
-}
-
-@media (max-width: 640px) {
-  .content-feed-container .csf-post-header,
-  .content-feed-container .csf-post-body-wrap,
-  .content-feed-container .csf-text-only-body,
-  .content-feed-container .csf-post-footer {
-    padding-left: 0.875rem;
-    padding-right: 0.875rem;
-  }
-
-  .content-feed-container .mypage-composer {
-    padding: 0.65rem 0.75rem;
-  }
-
-  .content-feed-container .mypage-composer-row {
-    gap: 0.5rem;
-  }
-
-  .content-feed-container .mypage-composer-avatar {
-    width: 34px;
-    height: 34px;
-    font-size: 0.72rem;
-  }
-
-  .content-feed-container .mypage-composer-input-wrap {
-    padding: 0.25rem 0.35rem 0.25rem 0.75rem;
-  }
-
-  .content-feed-container .mypage-composer-input {
-    font-size: 0.875rem;
-  }
-
-  .content-feed-container .mypage-composer-icon-btn {
-    width: 30px;
-    height: 30px;
-    font-size: 0.95rem;
+    flex: 1 1 200px;
   }
 }
 
@@ -2818,4 +2837,56 @@ Scoped strictly under .content-feed-container & .feed-*
 .content-feed-container .mypage-composer-icon-btn:hover {
   background-color: #fff1f2;
   transform: scale(1.06);
+}
+
+@media (max-width: 640px) {
+  .content-feed-container .csf-post-header,
+  .content-feed-container .csf-post-body-wrap,
+  .content-feed-container .csf-text-only-body,
+  .content-feed-container .csf-post-footer {
+    padding-left: 0.875rem;
+    padding-right: 0.875rem;
+  }
+
+  .content-feed-container .mypage-composer {
+    padding: 0.65rem 0.75rem;
+  }
+
+  .content-feed-container .mypage-composer-row {
+    gap: 0.5rem;
+  }
+
+  .content-feed-container .mypage-composer-avatar {
+    width: 34px;
+    height: 34px;
+    font-size: 0.72rem;
+  }
+
+  .content-feed-container .mypage-composer-input-wrap {
+    padding: 0.25rem 0.35rem 0.25rem 0.75rem;
+  }
+
+  .content-feed-container .mypage-composer-input {
+    font-size: 0.875rem;
+  }
+
+  .content-feed-container .mypage-composer-icon-btn {
+    width: 30px;
+    height: 30px;
+    font-size: 0.95rem;
+  }
+
+  .content-feed-container .form-row {
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .content-feed-container .acf-post-modal-footer {
+    flex-wrap: wrap;
+    padding: 0.75rem 1rem;
+  }
+
+  .content-feed-container .acf-shell {
+    padding: 0.75rem 0.85rem 0;
+  }
 }

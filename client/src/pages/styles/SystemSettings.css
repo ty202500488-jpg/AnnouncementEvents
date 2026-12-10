@@ -445,7 +445,13 @@
 /* School Year Details & History Modal Layout */
 .sy-details-modal-card {
   max-width: 720px;
-  width: 94vw;
+  width: 100%;
+}
+
+.sy-impact-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
 }
 
 .sy-details-modal-body {
@@ -1106,8 +1112,15 @@
     flex-wrap: wrap;
   }
 
-  /* Save button moves below the form on mobile */
+  /* Save button moves below the form on mobile, while keeping AdminAccountActions visible */
   .system-settings-page .header-actions {
+    display: flex;
+    justify-content: flex-end;
+    width: 100%;
+  }
+
+  .system-settings-page .header-actions .btn-primary,
+  .system-settings-page .header-actions .admin-account-divider {
     display: none;
   }
 
@@ -3860,11 +3873,38 @@
 @media (max-width: 960px) {
   .system-settings-page .admin-crimson-settings-layout {
     flex-direction: column;
+    min-height: auto;
   }
   .system-settings-page .admin-crimson-settings-rail {
     width: 100% !important;
     height: auto !important;
     position: static;
+    padding: 0.85rem 1rem !important;
+  }
+  .system-settings-page .admin-crimson-settings-rail .admin-crimson-nav-groups,
+  .system-settings-page .admin-crimson-settings-rail .admin-crimson-search {
+    display: none !important;
+  }
+  .system-settings-page .admin-crimson-settings-rail .admin-crimson-reset-box {
+    margin-top: 0.55rem;
+    padding-top: 0.55rem;
+  }
+  .system-settings-page .mobile-category-select {
+    display: block;
+    margin-top: 0.65rem;
+    min-width: 0;
+  }
+  .system-settings-page .mobile-category-select select {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0.55rem 0.75rem;
+    font-size: 1rem;
+    font-weight: 600;
+    color: #1e293b;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.55rem;
+    background-color: #ffffff;
   }
 }
 
@@ -3939,7 +3979,9 @@
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 14px;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.035);
 }
 
@@ -4095,4 +4137,144 @@
   background: #ffffff;
   border-color: #7B0D1E;
   box-shadow: 0 0 0 3px rgba(123, 13, 30, 0.1);
+}
+
+/* ==========================================================================
+   FINAL MOBILE RESPONSIVENESS POLISH FOR SYSTEM SETTINGS (<= 640px & <= 480px)
+   ========================================================================== */
+.system-settings-page .switch::after {
+  content: "";
+  position: absolute;
+  inset: -10px -4px;
+}
+
+.system-settings-page .settings-modal-card,
+.system-settings-page .modal-card,
+.system-settings-page .settings-modal-box {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 640px) {
+  .system-settings-page .admin-fb-settings-workspace {
+    padding: 0.85rem 0.75rem calc(5.5rem + env(safe-area-inset-bottom));
+  }
+
+  .system-settings-page .admin-fb-section-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.65rem;
+    padding-bottom: 0.75rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .system-settings-page .admin-fb-section-head-copy {
+    flex: 0 0 auto;
+    padding-right: 3.1rem;
+  }
+
+  .system-settings-page .admin-fb-section-head-copy h1 {
+    font-size: 1.2rem;
+  }
+
+  .system-settings-page .admin-page-breadcrumb {
+    flex-wrap: wrap;
+  }
+
+  .system-settings-page .form-group input,
+  .system-settings-page .form-group select,
+  .system-settings-page .form-group textarea,
+  .system-settings-page .sy-filter-control,
+  .system-settings-page .settings-toggle-field-row textarea {
+    font-size: 1rem;
+    min-height: 44px;
+  }
+
+  .system-settings-page .wmsu-ref-table thead th,
+  .system-settings-page table.history-table thead th,
+  .system-settings-page .wmsu-ref-table tbody td,
+  .system-settings-page table.history-table tbody td {
+    padding: 0.6rem 0.7rem !important;
+  }
+
+  .system-settings-page .sy-details-meta-value {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .system-settings-page .sy-details-metric-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .system-settings-page .sy-transition-launch-info {
+    flex: 1 1 100%;
+  }
+
+  .system-settings-page .sy-transition-launch-actions {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .system-settings-page .sy-transition-select {
+    min-width: 0;
+    width: 100%;
+    font-size: 1rem;
+    height: 44px;
+  }
+
+  .system-settings-page .sy-transition-start-btn {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .system-settings-page .settings-overview-search {
+    width: 100%;
+  }
+
+  .system-settings-page .admin-action-icon {
+    width: 36px;
+    height: 36px;
+  }
+
+  .system-settings-page .admin-action-pill-group {
+    gap: 0.25rem;
+  }
+
+  .system-settings-page .sy-action-btn {
+    min-height: 36px;
+    padding: 0.45rem 0.75rem;
+  }
+
+  .system-settings-page .mobile-save-bar .btn {
+    min-height: 44px;
+    font-size: 0.9rem;
+  }
+
+  .system-settings-page .admin-global-modal-overlay {
+    padding: 0.75rem;
+  }
+
+  .system-settings-page .admin-global-modal-footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+
+  .system-settings-page .admin-global-modal-footer .admin-global-btn {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 480px) {
+  .sy-impact-preview-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .system-settings-page .sy-history-filters {
+    grid-template-columns: 1fr;
+  }
 }

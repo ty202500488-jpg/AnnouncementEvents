@@ -379,7 +379,7 @@ export default function AdminSchoolYearTurnoverSection({ onSchoolYearActivated, 
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))',
           gap: '0.85rem',
           marginBottom: '1.15rem',
         }}
@@ -492,7 +492,7 @@ export default function AdminSchoolYearTurnoverSection({ onSchoolYearActivated, 
                       → SY {activeTransition.transition.to_start_year}–{activeTransition.transition.to_end_year} ({activeTransition.transition.to_semester})
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
                     <button
                       type="button"
                       disabled={actionBusy}
@@ -993,7 +993,7 @@ export default function AdminSchoolYearTurnoverSection({ onSchoolYearActivated, 
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            style={{ backgroundColor: '#ffffff', borderRadius: '0.9rem', padding: '1.35rem', maxWidth: '460px', width: '100%', border: '1px solid #e2e8f0', boxShadow: '0 20px 45px rgba(15,23,42,0.22)' }}
+            style={{ backgroundColor: '#ffffff', borderRadius: '0.9rem', padding: '1.35rem', maxWidth: '460px', width: '100%', maxHeight: '90dvh', overflowY: 'auto', border: '1px solid #e2e8f0', boxShadow: '0 20px 45px rgba(15,23,42,0.22)' }}
           >
             <h3 style={{ margin: '0 0 0.35rem', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>
               {transferModal.mode === 'vacant' ? `Assign Manager: ${transferModal.pageName}` : `Transfer Page: ${transferModal.pageName}`}
@@ -1047,7 +1047,7 @@ export default function AdminSchoolYearTurnoverSection({ onSchoolYearActivated, 
                   style={{ width: '100%', padding: '0.55rem', borderRadius: '0.45rem', border: '1px solid #cbd5e1', fontSize: '0.84rem', boxSizing: 'border-box' }}
                 />
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.5rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.5rem' }}>
                 <button type="button" onClick={() => setTransferModal(null)} style={{ padding: '0.5rem 0.9rem', borderRadius: '0.45rem', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', cursor: 'pointer', fontWeight: 600 }}>
                   Cancel
                 </button>
@@ -1068,7 +1068,7 @@ export default function AdminSchoolYearTurnoverSection({ onSchoolYearActivated, 
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            style={{ backgroundColor: '#ffffff', borderRadius: '0.9rem', padding: '1.35rem', maxWidth: '440px', width: '100%', border: '1px solid #e2e8f0' }}
+            style={{ backgroundColor: '#ffffff', borderRadius: '0.9rem', padding: '1.35rem', maxWidth: '440px', width: '100%', maxHeight: '90dvh', overflowY: 'auto', border: '1px solid #e2e8f0' }}
           >
             <h3 style={{ margin: '0 0 0.4rem', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>
               {reviewModal.decision === 'approve' ? 'Approve Staff Turnover?' : 'Reject Staff Turnover?'}
@@ -1086,7 +1086,7 @@ export default function AdminSchoolYearTurnoverSection({ onSchoolYearActivated, 
                 required={reviewModal.decision === 'reject'}
                 style={{ width: '100%', padding: '0.55rem', borderRadius: '0.45rem', border: '1px solid #cbd5e1', fontSize: '0.84rem', boxSizing: 'border-box' }}
               />
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '0.5rem' }}>
                 <button type="button" onClick={() => setReviewModal(null)} style={{ padding: '0.5rem 0.9rem', borderRadius: '0.45rem', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', cursor: 'pointer', fontWeight: 600 }}>
                   Cancel
                 </button>
@@ -1107,7 +1107,7 @@ export default function AdminSchoolYearTurnoverSection({ onSchoolYearActivated, 
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            style={{ backgroundColor: '#ffffff', borderRadius: '0.9rem', padding: '1.35rem', maxWidth: '470px', width: '100%', border: '1px solid #e2e8f0' }}
+            style={{ backgroundColor: '#ffffff', borderRadius: '0.9rem', padding: '1.35rem', maxWidth: '470px', width: '100%', maxHeight: '90dvh', overflowY: 'auto', border: '1px solid #e2e8f0' }}
           >
             <h3 style={{ margin: '0 0 0.45rem', fontSize: '1.08rem', fontWeight: 800, color: '#7B0D1E' }}>
               <i className="fa-solid fa-power-off" style={{ marginRight: '0.45rem' }}></i>
@@ -1127,7 +1127,7 @@ export default function AdminSchoolYearTurnoverSection({ onSchoolYearActivated, 
                 placeholder="Optional audit note for this academic year activation..."
                 style={{ width: '100%', padding: '0.55rem', borderRadius: '0.45rem', border: '1px solid #cbd5e1', fontSize: '0.84rem', boxSizing: 'border-box' }}
               />
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '0.5rem' }}>
                 <button type="button" onClick={() => setActivateModalOpen(false)} style={{ padding: '0.5rem 0.9rem', borderRadius: '0.45rem', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', cursor: 'pointer', fontWeight: 600 }}>
                   Cancel
                 </button>

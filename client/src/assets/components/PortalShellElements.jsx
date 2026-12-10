@@ -381,7 +381,7 @@ export function PortalNavbar({
   homeAriaLabel = 'CRIMSON Home',
   isMobileMenuOpen,
   onToggleMobileMenu,
-  searchQuery,
+  searchQuery = '',
   onSearchChange,
   filterCategory,
   onToggleFilter,
@@ -528,7 +528,7 @@ export function PortalNavbar({
               aria-label="Search portal"
               value={searchQuery}
               onChange={onSearchChange}
-              onFocus={() => searchQuery.trim() && onSelectSearchResult && onSelectSearchResult(null, true)}
+              onFocus={() => (searchQuery || '').trim() && onSelectSearchResult && onSelectSearchResult(null, true)}
             />
             {searchQuery && (
               <button
@@ -2564,17 +2564,7 @@ export function EventPostActionBar({
   if (requiresRegistration === false) {
     if (hideRegisterAction) return null;
     return (
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'flex-start',
-          gap: '0.5rem',
-          margin: '0.75rem 1rem 0.25rem 1rem',
-          paddingTop: '0.75rem',
-          borderTop: '1px solid #e6ebf0',
-        }}
-      >
+      <div className="pf-action-bar is-open-event">
         <EventRegisterButton requiresRegistration={false} />
       </div>
     );
@@ -2591,16 +2581,7 @@ export function EventPostActionBar({
   }
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '0.5rem',
-        margin: '0.75rem 1rem 0.25rem 1rem',
-        paddingTop: '0.75rem',
-        borderTop: '1px solid #e6ebf0',
-      }}
-    >
+    <div className="pf-action-bar">
       {isRejected && rejectionReason && (
         <div
           style={{
@@ -3719,23 +3700,14 @@ export function PostApprovalNotice({ post }) {
     <div
       role="status"
       title={state.hint}
+      className="pf-approval-notice"
       style={{
-        display: 'flex',
-        alignItems: 'center',
-        flexWrap: 'nowrap',
-        gap: '0.5rem',
-        margin: '0 1rem 0.5rem 1rem',
-        padding: '0.5rem 0.75rem',
-        borderRadius: '0.6rem',
         backgroundColor: tone.bg,
         border: `1px solid ${tone.border}`,
         color: tone.text,
-        fontSize: '0.75rem',
-        lineHeight: 1.3,
-        minWidth: 0,
       }}
     >
-      <i className={`fa-solid ${tone.icon}`} aria-hidden="true" style={{ flexShrink: 0 }}></i>
+      <i className={`fa-solid ${tone.icon}`} aria-hidden="true" style={{ flexShrink: 0, marginTop: '0.12rem' }}></i>
       <span
         style={{
           display: 'inline-flex',
@@ -3754,14 +3726,7 @@ export function PostApprovalNotice({ post }) {
       >
         {state.label}
       </span>
-      <span
-        style={{
-          minWidth: 0,
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-        }}
-      >
+      <span className="pf-approval-notice-hint">
         {state.hint}
       </span>
     </div>

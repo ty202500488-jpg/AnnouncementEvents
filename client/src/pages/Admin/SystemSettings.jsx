@@ -965,7 +965,7 @@ const SystemSettings = () => {
                       )}
                     </button>
                   )}
-                  <AdminAccountActions showDivider />
+                  <AdminAccountActions showDivider={showSaveControls} />
                 </div>
               </header>
 
@@ -1752,7 +1752,7 @@ const SystemSettings = () => {
                 <div style={{ fontWeight: 700, marginBottom: '0.45rem', color: '#881337' }}>
                   <i className="fa-solid fa-chart-simple"></i> Transition Impact Preview (SY {activeSchoolYear.start_year}–{activeSchoolYear.end_year})
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.45rem' }}>
+                <div className="sy-impact-preview-grid">
                   <div><strong>{activationPreview.impact.announcementsToArchive}</strong> Announcements to archive</div>
                   <div><strong>{activationPreview.impact.eventsToArchive}</strong> Completed events to archive</div>
                   <div><strong>{activationPreview.impact.preservedRegistrations}</strong> Registrations preserved</div>

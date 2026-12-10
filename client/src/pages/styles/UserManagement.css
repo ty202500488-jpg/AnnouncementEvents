@@ -380,6 +380,8 @@ Scoped strictly under .user-management-container & .um-*
   gap: 0.5rem;
   border-bottom: 1px solid #f1f5f9;
   padding-bottom: 0.75rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .user-management-container .um-tab-btn {
@@ -641,12 +643,13 @@ Scoped strictly under .user-management-container & .um-*
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 0.75rem;
   flex-shrink: 0;
 }
 
 .um-modal-card .modal-footer.flex-between { justify-content: space-between; }
-.um-modal-card .action-button-group { display: flex; align-items: center; gap: 0.5rem; }
+.um-modal-card .action-button-group { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
 
 .um-modal-card .um-textarea {
   width: 100%;
@@ -695,6 +698,15 @@ Scoped strictly under .user-management-container & .um-*
     grid-column: 1 / -1;
   }
 
+  .user-management-container .um-header-actions .admin-account-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+
+  .user-management-container .um-header-actions .admin-account-divider {
+    display: none;
+  }
+
   .user-management-container .admin-kpi-strip .admin-kpi-tile:last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
@@ -714,6 +726,11 @@ Scoped strictly under .user-management-container & .um-*
     flex: 1 1 100%;
     min-width: 0;
     max-width: none;
+    width: 100%;
+  }
+
+  .user-management-container .um-search-box {
+    min-width: 0;
     width: 100%;
   }
 

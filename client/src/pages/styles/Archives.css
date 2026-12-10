@@ -824,11 +824,15 @@ MODALS (STRICTLY SCOPED)
   border-top: 1px solid #f1f5f9;
   display: flex;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 0.75rem;
 }
 
 /* Mobile Breakpoint */
 @media (max-width: 768px) {
+  .archives-page .archives-header-actions {
+    flex-wrap: wrap;
+  }
   .archives-page .archives-table-responsive {
     display: block;
     overflow-x: auto;
@@ -847,5 +851,15 @@ MODALS (STRICTLY SCOPED)
   }
   .archives-page .archives-header {
     gap: 0.6rem;
+  }
+  .archives-page .archives-header-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .archives-page .archives-header-actions .admin-account-actions {
+    margin-left: auto;
+  }
+  .archives-page .archives-header-actions .admin-account-divider {
+    display: none;
   }
 }

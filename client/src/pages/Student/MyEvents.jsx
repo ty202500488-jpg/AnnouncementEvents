@@ -1,11 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
 import DashboardLayout from '../../assets/components/DashboardLayout';
 import QRCheckInScanner from '../../assets/components/QRCheckInScanner';
 import {
   PortalFeedPostCard,
   EventPostActionBar,
-  EventAttendanceButton,
   EventDetailsModal,
   PostEditDeleteModals,
   CancelRegistrationModal,
@@ -18,6 +18,7 @@ import EventRegistrationModal from '../../assets/components/EventRegistrationMod
 import '../styles/StudentDashboard.css';
 
 export default function MyEvents() {
+  const navigate = useNavigate();
   const [myEvents, setMyEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('all');
@@ -327,42 +328,27 @@ export default function MyEvents() {
                   deptName={deptName}
                   avatarUrl={item.page_avatar_url || null}
                   fallbackCode={avatarText}
+                  onAuthorClick={pageId ? () => navigate(`/student/page/${pageId}`) : null}
                   canFollow={Boolean(pageId)}
                   isFollowed={isFollowed}
                   isTogglingFollow={togglingPageId === pageId}
                   onToggleFollow={pageId ? () => handleToggleFollow(pageId, isFollowed) : null}
                   onOpenEventDetails={() => setSelectedEvent(item)}
                   headerRightExtra={
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                      <span
-                        style={{
-                          fontSize: '0.68rem',
-                          fontWeight: 700,
-                          padding: '0.18rem 0.55rem',
-                          borderRadius: '9999px',
-                          backgroundColor: badgeBg,
-                          color: badgeColor,
-                          border: `1px solid ${badgeBorder}`,
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {badgeLabel}
-                      </span>
-                      <EventAttendanceButton
-                        isRegistered={Boolean(item.is_registered)}
-                        registrationStatus={item.registration_status || 'Registered'}
-                        attendanceStatus={item.attendance_status}
-                        attendanceOpenTime={item.attendance_open_time}
-                        attendanceCloseTime={item.attendance_close_time}
-                        userAttendanceStatus={item.user_attendance_status}
-                        userCheckinTime={item.user_checkin_time}
-                        onScanAttendance={
-                          item.is_registered && item.attendance_status === 'ACTIVE'
-                            ? () => setScannerEvent(item)
-                            : null
-                        }
-                      />
-                    </div>
+                    <span
+                      style={{
+                        fontSize: '0.68rem',
+                        fontWeight: 700,
+                        padding: '0.18rem 0.55rem',
+                        borderRadius: '9999px',
+                        backgroundColor: badgeBg,
+                        color: badgeColor,
+                        border: `1px solid ${badgeBorder}`,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {badgeLabel}
+                    </span>
                   }
                   actionBar={
                     <EventPostActionBar
@@ -394,7 +380,6 @@ export default function MyEvents() {
                           : null
                       }
                       hideRegisterAction
-                      hideAttendanceAction
                     />
                   }
                 />

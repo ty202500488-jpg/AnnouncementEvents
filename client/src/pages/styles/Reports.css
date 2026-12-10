@@ -15,9 +15,9 @@
 }
 
 .reports-container {
-  padding: 1.75rem;
-  background-color: var(--wmsu-bg);
-  min-height: calc(100vh - 70px);
+  padding: 0;
+  background-color: transparent;
+  min-height: 0;
   color: var(--wmsu-text-main);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   position: relative;
@@ -851,14 +851,21 @@
 
 @media (max-width: 768px) {
   .reports-container {
-    padding: 1rem;
+    padding: 0;
   }
   .reports-header {
     flex-direction: column;
   }
   .header-meta-group {
     width: 100%;
+    flex-wrap: wrap;
     justify-content: space-between;
+  }
+  .header-meta-group .admin-account-actions {
+    margin-left: auto;
+  }
+  .header-meta-group .admin-account-divider {
+    display: none;
   }
   .category-tabs-grid {
     grid-template-columns: repeat(2, 1fr);

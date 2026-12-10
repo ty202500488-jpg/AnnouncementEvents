@@ -228,10 +228,10 @@ export const ReferenceAreaLineChartCard = ({ number, title, color, gradId, serie
 
   const width = 380;
   const height = 210;
-  const padL = 34;
+  const padL = 40;
   const padR = 14;
   const padT = 14;
-  const padB = 42;
+  const padB = 46;
   const plotW = width - padL - padR;
   const plotH = height - padT - padB;
 

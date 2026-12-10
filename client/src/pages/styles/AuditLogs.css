@@ -727,7 +727,9 @@
 @media (max-width: 640px) {
   .audit-logs-summary { grid-template-columns: 1fr; }
   .audit-logs-header { flex-direction: column; align-items: stretch; }
-  .audit-logs-actions { justify-content: space-between; width: 100%; }
+  .audit-logs-actions { justify-content: space-between; width: 100%; flex-wrap: wrap; }
+  .audit-logs-actions .admin-account-actions { margin-left: auto; }
+  .audit-logs-actions .admin-account-divider { display: none; }
   .modal-grid { grid-template-columns: 1fr; }
   .filter-group { width: 100%; }
   .audit-select, .search-input { width: 100%; }
@@ -748,8 +750,13 @@
     flex: 1 1 calc(50% - 2rem);
   }
 
-  .admin-dashboard-container .audit-logs-page .admin-inline-reset-btn {
+  .admin-dashboard-container .audit-logs-page .admin-inline-reset-btn,
+  .admin-dashboard-container .audit-logs-page .admin-inline-reset-btn:nth-child(even) {
     flex: 0 0 36px;
     width: 36px;
+  }
+
+  .admin-dashboard-container .audit-logs-page .admin-inline-reset-btn:nth-child(even)::after {
+    content: none;
   }
 }
