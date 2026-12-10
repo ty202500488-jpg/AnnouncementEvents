@@ -823,58 +823,6 @@ const AdminDashboard = () => {
           </div>
 
           <div className="ov-section-controls">
-            <div className="ov-analytics-date-control">
-              <i className="fa-regular fa-calendar" aria-hidden="true"></i>
-              <select
-                className="ov-analytics-date-select"
-                value={activePreset}
-                onChange={handlePresetChange}
-                aria-label="Filter analytics by date period"
-              >
-                {DATE_PRESET_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {activePreset === 'custom' && (
-              <div className="ov-analytics-custom-dates">
-                <input
-                  type="date"
-                  className="ov-analytics-date-input"
-                  value={customStartDate}
-                  max={customEndDate || undefined}
-                  onChange={(e) => setCustomStartDate(e.target.value)}
-                  aria-label="Analytics start date"
-                />
-                <span className="ov-analytics-date-sep" aria-hidden="true">–</span>
-                <input
-                  type="date"
-                  className="ov-analytics-date-input"
-                  value={customEndDate}
-                  min={customStartDate || undefined}
-                  onChange={(e) => setCustomEndDate(e.target.value)}
-                  aria-label="Analytics end date"
-                />
-              </div>
-            )}
-
-            <button
-              type="button"
-              className="ov-analytics-sort-btn"
-              onClick={() => setAnalyticsDateOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))}
-              title={analyticsDateOrder === 'asc' ? 'Sorted Oldest to Newest — click to sort Newest to Oldest' : 'Sorted Newest to Oldest — click to sort Oldest to Newest'}
-              aria-label={`Sort trend charts by date: currently ${analyticsDateOrder === 'asc' ? 'Oldest to Newest' : 'Newest to Oldest'}`}
-            >
-              <i
-                className={`fa-solid ${analyticsDateOrder === 'asc' ? 'fa-arrow-up-short-wide' : 'fa-arrow-down-wide-short'}`}
-                aria-hidden="true"
-              ></i>
-              <span>{analyticsDateOrder === 'asc' ? 'Oldest → Newest' : 'Newest → Oldest'}</span>
-            </button>
-
             <div className="ov-scope-pill">
               <i className="fa-solid fa-clock" aria-hidden="true"></i>
               <span>Scope: {formattedPeriodLabel || 'Active School Year'}</span>
