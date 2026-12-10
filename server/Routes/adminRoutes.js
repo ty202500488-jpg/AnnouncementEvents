@@ -5378,9 +5378,10 @@ async function executeSchoolYearActivationTransaction(client, targetId, adminUse
         archivedYearLabels.push(prevLabel);
         completedYearIds.push(prevYear.academic_year_id);
         const trimmedReason = String(reasonText || '').trim();
-        const autoArchiveReason = trimmedReason
+        const rawAutoArchiveReason = trimmedReason
             ? (/^school year transition/i.test(trimmedReason) ? trimmedReason : `School Year Transition: ${trimmedReason}`)
-            : `School Year Transition: ${prevLabel} completed & archived upon activating ${targetYear.start_year}–${targetYear.end_year} (${targetYear.semester})`;
+            : `School Year Transition: ${prevLabel} to ${targetYear.start_year}–${targetYear.end_year} (${targetYear.semester})`;
+        const autoArchiveReason = rawAutoArchiveReason.slice(0, 100);
 
         // Count historical registrations & attendance preserved under this school year (never deleted or detached)
         const preservedStatsRes = await client.query(

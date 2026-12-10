@@ -366,7 +366,7 @@ function SidebarScopeDropdown({ activeScope = 'all', basePath = '/student/announ
   }, [open]);
 
   const options = [
-    { id: 'all', label: 'All Campus', icon: 'fa-solid fa-globe', to: basePath },
+    { id: 'all', label: 'All Pages', icon: 'fa-solid fa-globe', to: basePath },
     { id: 'following', label: 'Following', icon: 'fa-solid fa-user-check', to: `${basePath}?scope=following` },
   ];
 

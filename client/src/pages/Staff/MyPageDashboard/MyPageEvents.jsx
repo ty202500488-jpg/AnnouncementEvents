@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import MyPageDashboardLayout from '../../../assets/components/MyPageDashboardLayout';
 import {
   EventPostMeta,
@@ -257,14 +258,16 @@ export default function MyPageEvents() {
         const ownedEvents = Array.isArray(myPostsData.events)
           ? myPostsData.events.map((ev) => ({ ...ev, is_owner: true }))
           : [];
-        const feedEvents = Array.isArray(data.events)
-          ? data.events.filter((item) => item.is_followed || item.is_owner)
-          : [];
+        const feedEvents = Array.isArray(data.events) ? data.events : [];
         const mergedMap = new Map();
         for (const ev of ownedEvents) mergedMap.set(String(ev.id || ev.event_id), ev);
         for (const ev of feedEvents) {
           const key = String(ev.id || ev.event_id);
-          if (!mergedMap.has(key)) mergedMap.set(key, ev);
+          if (mergedMap.has(key)) {
+            mergedMap.set(key, { ...ev, ...mergedMap.get(key), is_owner: true, is_followed: Boolean(ev.is_followed || mergedMap.get(key).is_followed) });
+          } else {
+            mergedMap.set(key, ev);
+          }
         }
         setEvents(Array.from(mergedMap.values()));
       } catch (err) {
@@ -276,7 +279,11 @@ export default function MyPageEvents() {
     fetchEvents();
   }, []);
 
+  const [searchParams] = useSearchParams();
+  const feedScope = searchParams.get('scope') === 'following' ? 'following' : 'all';
+
   const filteredEvents = events.filter(item => {
+    if (feedScope === 'following' && !item.is_followed) return false;
     if (filter === 'upcoming') return new Date(item.date) >= new Date();
     if (filter === 'registered') return item.is_registered;
     return true;
@@ -306,7 +313,11 @@ export default function MyPageEvents() {
         ) : filteredEvents.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '2.5rem 1rem', color: 'var(--slate-500)', backgroundColor: '#ffffff', borderRadius: '0.625rem', border: '1px solid var(--slate-200)' }}>
             <i className="fa-solid fa-calendar-xmark" style={{ fontSize: '2.25rem', marginBottom: '0.625rem', color: 'var(--slate-300)' }}></i>
-            <p style={{ fontSize: '0.875rem', fontWeight: 500 }}>No events found for this filter.</p>
+            <p style={{ fontSize: '0.875rem', fontWeight: 500 }}>
+              {feedScope === 'following'
+                ? 'No events from followed pages yet.'
+                : 'No events found for this filter.'}
+            </p>
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
