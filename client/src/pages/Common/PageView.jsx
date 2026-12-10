@@ -754,6 +754,9 @@ export default function PageView({ role = 'guest' }) {
                       <span>•</span>
                       <span><strong>{posts.length}</strong> posts</span>
                     </div>
+                    {page.page_description?.trim() && (
+                      <p className="fb-page-bio">{page.page_description.trim()}</p>
+                    )}
                   </div>
                 );
               })()}

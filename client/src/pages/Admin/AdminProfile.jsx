@@ -295,6 +295,9 @@ export default function AdminProfile() {
                     <span>•</span>
                     <span><strong>{posts.length}</strong> posts</span>
                   </div>
+                  {user.bio?.trim() && (
+                    <p className="fb-page-bio">{user.bio.trim()}</p>
+                  )}
                 </div>
               </div>
 

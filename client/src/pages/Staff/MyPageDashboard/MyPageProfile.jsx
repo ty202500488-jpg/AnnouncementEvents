@@ -718,6 +718,9 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
                   <span>•</span>
                   <span><strong>{posts.length}</strong> posts</span>
                 </div>
+                {pageData?.description?.trim() && (
+                  <p className="fb-page-bio">{pageData.description.trim()}</p>
+                )}
               </div>
             </div>
 

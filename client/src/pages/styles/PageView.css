@@ -209,6 +209,16 @@
   flex-wrap: wrap;
 }
 
+.fb-page-bio {
+  margin: 0.45rem 0 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: #475569;
+  max-width: 600px;
+  white-space: pre-line;
+  word-break: break-word;
+}
+
 .fb-badge-pill {
   display: inline-flex;
   align-items: center;
