@@ -133,7 +133,6 @@ const SystemSettings = () => {
   const [metadata, setMetadata] = useState({ updatedAt: null, updatedBy: null, emailConfigured: true });
   const [errors, setErrors] = useState({});
   const [toast, setToast] = useState(null);
-  const [showResetConfirmModal, setShowResetConfirmModal] = useState(false);
 
   // Admin Change Password State
   const [passwordForm, setPasswordForm] = useState({
@@ -956,18 +955,6 @@ const SystemSettings = () => {
                 ))
               )}
             </nav>
-
-            <div className="admin-crimson-reset-box">
-              <button
-                type="button"
-                className="admin-crimson-reset-btn"
-                onClick={() => setShowResetConfirmModal(true)}
-                aria-label="Reset All to Defaults"
-              >
-                <i className="fa-solid fa-arrow-rotate-left" aria-hidden="true"></i>
-                <span>Reset All to Defaults</span>
-              </button>
-            </div>
           </aside>
 
           {/* Main Content Workspace */}
@@ -2081,23 +2068,6 @@ const SystemSettings = () => {
             </div>
           );
         })()}
-
-        {/* RESET DEFAULTS CONFIRMATION MODAL */}
-        <ConfirmationModal
-          isOpen={showResetConfirmModal}
-          title="Confirm Reset to System Defaults"
-          variant="danger"
-          confirmText="Confirm Reset"
-          cancelText="Cancel"
-          message="Are you sure you want to reset all configuration fields to original default values? Click Save Changes afterward to commit."
-          onConfirm={() => {
-            setSettings(DEFAULT_SETTINGS);
-            setErrors({});
-            setShowResetConfirmModal(false);
-            showNotification('success', 'Settings reset to system default values. Click Save Changes to commit.');
-          }}
-          onCancel={() => setShowResetConfirmModal(false)}
-        />
 
         {/* CREATE SCHOOL YEAR MODAL */}
         {createYearModalOpen && (
