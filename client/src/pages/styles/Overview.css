@@ -1941,17 +1941,22 @@
   }
 }
 
-@media (max-width: 640px) {
-  .admin-overview-wrapper {
-    gap: 14px;
-  }
-
+@media (max-width: 767px) {
   .admin-overview-wrapper .ov-page-header {
+    position: relative;
+    flex-direction: column;
+    align-items: stretch;
     gap: 0.75rem;
   }
 
-  .admin-overview-wrapper .overview-title {
-    font-size: 1.25rem;
+  .admin-overview-wrapper .ov-page-title-block {
+    gap: 0.35rem;
+  }
+
+  .admin-overview-wrapper .ov-breadcrumb {
+    min-height: 38px;
+    padding-right: 132px;
+    flex-wrap: wrap;
   }
 
   .admin-overview-wrapper .ov-page-actions {
@@ -2020,10 +2025,32 @@
   }
 
   .admin-overview-wrapper .ov-quick-menu {
-    left: 0;
     right: 0;
-    width: 100%;
-    min-width: 0;
+    left: auto;
+    min-width: 210px;
+    max-width: calc(100vw - 1.4rem);
+  }
+
+  .admin-overview-wrapper .ov-page-actions > .admin-account-actions {
+    position: absolute;
+    top: 0;
+    right: 3rem;
+    z-index: 35;
+    height: 38px;
+  }
+
+  .admin-overview-wrapper .ov-page-actions > .admin-account-actions .admin-account-divider {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .admin-overview-wrapper {
+    gap: 14px;
+  }
+
+  .admin-overview-wrapper .overview-title {
+    font-size: 1.25rem;
   }
 
   .admin-overview-wrapper .ov-welcome-banner {
