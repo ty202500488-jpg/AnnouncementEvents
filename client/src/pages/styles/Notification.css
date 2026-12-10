@@ -26,6 +26,17 @@
     color: #0f172a;
 }
 
+@media (max-width: 640px) {
+    .fb-notif-dropdown {
+        position: fixed;
+        top: 62px;
+        left: 0.5rem;
+        right: 0.5rem;
+        width: auto;
+        max-width: none;
+    }
+}
+
 .fb-notif-dropdown-top {
     padding: 0.875rem 1rem 0.65rem;
     border-bottom: 1px solid #f1f5f9;

@@ -227,6 +227,7 @@ export default function Events() {
                   isEvent={true}
                   deptName={deptName}
                   fallbackCode={avatarText}
+                  onAuthorClick={item.page_id ? () => navigate(`/student/page/${item.page_id}`) : null}
                   onOpenEventDetails={() => setSelectedEventModal(item)}
                   canFollow={Boolean(item.page_id)}
                   isFollowed={isFollowed}

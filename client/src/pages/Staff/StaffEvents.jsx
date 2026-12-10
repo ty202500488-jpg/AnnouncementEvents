@@ -165,6 +165,7 @@ export default function StaffEvents() {
                   isEvent={true}
                   deptName={deptName}
                   fallbackCode={avatarText}
+                  onAuthorClick={item.page_id ? () => navigate(`/staff/page/${item.page_id}`) : null}
                   onOpenEventDetails={() => setSelectedEventModal(item)}
                   canFollow={Boolean(item.page_id)}
                   isFollowed={isFollowed}

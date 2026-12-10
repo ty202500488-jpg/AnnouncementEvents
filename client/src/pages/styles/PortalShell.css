@@ -1314,7 +1314,7 @@
 
 @media (max-width: 767px) {
   .student-dashboard-wrapper.fb-shell-layout .header {
-    min-height: 64px;
+    min-height: 58px;
     padding: 0 0.75rem;
   }
 
@@ -1323,7 +1323,7 @@
   }
 
   .student-dashboard-wrapper.fb-shell-layout .header-container {
-    height: 64px;
+    height: 58px;
     flex-wrap: nowrap !important;
     gap: 0.5rem;
   }
@@ -1405,18 +1405,19 @@
   }
 
   .fb-event-reg-btn {
-    width: 26px !important;
-    height: 26px !important;
-    border-radius: 7px !important;
-    padding: 0 !important;
+    width: auto !important;
+    min-height: 34px !important;
+    height: auto !important;
+    border-radius: 9px !important;
+    padding: 0.35rem 0.7rem !important;
     justify-content: center !important;
-    gap: 0 !important;
+    gap: 0.35rem !important;
     flex-shrink: 0 !important;
-    font-size: 0.78rem !important;
+    font-size: 0.74rem !important;
   }
 
   .fb-event-reg-btn .fb-event-reg-label {
-    display: none !important;
+    display: inline !important;
   }
 
   .student-dashboard-wrapper.fb-shell-layout .search-wrapper {
@@ -1424,12 +1425,6 @@
     min-height: 40px;
     padding: 0 0.3rem 0 0.75rem;
     gap: 0.35rem;
-  }
-
-  .student-dashboard-wrapper.fb-shell-layout .search-wrapper {
-    height: 44px;
-    min-height: 44px;
-    padding-left: 0.75rem;
   }
 
   .student-dashboard-wrapper.fb-shell-layout .search-input,
@@ -2212,8 +2207,47 @@
   border-radius: 16px;
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
   padding: 1.05rem 0 1.1rem;
-  overflow: hidden;
+  overflow: visible;
   transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.pf-post-card:has([aria-expanded="true"]) {
+  z-index: 20;
+}
+
+.pf-action-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0.75rem 1.15rem 0.15rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid #e6ebf0;
+}
+
+.pf-action-bar.is-open-event {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.pf-approval-notice {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.5rem;
+  margin: 0.65rem 1.15rem 0.15rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.6rem;
+  font-size: 0.75rem;
+  line-height: 1.38;
+  min-width: 0;
+}
+
+.pf-approval-notice-hint {
+  flex: 1 1 180px;
+  min-width: 0;
+  white-space: normal;
+  word-break: break-word;
 }
 
 .pf-post-card:hover {
@@ -2893,49 +2927,6 @@
   min-height: 32px;
 }
 
-@media (max-width: 640px) {
-  .pf-post-card {
-    border-radius: 14px;
-    padding: 0.9rem 0 0.95rem;
-  }
-
-  .pf-pinned-banner {
-    margin: -0.22rem 0.9rem 0.65rem;
-    padding: 0 0 0.55rem;
-    font-size: 0.78rem;
-  }
-
-  .pf-post-header {
-    padding: 0 0.9rem 0.65rem;
-  }
-
-  .pf-post-body {
-    padding: 0.1rem 0.9rem 0;
-  }
-
-  .pf-post-title {
-    font-size: 0.98rem;
-  }
-
-  .pf-post-text {
-    font-size: 0.86rem;
-  }
-
-  .pf-event-strip {
-    margin: 0.75rem 0.9rem 0;
-    padding: 0.55rem 0.75rem;
-  }
-
-  .pf-post-media {
-    margin: 0.75rem 0.9rem 0;
-    max-height: 260px;
-  }
-
-  .pf-post-media img {
-    max-height: 260px;
-  }
-}
-
 /* Account Switch Transition Overlay */
 @keyframes fb-switch-fade-in {
   from {
@@ -3072,27 +3063,6 @@
     padding: 0 0.65rem !important;
   }
 
-  .student-dashboard-wrapper.fb-shell-layout .fb-brand-logo {
-    width: 32px !important;
-    height: 32px !important;
-  }
-
-  .student-dashboard-wrapper.fb-shell-layout .fb-brand-wordmark {
-    font-size: 0.95rem !important;
-  }
-
-  .student-dashboard-wrapper.fb-shell-layout .search-container input {
-    height: 36px !important;
-    font-size: 0.8rem !important;
-  }
-
-  .student-dashboard-wrapper.fb-shell-layout .fb-icon-btn,
-  .student-dashboard-wrapper.fb-shell-layout .notif-btn {
-    width: 34px !important;
-    height: 34px !important;
-    font-size: 0.9rem !important;
-  }
-
   .student-dashboard-wrapper.fb-shell-layout .fb-avatar-badge {
     width: 32px !important;
     height: 32px !important;
@@ -3100,53 +3070,54 @@
   }
 
   .student-dashboard-wrapper.fb-shell-layout .fb-center-track {
-    padding: 0.55rem 0.55rem 4.5rem !important;
-    gap: 0.5rem !important;
+    padding: 0.6rem 0.6rem calc(4.75rem + env(safe-area-inset-bottom)) !important;
+    gap: 0.65rem !important;
   }
 
   .student-dashboard-wrapper.fb-shell-layout.fb-no-right-sidebar .fb-center-track {
-    padding: 0 0 4.5rem 0 !important;
+    padding: 0 0 calc(4.75rem + env(safe-area-inset-bottom)) 0 !important;
     gap: 0 !important;
   }
 
+  /* Post Cards: preserve exact desktop layout & elements, shrink proportionally */
   .pf-post-card {
-    border-radius: 11px;
-    padding: 0.58rem 0 0.62rem;
+    border-radius: 13px;
+    padding: 0.8rem 0 0.85rem;
   }
 
   .pf-pinned-banner {
-    margin: -0.15rem 0.68rem 0.48rem;
-    padding: 0 0 0.42rem;
-    font-size: 0.72rem;
-    gap: 0.35rem;
+    margin: -0.18rem 0.85rem 0.55rem;
+    padding: 0 0 0.48rem;
+    font-size: 0.74rem;
+    gap: 0.38rem;
   }
 
   .pf-post-header {
-    padding: 0 0.68rem 0.38rem;
-    gap: 0.45rem;
-    align-items: center;
+    padding: 0 0.85rem 0.55rem;
+    gap: 0.5rem;
+    align-items: flex-start;
   }
 
   .pf-post-author {
-    gap: 0.45rem;
+    gap: 0.55rem;
     min-width: 0;
     flex: 1;
   }
 
   .pf-post-author > div:first-child {
-    width: 30px !important;
-    height: 30px !important;
-    font-size: 0.64rem !important;
+    width: 34px !important;
+    height: 34px !important;
+    font-size: 0.68rem !important;
   }
 
   .pf-post-author-row {
-    flex-wrap: nowrap;
-    gap: 0.25rem;
+    flex-wrap: wrap;
+    gap: 0.28rem 0.35rem;
     min-width: 0;
   }
 
   .pf-post-author-name {
-    font-size: 0.79rem;
+    font-size: 0.84rem;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -3154,101 +3125,125 @@
   }
 
   .pf-follow-link {
-    font-size: 0.7rem;
+    font-size: 0.74rem;
     flex-shrink: 0;
     white-space: nowrap;
   }
 
   .pf-post-submeta {
-    font-size: 0.66rem;
-    gap: 0.22rem;
-    margin-top: 0.05rem;
+    font-size: 0.69rem;
+    gap: 0.25rem;
+    margin-top: 0.1rem;
+  }
+
+  .pf-post-header-right {
+    gap: 0.3rem;
   }
 
   .pf-type-pill {
-    width: 24px;
-    height: 24px;
-    padding: 0;
-    border-radius: 50%;
+    width: auto;
+    height: 22px;
+    padding: 0 0.52rem;
+    border-radius: 9999px;
     justify-content: center;
-    gap: 0;
-    font-size: 0.66rem;
+    gap: 0.26rem;
+    font-size: 0.65rem;
     flex-shrink: 0;
   }
 
+  .pf-type-pill i {
+    font-size: 0.62rem;
+  }
+
   .pf-type-pill > span {
-    display: none;
+    display: inline;
   }
 
   .pf-post-body {
-    padding: 0.05rem 0.68rem 0;
+    padding: 0.1rem 0.85rem 0;
   }
 
   .pf-post-title {
-    font-size: 0.86rem;
-    line-height: 1.28;
+    font-size: 0.94rem;
+    line-height: 1.32;
   }
 
   .pf-post-text {
-    font-size: 0.76rem;
-    line-height: 1.4;
-    margin-top: 0.22rem !important;
+    font-size: 0.83rem;
+    line-height: 1.5;
+    margin-top: 0.32rem !important;
   }
 
   .pf-event-strip {
-    margin: 0.45rem 0.68rem 0;
-    padding: 0.36rem 0.55rem;
-    border-radius: 8px;
-    flex-wrap: nowrap;
+    margin: 0.65rem 0.85rem 0;
+    padding: 0.5rem 0.68rem;
+    border-radius: 10px;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.4rem;
+    gap: 0.45rem 0.65rem;
   }
 
   .pf-event-strip-items {
-    flex-wrap: nowrap;
-    flex: 1;
+    flex-wrap: wrap;
+    flex: 1 1 auto;
     min-width: 0;
-    overflow: hidden;
-    gap: 0.45rem;
+    overflow: visible;
+    gap: 0.35rem 0.7rem;
   }
 
   .pf-event-meta-chip {
-    font-size: 0.66rem;
-    gap: 0.22rem;
-    white-space: nowrap;
+    font-size: 0.72rem;
+    gap: 0.28rem;
     min-width: 0;
   }
 
-  .pf-event-meta-chip span {
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .pf-event-meta-chip i {
+    font-size: 0.72rem;
   }
 
   .pf-event-details-hint {
-    font-size: 0;
-    gap: 0;
+    font-size: 0.7rem;
+    gap: 0.24rem;
     margin-left: auto;
     flex-shrink: 0;
   }
 
   .pf-event-details-hint i {
-    font-size: 0.72rem;
+    font-size: 0.62rem;
   }
 
   .pf-post-media {
-    margin: 0.45rem 0.68rem 0;
-    border-radius: 8px;
-    max-height: 170px;
+    margin: 0.65rem 0.85rem 0;
+    border-radius: 10px;
   }
 
-  .pf-post-media img {
-    max-height: 170px;
+  .pf-post-media:not(.pf-post-media-multi) {
+    max-height: 320px;
+  }
+
+  .pf-post-media:not(.pf-post-media-multi) img {
+    max-height: 320px;
+  }
+
+  .pf-post-media.pf-post-media-multi {
+    max-height: none;
+  }
+
+  .pf-action-bar {
+    margin: 0.65rem 0.85rem 0.1rem;
+    padding-top: 0.6rem;
+  }
+
+  .pf-approval-notice {
+    margin: 0.55rem 0.85rem 0.1rem;
+    padding: 0.45rem 0.65rem;
+    font-size: 0.72rem;
   }
 
   .mobile-bottom-nav.portal-mobile-nav {
-    height: 56px !important;
-    padding: 0.25rem 0.2rem !important;
+    height: calc(56px + env(safe-area-inset-bottom)) !important;
+    padding: 0.25rem 0.2rem env(safe-area-inset-bottom) !important;
   }
 
   .mobile-bottom-nav.portal-mobile-nav a,
@@ -3265,36 +3260,109 @@
 
 @media (max-width: 480px) {
   .pf-post-card {
-    border-radius: 10px;
-    padding: 0.5rem 0 0.55rem;
+    border-radius: 12px;
+    padding: 0.7rem 0 0.75rem;
+  }
+
+  .pf-pinned-banner {
+    margin: -0.15rem 0.72rem 0.48rem;
+    padding: 0 0 0.42rem;
+    font-size: 0.71rem;
   }
 
   .pf-post-header {
-    padding: 0 0.6rem 0.32rem;
+    padding: 0 0.72rem 0.48rem;
   }
 
   .pf-post-author > div:first-child {
-    width: 28px !important;
-    height: 28px !important;
-    font-size: 0.6rem !important;
+    width: 31px !important;
+    height: 31px !important;
+    font-size: 0.62rem !important;
+  }
+
+  .pf-post-author-name {
+    font-size: 0.8rem;
+  }
+
+  .pf-post-submeta {
+    font-size: 0.66rem;
+  }
+
+  .pf-type-pill {
+    height: 21px;
+    padding: 0 0.44rem;
+    font-size: 0.62rem;
   }
 
   .pf-post-body {
-    padding: 0 0.6rem;
+    padding: 0.08rem 0.72rem 0;
+  }
+
+  .pf-post-title {
+    font-size: 0.89rem;
+  }
+
+  .pf-post-text {
+    font-size: 0.8rem;
   }
 
   .pf-event-strip {
-    margin: 0.38rem 0.6rem 0;
-    padding: 0.32rem 0.5rem;
+    margin: 0.55rem 0.72rem 0;
+    padding: 0.45rem 0.6rem;
+  }
+
+  .pf-event-meta-chip {
+    font-size: 0.69rem;
   }
 
   .pf-post-media {
-    margin: 0.38rem 0.6rem 0;
-    max-height: 150px;
+    margin: 0.55rem 0.72rem 0;
   }
 
-  .pf-post-media img {
-    max-height: 150px;
+  .pf-post-media:not(.pf-post-media-multi) {
+    max-height: 270px;
+  }
+
+  .pf-post-media:not(.pf-post-media-multi) img {
+    max-height: 270px;
+  }
+
+  .pf-post-media.pf-post-media-multi.is-count-2 .pf-post-media-tile {
+    height: 185px;
+  }
+
+  .pf-post-media.pf-post-media-multi.is-count-3 .pf-post-media-tile:first-child {
+    height: 175px;
+  }
+
+  .pf-post-media.pf-post-media-multi.is-count-3 .pf-post-media-tile:not(:first-child) {
+    height: 130px;
+  }
+
+  .pf-post-media.pf-post-media-multi.is-count-4 .pf-post-media-tile {
+    height: 140px;
+  }
+
+  .pf-post-media.pf-post-media-multi.is-count-5 .pf-post-media-tile:nth-child(1),
+  .pf-post-media.pf-post-media-multi.is-count-5 .pf-post-media-tile:nth-child(2) {
+    height: 150px;
+  }
+
+  .pf-post-media.pf-post-media-multi.is-count-5 .pf-post-media-tile:nth-child(3),
+  .pf-post-media.pf-post-media-multi.is-count-5 .pf-post-media-tile:nth-child(4),
+  .pf-post-media.pf-post-media-multi.is-count-5 .pf-post-media-tile:nth-child(5) {
+    height: 108px;
+  }
+
+  .pf-action-bar {
+    margin: 0.55rem 0.72rem 0.1rem;
+    padding-top: 0.5rem;
+  }
+
+  .pf-approval-notice {
+    margin: 0.5rem 0.72rem 0.1rem;
+    padding: 0.4rem 0.6rem;
+    font-size: 0.7rem;
   }
 }
 

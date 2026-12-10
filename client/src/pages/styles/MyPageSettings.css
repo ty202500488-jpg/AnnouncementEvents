@@ -987,9 +987,20 @@
   .fb-settings-nav-groups {
     flex-direction: row;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
     gap: 0.45rem;
     padding-bottom: 0.15rem;
     scrollbar-width: none;
+  }
+
+  .fb-settings-back-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .fb-settings-search-clear {
+    width: 28px;
+    height: 28px;
   }
 
   .fb-settings-nav-groups::-webkit-scrollbar {
@@ -1011,6 +1022,7 @@
 
   .fb-settings-nav-item {
     width: auto;
+    min-height: 40px;
     padding: 0.45rem 0.8rem;
     border-radius: 9999px;
     border: 1px solid #e2e8f0;
@@ -1053,11 +1065,73 @@
   }
 
   .fb-settings-main {
-    padding: 1.25rem 1rem 4.5rem;
+    padding: 1.25rem 1rem calc(5.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 768px) {
+  .fb-settings-main {
+    padding: 1rem 0.85rem calc(5.5rem + env(safe-area-inset-bottom));
+  }
+
+  .fb-settings-search input {
+    font-size: 1rem;
+    height: 42px;
+  }
+
+  .fb-settings-row-control input,
+  .fb-settings-row-control select,
+  .fb-settings-row-control textarea {
+    font-size: 1rem;
+  }
+
+  .fb-settings-row-control input,
+  .fb-settings-row-control select {
+    min-height: 44px;
+  }
+
+  .fb-settings-eye-btn {
+    min-width: 38px;
+    min-height: 38px;
+    right: 0.25rem;
+  }
+
+  .fb-settings-password-wrap input {
+    padding-right: 2.75rem;
   }
 }
 
 @media (max-width: 680px) {
+  .fb-settings-card-header,
+  .fb-settings-owner-row,
+  .fb-settings-meta-cell,
+  .fb-settings-faq-trigger,
+  .fb-settings-faq-answer {
+    padding-left: 1.1rem;
+    padding-right: 1.1rem;
+  }
+
+  .fb-settings-turnover-wrap .lp-card {
+    padding: 1rem 1.1rem !important;
+  }
+
+  .fb-settings-owner-meta p,
+  .fb-settings-meta-value {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .fb-settings-row-text h3 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .fb-settings-always-on {
+    margin-left: 0;
+  }
+
   .fb-settings-form-row {
     grid-template-columns: 1fr;
     gap: 0.5rem;
@@ -1070,11 +1144,45 @@
 
   .fb-settings-list-row {
     padding: 0.95rem 1.1rem;
+    flex-wrap: nowrap;
+    gap: 0.75rem;
+  }
+
+  .fb-settings-list-row:has(.fb-btn-secondary, .fb-btn-danger) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .fb-settings-list-row .fb-btn-secondary,
+  .fb-settings-list-row .fb-btn-danger {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .fb-settings-card-footer {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0.9rem 1.1rem;
+    gap: 0.75rem;
+  }
+
+  .fb-settings-footer-actions {
+    margin-left: 0;
+    width: 100%;
     flex-wrap: wrap;
+  }
+
+  .fb-settings-footer-actions > button {
+    flex: 1 1 auto;
+    min-height: 44px;
   }
 
   .fb-settings-meta-grid {
     grid-template-columns: 1fr;
+  }
+
+  .fb-settings-meta-grid--bordered .fb-settings-meta-cell:nth-child(odd) {
+    border-right: none;
   }
 
   .fb-settings-meta-cell:first-child {

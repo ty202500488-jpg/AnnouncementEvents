@@ -48,6 +48,7 @@ export default function AdminProfile() {
           email: parsed.email || 'admin@wmsu.edu.ph',
           employeeId: parsed.employee_id || parsed.student_id || 'ADMIN-001',
           bio: parsed.bio || 'Official university page managing campus-wide announcements, events, and institutional updates.',
+          avatarUrl: parsed.avatar_url || '',
         };
         setUser(initialData);
         setFormData(initialData);
@@ -142,13 +143,13 @@ export default function AdminProfile() {
         });
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
-          setSaveMessage(errData.message || 'Failed to update official page profile.');
+          setSaveMessage({ type: 'error', text: errData.message || 'Failed to update official page profile.' });
           setTimeout(() => setSaveMessage(''), 4000);
           return;
         }
       } catch (err) {
         console.warn('Failed to update official page on server:', err);
-        setSaveMessage('Network error updating official page profile.');
+        setSaveMessage({ type: 'error', text: 'Network error updating official page profile.' });
         setTimeout(() => setSaveMessage(''), 4000);
         return;
       }
@@ -201,7 +202,7 @@ export default function AdminProfile() {
         setTimeout(() => setSaveMessage(''), 3000);
         setConfirmAction(null);
       } else {
-        setSaveMessage(data.message || 'Failed to update post status.');
+        setSaveMessage({ type: 'error', text: data.message || 'Failed to update post status.' });
         setTimeout(() => setSaveMessage(''), 4000);
         setConfirmAction(null);
       }
@@ -225,30 +226,39 @@ export default function AdminProfile() {
   return (
     <AdminLayout fullBleed showFloatingAccountActions>
       <div className="pageview-wrapper" style={{ height: '100%', overflowY: 'auto' }}>
-        {saveMessage && (
-          <div
-            style={{
-              maxWidth: '1060px',
-              width: '100%',
-              margin: '0.75rem auto 0',
-              padding: '0.75rem 1rem',
-              borderRadius: '0.75rem',
-              backgroundColor: '#ecfdf5',
-              border: '1px solid #a7f3d0',
-              color: '#047857',
-              fontSize: '0.85rem',
-              fontWeight: 600,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-            }}
-          >
-            <span><i className="fa-solid fa-circle-check" style={{ marginRight: '0.5rem' }}></i>{saveMessage}</span>
-            <button type="button" onClick={() => setSaveMessage('')} style={{ background: 'none', border: 'none', color: '#047857', cursor: 'pointer' }}>
-              <i className="fa-solid fa-xmark"></i>
-            </button>
-          </div>
-        )}
+        {saveMessage && (() => {
+          const isError = typeof saveMessage === 'object' && saveMessage.type === 'error';
+          const text = typeof saveMessage === 'object' ? saveMessage.text : saveMessage;
+          return (
+            <div
+              role={isError ? 'alert' : 'status'}
+              style={{
+                maxWidth: '1060px',
+                width: '100%',
+                margin: '0.75rem auto 0',
+                padding: '0.75rem 1rem',
+                borderRadius: '0.75rem',
+                backgroundColor: isError ? '#fef2f2' : '#ecfdf5',
+                border: `1px solid ${isError ? '#fecaca' : '#a7f3d0'}`,
+                color: isError ? '#991b1b' : '#047857',
+                fontSize: '0.85rem',
+                fontWeight: 600,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.75rem',
+              }}
+            >
+              <span>
+                <i className={`fa-solid ${isError ? 'fa-circle-exclamation' : 'fa-circle-check'}`} style={{ marginRight: '0.5rem' }}></i>
+                {text}
+              </span>
+              <button type="button" onClick={() => setSaveMessage('')} style={{ background: 'none', border: 'none', color: isError ? '#991b1b' : '#047857', cursor: 'pointer' }}>
+                <i className="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+          );
+        })()}
 
         {/* PAGEVIEW HERO COVER & PROFILE SECTION (Matched to Staff MyPageProfile) */}
         <section className="fb-cover-container">
@@ -447,9 +457,11 @@ export default function AdminProfile() {
               style={{
                 backgroundColor: '#ffffff',
                 borderRadius: '1rem',
-                padding: '2rem',
+                padding: '1.5rem',
                 maxWidth: '500px',
                 width: '100%',
+                maxHeight: '90dvh',
+                overflowY: 'auto',
                 boxShadow: '0 10px 25px rgba(0, 0, 0, 0.15)',
                 border: '1px solid #e2e8f0',
               }}

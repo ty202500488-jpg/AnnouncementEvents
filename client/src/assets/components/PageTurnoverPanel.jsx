@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import SearchableUserSelect from './SearchableUserSelect';
 
 export default function PageTurnoverPanel({ onToast }) {
   const [loading, setLoading] = useState(true);
@@ -65,6 +66,18 @@ export default function PageTurnoverPanel({ onToast }) {
   useEffect(() => {
     fetchTurnoverData();
   }, [fetchTurnoverData]);
+
+  const searchableCandidates = useMemo(
+    () =>
+      (data.eligibleCandidates || []).map((c) => ({
+        id: c.user_id,
+        full_name: c.full_name,
+        email: c.email,
+        student_id: c.student_number || '',
+        role: c.role_name || 'Student',
+      })),
+    [data.eligibleCandidates]
+  );
 
   const handleSubmitRequest = async (e) => {
     e.preventDefault();
@@ -242,22 +255,15 @@ export default function PageTurnoverPanel({ onToast }) {
           ) : (
             <form onSubmit={handleSubmitRequest} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.3rem' }}>
-                  Incoming Staff Member (Verified WMSU Account) *
-                </label>
-                <select
-                  required
+                <SearchableUserSelect
+                  users={searchableCandidates}
                   value={incomingStaffId}
-                  onChange={(e) => setIncomingStaffId(e.target.value)}
-                  style={{ width: '100%', padding: '0.55rem 0.7rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
-                >
-                  <option value="">Select verified student or staff...</option>
-                  {data.eligibleCandidates.map((c) => (
-                    <option key={c.user_id} value={c.user_id}>
-                      {c.full_name} ({c.email}){c.student_number ? ` — ${c.student_number}` : ''}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setIncomingStaffId(val)}
+                  label="Incoming Staff Member (Verified WMSU Account)"
+                  placeholder="Search by name, WMSU email, or student ID..."
+                  required
+                  enableRemoteSearch={false}
+                />
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem' }}>

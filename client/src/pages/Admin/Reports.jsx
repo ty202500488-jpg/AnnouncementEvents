@@ -312,7 +312,12 @@ const Reports = () => {
       return;
     }
 
-    const fmt = (d) => d.toISOString().split('T')[0];
+    const fmt = (d) => {
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    };
     const now = new Date();
     let start = new Date(now);
     let end = new Date(now);

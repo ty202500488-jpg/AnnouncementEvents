@@ -347,7 +347,7 @@ router.post('/create-page', async (req, res) => {
         await client.query(
             `INSERT INTO page_members (page_id, user_id, role_on_page, assigned_by, status)
              VALUES ($1, $2, 'Admin', $2, 'Active')
-             ON CONFLICT (page_id, user_id) DO NOTHING`,
+             ON CONFLICT (page_id, user_id) WHERE status = 'Active' DO NOTHING`,
             [newPage.page_id, user.user_id]
         );
 
@@ -414,14 +414,25 @@ const handleUpdateMyPage = async (req, res) => {
             Object.prototype.hasOwnProperty.call(req.body || {}, 'coverUrl') ||
             Object.prototype.hasOwnProperty.call(req.body || {}, 'cover_url');
         const rawCover = coverUrl !== undefined ? coverUrl : cover_url;
-        const categoryVal = req.body?.category ? String(req.body.category).trim() : null;
+        const rawCat = req.body?.category ? String(req.body.category).trim().toLowerCase() : '';
+        let categoryVal = null;
+        if (rawCat) {
+            if (rawCat === 'department' || rawCat.includes('college') || rawCat.includes('department')) {
+                categoryVal = 'department';
+            } else if (rawCat === 'office' || rawCat.includes('office')) {
+                categoryVal = 'office';
+            } else if (rawCat === 'organization' || rawCat.includes('org') || rawCat.includes('council')) {
+                categoryVal = 'organization';
+            }
+        }
         const updRes = await pool.query(
             `UPDATE pages
              SET page_name = COALESCE($1, page_name),
                  page_description = COALESCE($2, page_description),
                  avatar_url = CASE WHEN $5::boolean THEN NULLIF(TRIM(COALESCE($3, '')), '') ELSE avatar_url END,
                  page_type = COALESCE($6, page_type),
-                 cover_url = CASE WHEN $8::boolean THEN NULLIF(TRIM(COALESCE($7, '')), '') ELSE cover_url END
+                 cover_url = CASE WHEN $8::boolean THEN NULLIF(TRIM(COALESCE($7, '')), '') ELSE cover_url END,
+                 updated_at = NOW()
              WHERE page_id = $4
              RETURNING *`,
             [

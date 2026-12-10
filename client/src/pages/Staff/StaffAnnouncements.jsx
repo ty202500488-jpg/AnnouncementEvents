@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import StaffDashboardLayout from '../../assets/components/StaffDashboardLayout';
 import { PortalFeedPostCard } from '../../assets/components/PortalShellElements';
 import { getHighlightedCardProps, useHighlightedPost } from '../../utils/notificationUtils';
 import '../styles/StaffDashboard.css';
 
 export default function StaffAnnouncements() {
+  const navigate = useNavigate();
   const [announcements, setAnnouncements] = useState([]);
   const [loading, setLoading] = useState(true);
   const highlightedPostId = useHighlightedPost(!loading && announcements.length > 0);
@@ -110,6 +111,7 @@ export default function StaffAnnouncements() {
                   isEvent={false}
                   deptName={deptName}
                   fallbackCode={item.code || item.department_code}
+                  onAuthorClick={item.page_id ? () => navigate(`/staff/page/${item.page_id}`) : null}
                   canFollow={Boolean(item.page_id)}
                   isFollowed={isFollowed}
                   onToggleFollow={item.page_id ? () => handleToggleFollow(item.page_id, isFollowed) : null}

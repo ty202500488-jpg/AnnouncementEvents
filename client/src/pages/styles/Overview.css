@@ -827,6 +827,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 0.5rem;
 }
 
@@ -1977,6 +1978,50 @@
   .admin-overview-wrapper .ov-quick-actions-wrap > .ov-btn {
     width: 100%;
     justify-content: center;
+  }
+
+  .admin-overview-wrapper .ov-page-actions .admin-account-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+
+  .admin-overview-wrapper .ov-page-actions .admin-account-divider {
+    display: none;
+  }
+
+  .admin-overview-wrapper .ov-scope-pill {
+    white-space: normal;
+    max-width: 100%;
+  }
+
+  .admin-overview-wrapper .ov-btn {
+    padding: 0 10px;
+    gap: 6px;
+    font-size: 0.76rem;
+  }
+
+  .admin-overview-wrapper .ov-section-heading {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+
+  .admin-overview-wrapper .ov-chart-body {
+    min-height: 0;
+  }
+
+  .admin-overview-wrapper .ov-svg-chart {
+    height: auto;
+    max-height: 210px;
+    overflow: hidden;
+  }
+
+  .admin-overview-wrapper .ov-ref-chart-card .ov-empty-box.compact {
+    margin: 0;
+  }
+
+  .admin-overview-wrapper .ov-chart-tooltip {
+    max-width: calc(100% - 16px);
+    min-width: 0;
   }
 
   .admin-overview-wrapper .ov-quick-menu {

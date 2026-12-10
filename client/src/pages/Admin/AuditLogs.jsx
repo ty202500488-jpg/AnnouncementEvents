@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import AdminLayout from '../../assets/components/AdminLayout'; // Adjust path if AdminLayout is in components
 import AdminAccountActions from '../../assets/components/AdminAccountActions';
 import Pagination from '../../assets/components/Pagination';
@@ -107,8 +108,14 @@ const AuditLogs = () => {
       start.setDate(now.getDate() - 30);
     }
 
-    setStartDate(start.toISOString().split('T')[0]);
-    setEndDate(now.toISOString().split('T')[0]);
+    const fmtLocal = (d) => {
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    };
+    setStartDate(fmtLocal(start));
+    setEndDate(fmtLocal(now));
     setCurrentPage(1);
   }, [periodPreset]);
 
@@ -327,7 +334,7 @@ const AuditLogs = () => {
           <div className="audit-header-title-block">
             <div className="audit-logs-breadcrumb">
               <i className="fa-solid fa-house" aria-hidden="true"></i>
-              <span onClick={() => window.location.href = '/admin'}>Home</span>
+              <Link to="/admin" style={{ color: 'inherit', textDecoration: 'none' }}>Home</Link>
               <span>/</span>
               <span className="current">Audit Logs</span>
             </div>

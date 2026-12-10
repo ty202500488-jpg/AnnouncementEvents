@@ -848,6 +848,7 @@ router.get('/admin/turnover/requests', requireAdmin, async (req, res) => {
         const listRes = await pool.query(
             `SELECT r.*,
                     p.page_name, p.page_code, p.management_status,
+                    CASE WHEN p.avatar_url LIKE 'blob:%' THEN NULL ELSE p.avatar_url END AS avatar_url,
                     ou.first_name || ' ' || ou.last_name AS outgoing_staff_name,
                     ou.email AS outgoing_staff_email,
                     iu.first_name || ' ' || iu.last_name AS incoming_staff_name,

@@ -7,7 +7,8 @@ import ConfirmationModal from '../../assets/components/ConfirmationModal';
 import SearchableUserSelect from '../../assets/components/SearchableUserSelect';
 import '../styles/PageManagement.css';
 
-const VALID_PAGE_TABS = ['all', 'pending', 'active', 'suspended', 'archived', 'rejected'];const PageManagement = () => {
+const VALID_PAGE_TABS = ['all', 'pending', 'active', 'turnover', 'suspended', 'archived', 'rejected'];
+const PageManagement = () => {
   const navigate = useNavigate();
   const { tab: routeTab } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -28,8 +29,17 @@ const VALID_PAGE_TABS = ['all', 'pending', 'active', 'suspended', 'archived', 'r
   // Operational Data States
   const [pagesList, setPagesList] = useState([]);
   const [departmentsList, setDepartmentsList] = useState([]);
-  const [summaryCounts, setSummaryCounts] = useState({ total: 0, pending: 0, active: 0, suspended: 0, archived: 0 });
+  const [summaryCounts, setSummaryCounts] = useState({ total: 0, pending: 0, active: 0, suspended: 0, archived: 0, pendingTurnover: 0 });
   const [eligibleStaffUsers, setEligibleStaffUsers] = useState([]);
+
+  // Page Turnover States
+  const [turnoverRequests, setTurnoverRequests] = useState([]);
+  const [turnoverStatusFilter, setTurnoverStatusFilter] = useState('all');
+  const [turnoverLoading, setTurnoverLoading] = useState(false);
+  const [selectedTurnover, setSelectedTurnover] = useState(null);
+  const [turnoverRemarks, setTurnoverRemarks] = useState('');
+  const [assignmentHistory, setAssignmentHistory] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
 
   // Async States
   const [loading, setLoading] = useState(true);
@@ -95,10 +105,10 @@ const VALID_PAGE_TABS = ['all', 'pending', 'active', 'suspended', 'archived', 'r
     const token = localStorage.getItem('token');
 
     const params = new URLSearchParams({
-      tab: activeTab,
-      search: debouncedSearch,
-      category: categoryFilter,
-      department: departmentFilter,
+      tab: activeTab === 'turnover' ? 'all' : activeTab,
+      search: activeTab === 'turnover' ? '' : debouncedSearch,
+      category: activeTab === 'turnover' ? 'all' : categoryFilter,
+      department: activeTab === 'turnover' ? 'all' : departmentFilter,
       sort: sortOrder,
       page: pagination.page,
       limit: pagination.limit
@@ -149,6 +159,94 @@ const VALID_PAGE_TABS = ['all', 'pending', 'active', 'suspended', 'archived', 'r
   useEffect(() => {
     fetchPagesData();
   }, [fetchPagesData]);
+
+  // Fetch Page Turnover Requests when on the turnover tab
+  const fetchTurnoverRequests = useCallback(async () => {
+    if (activeTab !== 'turnover') return;
+    setTurnoverLoading(true);
+    const token = localStorage.getItem('token');
+    try {
+      const qs = new URLSearchParams({
+        status: turnoverStatusFilter,
+        search: debouncedSearch,
+      });
+      const res = await fetch(`/api/admin/turnover/requests?${qs.toString()}`, {
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': token ? `Bearer ${token}` : ''
+        }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setTurnoverRequests(data.requests || []);
+      }
+    } catch (err) {
+      console.error('Fetch Turnover Requests Error:', err);
+    } finally {
+      setTurnoverLoading(false);
+    }
+  }, [activeTab, turnoverStatusFilter, debouncedSearch]);
+
+  useEffect(() => {
+    fetchTurnoverRequests();
+  }, [fetchTurnoverRequests]);
+
+  const handleReviewTurnover = async (decision) => {
+    if (!selectedTurnover) return;
+    setSubmitting(true);
+    const token = localStorage.getItem('token');
+    try {
+      const res = await fetch(`/api/admin/turnover/requests/${selectedTurnover.transfer_id}/review`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': token ? `Bearer ${token}` : ''
+        },
+        body: JSON.stringify({
+          decision,
+          remarks: turnoverRemarks.trim() || undefined
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || 'Failed to review turnover request.');
+      }
+      setFeedback({
+        type: 'success',
+        message: data.message || (decision === 'approve' ? 'Page turnover approved.' : 'Page turnover rejected.')
+      });
+      setActiveModal(null);
+      setSelectedTurnover(null);
+      setTurnoverRemarks('');
+      fetchTurnoverRequests();
+      fetchPagesData();
+    } catch (err) {
+      setFeedback({ type: 'error', message: err.message });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleOpenHistoryModal = async (page) => {
+    setSelectedPage(page);
+    setAssignmentHistory([]);
+    setHistoryLoading(true);
+    setActiveModal('turnover_history');
+    const token = localStorage.getItem('token');
+    try {
+      const res = await fetch(`/api/admin/pages/${page.id}/assignment-history`, {
+        headers: { 'Authorization': token ? `Bearer ${token}` : '' }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setAssignmentHistory(data.history || []);
+      }
+    } catch (err) {
+      console.error('Fetch Page History Error:', err);
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
 
   // Fetch Assigned Staff Members for Selected Page
   const fetchPageStaff = async (pageId) => {
@@ -367,6 +465,7 @@ const VALID_PAGE_TABS = ['all', 'pending', 'active', 'suspended', 'archived', 'r
             { id: 'all', label: 'Total Pages', value: summaryCounts.total, icon: 'fa-layer-group', tone: 'blue', valTone: '' },
             { id: 'active', label: 'Active Pages', value: summaryCounts.active, icon: 'fa-circle-check', tone: 'emerald', valTone: 'tone-emerald' },
             { id: 'pending', label: 'Pending', value: summaryCounts.pending, icon: 'fa-hourglass-half', tone: 'amber', valTone: 'tone-amber' },
+            { id: 'turnover', label: 'Page Turnover', value: summaryCounts.pendingTurnover ?? 0, icon: 'fa-right-left', tone: 'amber', valTone: 'tone-amber' },
             { id: 'suspended', label: 'Suspended', value: summaryCounts.suspended, icon: 'fa-triangle-exclamation', tone: 'rose', valTone: 'tone-rose' },
             { id: 'archived', label: 'Archived', value: summaryCounts.archived, icon: 'fa-box-archive', tone: 'slate', valTone: 'tone-slate' },
             { id: 'rejected', label: 'Rejected', value: summaryCounts.rejected ?? 0, icon: 'fa-ban', tone: 'slate', valTone: 'tone-slate' }
@@ -415,6 +514,21 @@ const VALID_PAGE_TABS = ['all', 'pending', 'active', 'suspended', 'archived', 'r
               )}
             </div>
 
+            {activeTab === 'turnover' ? (
+              <select
+                className="admin-inline-select"
+                value={turnoverStatusFilter}
+                aria-label="Filter turnover requests by status"
+                onChange={(e) => setTurnoverStatusFilter(e.target.value)}
+              >
+                <option value="all">All Turnover Statuses</option>
+                <option value="Pending Admin Approval">Ready for Admin Approval</option>
+                <option value="Pending Incoming Acceptance">Waiting for Incoming Officer</option>
+                <option value="Approved">Approved</option>
+                <option value="Rejected">Rejected</option>
+              </select>
+            ) : (
+            <>
             <select 
               className="admin-inline-select"
               value={categoryFilter}
@@ -464,6 +578,8 @@ const VALID_PAGE_TABS = ['all', 'pending', 'active', 'suspended', 'archived', 'r
               <option value="newest">Sort: Newest First</option>
               <option value="oldest">Sort: Oldest First</option>
             </select>
+            </>
+            )}
 
             <button 
               type="button" 
@@ -474,6 +590,7 @@ const VALID_PAGE_TABS = ['all', 'pending', 'active', 'suspended', 'archived', 'r
                 setSearchQuery('');
                 setCategoryFilter('all');
                 setDepartmentFilter('all');
+                setTurnoverStatusFilter('all');
                 setSortOrder('newest');
                 setPagination(prev => ({ ...prev, page: 1 }));
               }}
@@ -484,6 +601,131 @@ const VALID_PAGE_TABS = ['all', 'pending', 'active', 'suspended', 'archived', 'r
         </div>
 
         {/* ================= DATA TABLE DISPLAY ================= */}
+        {activeTab === 'turnover' ? (
+          <div className="pm-table-card">
+            <div className="admin-table-head">
+              <div className="admin-table-title">
+                <i className="fa-solid fa-right-left" aria-hidden="true"></i>
+                <span>Page Ownership Turnover Requests</span>
+              </div>
+              <span className="admin-table-matching">{turnoverRequests.length} Matching</span>
+            </div>
+
+            {turnoverLoading ? (
+              <div className="table-skeleton-container">
+                <div className="skeleton-row"></div>
+                <div className="skeleton-row"></div>
+              </div>
+            ) : (
+              <div className="table-responsive">
+                <table className="pm-data-table">
+                  <thead>
+                    <tr>
+                      <th>Page</th>
+                      <th>Outgoing Officer</th>
+                      <th>Incoming Officer</th>
+                      <th>Designation &amp; SY</th>
+                      <th>Status</th>
+                      <th>Requested</th>
+                      <th className="text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {turnoverRequests.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} style={{ padding: 0, borderBottom: 'none' }}>
+                          <div className="pm-empty-state">
+                            <i className="fa-solid fa-right-left empty-icon"></i>
+                            <h3>No Turnover Requests</h3>
+                            <p>Outgoing page staff can submit yearly ownership turnover requests from MyPage Settings.</p>
+                          </div>
+                        </td>
+                      </tr>
+                    ) : turnoverRequests.map((req) => {
+                      const statusSlug = String(req.status || '').toLowerCase().replace(/\s+/g, '-');
+                      const syLabel =
+                        req.to_start_year && req.to_end_year
+                          ? `SY ${req.to_start_year}–${req.to_end_year}`
+                          : req.from_start_year && req.from_end_year
+                            ? `SY ${req.from_start_year}–${req.from_end_year}`
+                            : 'Current SY';
+                      return (
+                        <tr key={req.transfer_id}>
+                          <td>
+                            <div className="page-profile-cell">
+                              <div className="page-avatar" style={{ borderRadius: '50%', overflow: 'hidden', flexShrink: 0 }}>
+                                {req.avatar_url ? (
+                                  <img
+                                    src={req.avatar_url}
+                                    alt={req.page_name}
+                                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                                  />
+                                ) : (
+                                  <i className="fa-solid fa-building-columns"></i>
+                                )}
+                              </div>
+                              <div className="page-title-group">
+                                <span className="page-name-text">{req.page_name}</span>
+                                <span className="page-creator-text">{req.page_code || `#${req.page_id}`}</span>
+                              </div>
+                            </div>
+                          </td>
+                          <td>
+                            <div className="page-title-group">
+                              <span className="page-name-text">{req.outgoing_staff_name || 'N/A'}</span>
+                              <span className="page-creator-text">{req.outgoing_staff_email || ''}</span>
+                            </div>
+                          </td>
+                          <td>
+                            <div className="page-title-group">
+                              <span className="page-name-text">{req.incoming_staff_name}</span>
+                              <span className="page-creator-text">{req.incoming_staff_email || ''}</span>
+                            </div>
+                          </td>
+                          <td>
+                            <div className="page-title-group">
+                              <span className="page-name-text">{req.designation || 'Page Manager'}</span>
+                              <span className="page-creator-text">{syLabel}</span>
+                            </div>
+                          </td>
+                          <td>
+                            <span className={`status-pill turnover-status-${statusSlug}`}>
+                              {req.status}
+                            </span>
+                          </td>
+                          <td className="text-slate-500">
+                            {req.requested_at ? new Date(req.requested_at).toLocaleDateString() : '—'}
+                          </td>
+                          <td className="text-right">
+                            <div className="admin-action-pill-group">
+                              <button
+                                type="button"
+                                className="admin-action-icon is-view"
+                                title={
+                                  req.status === 'Pending Admin Approval'
+                                    ? 'Review & Approve Turnover'
+                                    : 'View Turnover Details'
+                                }
+                                aria-label="Review Turnover Request"
+                                onClick={() => {
+                                  setSelectedTurnover(req);
+                                  setTurnoverRemarks('');
+                                  setActiveModal('turnover_review');
+                                }}
+                              >
+                                <i className="fa-solid fa-eye"></i>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        ) : (
         <div className="pm-table-card">
           <div className="admin-table-head">
             <div className="admin-table-title">
@@ -646,6 +888,15 @@ const VALID_PAGE_TABS = ['all', 'pending', 'active', 'suspended', 'archived', 'r
                                     </button>
                                     <button
                                       type="button"
+                                      className="admin-action-icon is-view"
+                                      onClick={() => handleOpenHistoryModal(page)}
+                                      title="View Turnover & Officer History"
+                                      aria-label="View Turnover & Officer History"
+                                    >
+                                      <i className="fa-solid fa-clock-rotate-left"></i>
+                                    </button>
+                                    <button
+                                      type="button"
                                       className="admin-action-icon is-danger"
                                       title="Suspend Page"
                                       aria-label="Suspend Page"
@@ -701,6 +952,7 @@ const VALID_PAGE_TABS = ['all', 'pending', 'active', 'suspended', 'archived', 'r
             />
           )}
         </div>
+        )}
 
         {/* ================= MODALS & DRAWERS ================= */}
 
@@ -983,6 +1235,159 @@ const VALID_PAGE_TABS = ['all', 'pending', 'active', 'suspended', 'archived', 'r
           onCancel={() => setActiveModal(null)}
           onConfirm={(reasonText) => handleExecuteStatusChange(pendingActionType, reasonText)}
         />
+
+        {/* 5. PAGE TURNOVER REVIEW MODAL */}
+        {activeModal === 'turnover_review' && selectedTurnover && (
+          <div className="pm-modal-backdrop" onClick={() => !submitting && setActiveModal(null)}>
+            <div className="pm-modal-card large-modal" onClick={(e) => e.stopPropagation()}>
+              <div className="modal-header">
+                <h2>Review Page Turnover Request</h2>
+                <button type="button" className="close-btn" onClick={() => setActiveModal(null)}>
+                  <i className="fa-solid fa-xmark"></i>
+                </button>
+              </div>
+
+              <div className="modal-body">
+                <div className="pm-turnover-detail-grid">
+                  <div><strong>Page:</strong> {selectedTurnover.page_name} {selectedTurnover.page_code ? `(${selectedTurnover.page_code})` : ''}</div>
+                  <div><strong>Status:</strong> <span className={`status-pill turnover-status-${String(selectedTurnover.status || '').toLowerCase().replace(/\s+/g, '-')}`}>{selectedTurnover.status}</span></div>
+                  <div><strong>Outgoing Officer:</strong> {selectedTurnover.outgoing_staff_name || 'N/A'} ({selectedTurnover.outgoing_staff_email || '—'})</div>
+                  <div><strong>Incoming Officer:</strong> {selectedTurnover.incoming_staff_name} ({selectedTurnover.incoming_staff_email || '—'})</div>
+                  <div><strong>Proposed Designation:</strong> {selectedTurnover.designation || 'Page Manager'}</div>
+                  <div><strong>Requested On:</strong> {selectedTurnover.requested_at ? new Date(selectedTurnover.requested_at).toLocaleString() : '—'}</div>
+                </div>
+
+                {selectedTurnover.reason && (
+                  <div className="pm-turnover-note-box">
+                    <strong>Turnover Reason:</strong>
+                    <p>{selectedTurnover.reason}</p>
+                  </div>
+                )}
+
+                {selectedTurnover.incoming_remarks && (
+                  <div className="pm-turnover-note-box">
+                    <strong>Incoming Officer Remarks:</strong>
+                    <p>{selectedTurnover.incoming_remarks}</p>
+                  </div>
+                )}
+
+                {selectedTurnover.status === 'Pending Incoming Acceptance' && (
+                  <div className="pm-turnover-wait-banner">
+                    <i className="fa-solid fa-clock" aria-hidden="true"></i>
+                    <span>Waiting for <strong>{selectedTurnover.incoming_staff_name}</strong> to accept this handover invitation before Admin can approve.</span>
+                  </div>
+                )}
+
+                {selectedTurnover.status === 'Pending Admin Approval' && (
+                  <div className="form-group">
+                    <label htmlFor="turnover-admin-remarks">Admin Review Remarks (Optional)</label>
+                    <textarea
+                      id="turnover-admin-remarks"
+                      rows="3"
+                      className="pm-textarea"
+                      value={turnoverRemarks}
+                      onChange={(e) => setTurnoverRemarks(e.target.value)}
+                      placeholder="Add optional approval notes or reason for rejection..."
+                    ></textarea>
+                  </div>
+                )}
+              </div>
+
+              <div className="modal-footer" style={{ justifyContent: 'space-between' }}>
+                <button type="button" className="btn-pm-secondary" disabled={submitting} onClick={() => setActiveModal(null)}>
+                  Close
+                </button>
+                {(selectedTurnover.status === 'Pending Admin Approval' || selectedTurnover.status === 'Pending Incoming Acceptance') && (
+                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <button
+                      type="button"
+                      className="btn-pm-danger"
+                      disabled={submitting}
+                      onClick={() => handleReviewTurnover('reject')}
+                    >
+                      <i className="fa-solid fa-xmark" aria-hidden="true"></i>
+                      <span>{submitting ? 'Processing...' : 'Reject'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-pm-primary"
+                      disabled={submitting || selectedTurnover.status !== 'Pending Admin Approval'}
+                      title={selectedTurnover.status !== 'Pending Admin Approval' ? 'Incoming officer must accept first' : 'Approve turnover'}
+                      onClick={() => handleReviewTurnover('approve')}
+                    >
+                      <i className="fa-solid fa-check" aria-hidden="true"></i>
+                      <span>{submitting ? 'Processing...' : 'Approve Turnover'}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 6. PAGE TURNOVER / ASSIGNMENT HISTORY MODAL */}
+        {activeModal === 'turnover_history' && selectedPage && (
+          <div className="pm-modal-backdrop" onClick={() => setActiveModal(null)}>
+            <div className="pm-modal-card large-modal" onClick={(e) => e.stopPropagation()}>
+              <div className="modal-header">
+                <h2>Officer &amp; Turnover History — {selectedPage.name}</h2>
+                <button type="button" className="close-btn" onClick={() => setActiveModal(null)}>
+                  <i className="fa-solid fa-xmark"></i>
+                </button>
+              </div>
+
+              <div className="modal-body">
+                {historyLoading ? (
+                  <p style={{ color: '#64748b', textAlign: 'center', padding: '1.5rem 0' }}>Loading assignment history...</p>
+                ) : assignmentHistory.length === 0 ? (
+                  <p style={{ color: '#64748b', textAlign: 'center', padding: '1.5rem 0' }}>No officer assignment history recorded yet for this page.</p>
+                ) : (
+                  <div className="table-responsive">
+                    <table className="pm-data-table">
+                      <thead>
+                        <tr>
+                          <th>Officer</th>
+                          <th>Designation</th>
+                          <th>School Year</th>
+                          <th>Status</th>
+                          <th>Assigned</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {assignmentHistory.map((h) => (
+                          <tr key={h.page_member_id}>
+                            <td>
+                              <div className="page-title-group">
+                                <span className="page-name-text">{h.staff_name || 'Staff'}</span>
+                                <span className="page-creator-text">{h.staff_email || ''}</span>
+                              </div>
+                            </td>
+                            <td>{h.designation || h.role_on_page || 'Page Manager'}</td>
+                            <td>{h.start_year && h.end_year ? `SY ${h.start_year}–${h.end_year}` : '—'}</td>
+                            <td>
+                              <span className={`status-pill status-${String(h.status || '').toLowerCase()}`}>
+                                {h.status}
+                              </span>
+                            </td>
+                            <td className="text-slate-500">
+                              {h.assigned_at ? new Date(h.assigned_at).toLocaleDateString() : '—'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              <div className="modal-footer">
+                <button type="button" className="btn-pm-secondary" onClick={() => setActiveModal(null)}>
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
       </div>
     </AdminLayout>

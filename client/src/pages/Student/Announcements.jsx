@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import DashboardLayout from '../../assets/components/DashboardLayout';
 import {
   PostPageAvatar,
@@ -16,6 +16,7 @@ import { formatPostTimestamp } from '../../utils/dateUtils';
 import '../styles/StudentDashboard.css';
 
 export default function Announcements() {
+  const navigate = useNavigate();
   const [announcements, setAnnouncements] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeMenuKey, setActiveMenuKey] = useState(null);
@@ -178,6 +179,7 @@ export default function Announcements() {
                   isEvent={false}
                   deptName={deptName}
                   fallbackCode={item.code || item.department_code}
+                  onAuthorClick={item.page_id ? () => navigate(`/student/page/${item.page_id}`) : null}
                   canFollow={Boolean(item.page_id)}
                   isFollowed={isFollowed}
                   onToggleFollow={item.page_id ? () => handleToggleFollow(item.page_id, isFollowed) : null}

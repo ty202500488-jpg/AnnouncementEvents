@@ -141,7 +141,7 @@ async function getOrCreateAdminPageId(adminUserId = null) {
         await pool.query(
             `INSERT INTO page_members (page_id, user_id, role_on_page, assigned_by, status)
              VALUES ($1, $2, 'Admin', $2, 'Active')
-             ON CONFLICT (page_id, user_id)
+             ON CONFLICT (page_id, user_id) WHERE status = 'Active'
              DO UPDATE SET status = 'Active'`,
             [pageId, ownerId]
         );
@@ -1900,9 +1900,15 @@ router.get('/users', async (req, res) => {
             const params = [];
             const clauses = [];
 
-            if (status && status !== 'all') {
-                params.push(status);
+            const normStatus = String(status || 'all').trim().toLowerCase();
+            if (normStatus === 'correction') {
+                clauses.push(`LOWER(sp.verification_status) = 'pending' AND COALESCE(TRIM(sp.verification_remarks), '') != ''`);
+            } else if (normStatus && normStatus !== 'all') {
+                params.push(normStatus);
                 clauses.push(`LOWER(sp.verification_status) = LOWER($${params.length})`);
+            } else {
+                // Default Verification Queue excludes already-verified students
+                clauses.push(`LOWER(COALESCE(sp.verification_status, 'pending')) != 'verified'`);
             }
             if (college && college !== 'all') {
                 params.push(college);
@@ -1940,16 +1946,17 @@ router.get('/users', async (req, res) => {
                         (sp.student_id_image IS NOT NULL) AS has_student_id_image,
                         (sp.student_id_back_image IS NOT NULL) AS has_student_id_back_image,
                         CASE WHEN sp.cor_image IS NOT NULL
-                             THEN 'data:' || COALESCE(sp.cor_mime_type, 'image/jpeg') || ';base64,' || encode(sp.cor_image, 'base64')
+                             THEN 'data:' || COALESCE(sp.cor_mime_type, 'image/jpeg') || ';base64,' || REPLACE(encode(sp.cor_image, 'base64'), E'\n', '')
                              ELSE NULL END AS cor_image_data,
                         CASE WHEN sp.student_id_image IS NOT NULL
-                             THEN 'data:' || COALESCE(sp.student_id_mime_type, 'image/jpeg') || ';base64,' || encode(sp.student_id_image, 'base64')
+                             THEN 'data:' || COALESCE(sp.student_id_mime_type, 'image/jpeg') || ';base64,' || REPLACE(encode(sp.student_id_image, 'base64'), E'\n', '')
                              ELSE NULL END AS student_id_image_data,
                         CASE WHEN sp.student_id_back_image IS NOT NULL
-                             THEN 'data:' || COALESCE(sp.student_id_back_mime_type, 'image/jpeg') || ';base64,' || encode(sp.student_id_back_image, 'base64')
+                             THEN 'data:' || COALESCE(sp.student_id_back_mime_type, 'image/jpeg') || ';base64,' || REPLACE(encode(sp.student_id_back_image, 'base64'), E'\n', '')
                              ELSE NULL END AS student_id_back_image_data,
                         sp.verification_status,
                         sp.verification_status AS status,
+                        u.account_status,
                         sp.verification_remarks,
                         sp.verified_at,
                         u.created_at
@@ -2190,6 +2197,18 @@ const handleVerifyStudent = async (req, res) => {
             finalVerifStatus = 'Pending';
         }
 
+        // Prevent rejecting or returning an already-verified student; admins should suspend the account instead
+        const existingSpRes = await pool.query(
+            `SELECT verification_status FROM student_profiles WHERE user_id = $1 LIMIT 1`,
+            [targetUserId]
+        );
+        const currentVerifStatus = String(existingSpRes.rows[0]?.verification_status || '').trim().toLowerCase();
+        if (currentVerifStatus === 'verified' && finalVerifStatus !== 'Verified') {
+            return res.status(400).json({
+                message: 'This student is already verified and cannot be rejected or returned for correction. Suspend the account instead if needed.'
+            });
+        }
+
         const activeAcademicYearId =
             finalVerifStatus === 'Verified' ? await getActiveAcademicYearId(pool) : null;
 
@@ -2239,33 +2258,35 @@ const handleVerifyStudent = async (req, res) => {
             );
         }
 
-        // Best-effort Gmail notification if notify_student_verification is enabled
-        try {
-            const [studentInfoRes, notifySettingRes] = await Promise.all([
-                pool.query(`SELECT email, first_name FROM users WHERE user_id = $1 LIMIT 1`, [targetUserId]),
-                pool.query(`SELECT setting_value FROM system_settings WHERE setting_key = 'notify_student_verification' LIMIT 1`)
-            ]);
-            const notifyEnabled =
-                notifySettingRes.rows.length === 0
-                    ? true
-                    : parseRequireStudentVerification(notifySettingRes.rows[0].setting_value);
-            if (notifyEnabled && studentInfoRes.rows.length > 0) {
-                const targetStudent = studentInfoRes.rows[0];
-                const emailDecision =
-                    finalVerifStatus === 'Pending' && normalizedDecision.includes('correction')
-                        ? 'Correction'
-                        : finalVerifStatus;
-                await sendStudentVerificationDecisionEmail({
-                    toEmail: targetStudent.email,
-                    firstName: targetStudent.first_name,
-                    decisionStatus: emailDecision,
-                    remarks: reason || remarks || null,
-                    portalUrl: process.env.CLIENT_URL || 'http://localhost:5173'
-                });
-            }
-        } catch (emailNotifyErr) {
-            console.warn('Non-fatal error sending verification decision email:', emailNotifyErr.message);
-        }
+        // Best-effort Gmail notification (non-blocking so verification responds immediately)
+        Promise.all([
+            pool.query(`SELECT email, first_name FROM users WHERE user_id = $1 LIMIT 1`, [targetUserId]),
+            pool.query(`SELECT setting_value FROM system_settings WHERE setting_key = 'notify_student_verification' LIMIT 1`)
+        ])
+            .then(([studentInfoRes, notifySettingRes]) => {
+                const notifyEnabled =
+                    notifySettingRes.rows.length === 0
+                        ? true
+                        : parseRequireStudentVerification(notifySettingRes.rows[0].setting_value);
+                if (notifyEnabled && studentInfoRes.rows.length > 0) {
+                    const targetStudent = studentInfoRes.rows[0];
+                    const emailDecision =
+                        finalVerifStatus === 'Pending' && normalizedDecision.includes('correction')
+                            ? 'Correction'
+                            : finalVerifStatus;
+                    return sendStudentVerificationDecisionEmail({
+                        toEmail: targetStudent.email,
+                        firstName: targetStudent.first_name,
+                        decisionStatus: emailDecision,
+                        remarks: reason || remarks || null,
+                        portalUrl: process.env.CLIENT_URL || 'http://localhost:5173'
+                    });
+                }
+                return null;
+            })
+            .catch((emailNotifyErr) => {
+                console.warn('Non-fatal error sending verification decision email:', emailNotifyErr.message);
+            });
 
         await logAudit(req, {
             action: `Student Verification ${finalVerifStatus}`,
@@ -2554,7 +2575,7 @@ router.post('/staff-access', async (req, res) => {
             const ins = await client.query(
                 `INSERT INTO page_members (page_id, user_id, role_on_page, assigned_by, status)
                  VALUES ($1, $2, $3, $4, 'Active')
-                 ON CONFLICT (page_id, user_id)
+                 ON CONFLICT (page_id, user_id) WHERE status = 'Active'
                  DO UPDATE SET role_on_page = EXCLUDED.role_on_page, status = 'Active', assigned_at = NOW()
                  RETURNING *`,
                 [Number(pageId), Number(userId), roleScope, req.user.user_id]
@@ -2714,7 +2735,7 @@ router.get('/pages', async (req, res) => {
         const whereSql = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
         const orderSql = sort === 'oldest' ? 'p.created_at ASC' : 'p.created_at DESC';
 
-        const [countRes, summaryRes, deptsRes] = await Promise.all([
+        const [countRes, summaryRes, deptsRes, turnoverCountRes] = await Promise.all([
             pool.query(
                 `SELECT COUNT(*)::int AS total
                  FROM pages p
@@ -2737,7 +2758,12 @@ router.get('/pages', async (req, res) => {
                  FROM departments
                  WHERE LOWER(status) = 'active'
                  ORDER BY department_name ASC`
-            )
+            ),
+            pool.query(
+                `SELECT COUNT(*)::int AS pending_turnover
+                 FROM page_transfer_requests
+                 WHERE status = 'Pending Admin Approval'`
+            ).catch(() => ({ rows: [{ pending_turnover: 0 }] }))
         ]);
 
         const total = countRes.rows[0].total;
@@ -2779,7 +2805,10 @@ router.get('/pages', async (req, res) => {
 
         return res.json({
             pages: pagesRes.rows,
-            counts: summaryRes.rows[0],
+            counts: {
+                ...(summaryRes.rows[0] || {}),
+                pendingTurnover: turnoverCountRes.rows[0]?.pending_turnover || 0
+            },
             departments: deptsRes.rows,
             pagination: {
                 page: pageNum,
@@ -2985,7 +3014,7 @@ router.post('/pages/:pageId/staff', async (req, res) => {
         const ins = await pool.query(
             `INSERT INTO page_members (page_id, user_id, role_on_page, assigned_by, status)
              VALUES ($1, $2, $3, $4, 'Active')
-             ON CONFLICT (page_id, user_id)
+             ON CONFLICT (page_id, user_id) WHERE status = 'Active'
              DO UPDATE SET role_on_page = EXCLUDED.role_on_page, status = 'Active'
              RETURNING *`,
             [pageId, targetUserId, role, req.user.user_id]

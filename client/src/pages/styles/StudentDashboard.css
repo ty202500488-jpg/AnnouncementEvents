@@ -761,7 +761,7 @@
 .student-dashboard-wrapper .flex { display: flex; }
 .student-dashboard-wrapper .items-center { align-items: center; }
 .student-dashboard-wrapper .items-start { align-items: flex-start; }
-.student-dashboard-wrapper .justify-between { justify-content: space-y-0; justify-content: space-between; }
+.student-dashboard-wrapper .justify-between { justify-content: space-between; }
 .student-dashboard-wrapper .justify-center { justify-content: center; }
 .student-dashboard-wrapper .gap-2 { gap: 0.5rem; }
 .student-dashboard-wrapper .gap-3 { gap: 0.75rem; }

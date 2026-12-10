@@ -230,21 +230,15 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
 
       if (response.ok) {
         setIsEditingPage(false);
+        showToast('Page Updated', 'Your page profile has been saved.', 'success');
         fetchPageData();
       } else {
-        setPageData((prev) => ({
-          ...prev,
-          name: editName,
-          category: editCategory,
-          description: editBio || 'No description provided.',
-          profileImage: editProfileImage,
-          coverUrl: editCoverImage,
-        }));
-        setIsEditingPage(false);
+        const errData = await response.json().catch(() => ({}));
+        showToast('Update Failed', errData.message || 'Failed to save page profile changes.', 'error');
       }
     } catch (err) {
       console.error('Error updating page:', err);
-      setIsEditingPage(false);
+      showToast('Network Error', 'Could not save page profile changes.', 'error');
     } finally {
       setSubmittingPage(false);
     }
