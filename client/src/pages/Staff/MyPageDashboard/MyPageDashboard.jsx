@@ -311,11 +311,15 @@ export default function MyPageDashboard({ onSwitchToStaffDashboard }) {
     if (pageId) hideAllFromPageOnServer(pageId, token);
   };
 
+  const feedScope = new URLSearchParams(location.search).get('scope') === 'following' ? 'following' : 'all';
+
   const visibleFeed = feed.filter((item, idx) => {
     const key = `${item._type}-${item.id || idx}`;
     const pageKey = item.page_id || item.department_name || item.page_name;
     if (pageKey && hiddenPageKeys.includes(pageKey)) return false;
-    return !hiddenPosts[key]?.dismissed;
+    if (hiddenPosts[key]?.dismissed) return false;
+    if (feedScope === 'following' && !item.is_followed) return false;
+    return true;
   });
 
   const executePinPost = async (item) => {

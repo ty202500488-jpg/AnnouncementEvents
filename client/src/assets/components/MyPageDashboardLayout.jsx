@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import '../../pages/styles/StudentDashboard.css';
 import '../../pages/styles/MyPageDashboard.css';
 import useSessionGuard from './useSessionGuard';
@@ -17,6 +17,7 @@ import {
 } from './PortalShellElements';
 
 export default function MyPageDashboardLayout({ children, activeTab, onTabChange, onSwitchToStaffDashboard, onCreatePost = null, hideRightSidebar = false, hideLeftSidebar = false }) {
+  const location = useLocation();
   const navigate = useNavigate();
   useSessionGuard();
 
@@ -297,9 +298,21 @@ export default function MyPageDashboardLayout({ children, activeTab, onTabChange
     },
   });
 
+  const activeFeedScope = new URLSearchParams(location.search).get('scope') === 'following' ? 'following' : 'all';
+  const mainScopeFilter = {
+    activeScope: activeFeedScope,
+    basePath:
+      activeTab === 'events'
+        ? '/staff/mypage/events'
+        : activeTab === 'announcements'
+          ? '/staff/mypage/announcements'
+          : '/staff/mypage/dashboard',
+  };
+
   const myPageSidebarSections = [
     {
       title: 'Main',
+      scopeFilter: mainScopeFilter,
       items: [
         { id: 'overview', label: 'Home', to: '/staff/mypage/dashboard', icon: 'fa-solid fa-house', isActive: activeTab === 'overview', onClick: () => onTabChange?.('overview') },
         { id: 'announcements', label: 'Announcements', to: '/staff/mypage/announcements', customIcon: SIDEBAR_MEGAPHONE_ICON, isActive: activeTab === 'announcements', onClick: () => onTabChange?.('announcements') },

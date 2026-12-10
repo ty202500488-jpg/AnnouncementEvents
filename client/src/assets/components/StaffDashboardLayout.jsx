@@ -300,18 +300,15 @@ export default function StaffDashboardLayout({ children, activePage, hideRightSi
   });
 
   const activeFeedScope = new URLSearchParams(location.search).get('scope') === 'following' ? 'following' : 'all';
-  const mainScopeFilter =
-    activePage === 'home' || activePage === 'announcements' || activePage === 'events'
-      ? {
-          activeScope: activeFeedScope,
-          basePath:
-            activePage === 'home'
-              ? '/staff/dashboard'
-              : activePage === 'events'
-                ? '/staff/events'
-                : '/staff/announcements',
-        }
-      : null;
+  const mainScopeFilter = {
+    activeScope: activeFeedScope,
+    basePath:
+      activePage === 'events'
+        ? '/staff/events'
+        : activePage === 'announcements'
+          ? '/staff/announcements'
+          : '/staff/dashboard',
+  };
 
   const staffSidebarSections = [
     {

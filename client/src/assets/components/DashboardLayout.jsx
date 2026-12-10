@@ -281,18 +281,15 @@ export default function DashboardLayout({ children, activePage, hideRightSidebar
   const userInitials = getInitials(`${user.firstName} ${user.lastName}`, 'ST');
 
   const activeFeedScope = new URLSearchParams(location.search).get('scope') === 'following' ? 'following' : 'all';
-  const mainScopeFilter =
-    activePage === 'home' || activePage === 'announcements' || activePage === 'events'
-      ? {
-          activeScope: activeFeedScope,
-          basePath:
-            activePage === 'home'
-              ? '/student/dashboard'
-              : activePage === 'events'
-                ? '/student/events'
-                : '/student/announcements',
-        }
-      : null;
+  const mainScopeFilter = {
+    activeScope: activeFeedScope,
+    basePath:
+      activePage === 'events'
+        ? '/student/events'
+        : activePage === 'announcements'
+          ? '/student/announcements'
+          : '/student/dashboard',
+  };
 
   const studentSidebarSections = [
     {
