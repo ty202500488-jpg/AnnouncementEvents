@@ -906,6 +906,22 @@
 }
 
 @media (max-width: 640px) {
+    .fb-notif-dropdown {
+        position: fixed;
+        top: 64px;
+        left: 50%;
+        right: auto;
+        transform: translateX(-50%);
+        width: min(392px, calc(100vw - 1.25rem));
+        max-width: calc(100vw - 1.25rem);
+        max-height: calc(100dvh - 84px);
+    }
+
+    .fb-notif-dropdown .fb-notif-list {
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+
     .notif-feed-shell {
         gap: 0.5rem;
         padding-bottom: calc(68px + env(safe-area-inset-bottom));

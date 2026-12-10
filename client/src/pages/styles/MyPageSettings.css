@@ -967,10 +967,13 @@
     flex-direction: column;
   }
 
-  .fb-settings-rail {
+  .fb-settings-rail,
+  .fb-no-left-sidebar .fb-settings-rail {
     position: static;
     width: 100%;
     height: auto;
+    min-height: 0;
+    overflow-y: visible;
     border-right: none;
     border-bottom: 1px solid #e2e8f0;
     padding: 1rem 1rem 0.9rem;
