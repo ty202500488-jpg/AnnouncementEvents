@@ -135,6 +135,19 @@ const SystemSettings = () => {
   const [toast, setToast] = useState(null);
   const [showResetConfirmModal, setShowResetConfirmModal] = useState(false);
 
+  // Admin Change Password State
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  });
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [showPasswords, setShowPasswords] = useState({
+    current: false,
+    next: false,
+    confirm: false,
+  });
+
   // Sync URL query param ?tab=academic-year
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -162,6 +175,49 @@ const SystemSettings = () => {
       'Content-Type': 'application/json',
       Authorization: token ? `Bearer ${token}` : '',
     };
+  };
+
+  const handleChangeAdminPassword = async (e) => {
+    e.preventDefault();
+    const minPwdLen = Math.max(8, Number(settings.min_password_length) || 8);
+    if (!passwordForm.currentPassword) {
+      showNotification('error', 'Current password is required.');
+      return;
+    }
+    if (passwordForm.newPassword.length < minPwdLen) {
+      showNotification('error', `New password must be at least ${minPwdLen} characters long.`);
+      return;
+    }
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      showNotification('error', 'New password and confirmation do not match.');
+      return;
+    }
+
+    setChangingPassword(true);
+    try {
+      const res = await fetch('/api/users/change-password', {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({
+          currentPassword: passwordForm.currentPassword,
+          newPassword: passwordForm.newPassword,
+          confirmPassword: passwordForm.confirmPassword,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || 'Failed to change password.');
+      }
+      if (data.token) {
+        localStorage.setItem('token', data.token);
+      }
+      setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      showNotification('success', data.message || 'Admin password updated successfully.');
+    } catch (err) {
+      showNotification('error', err.message || 'Unable to change password.');
+    } finally {
+      setChangingPassword(false);
+    }
   };
 
   // Fetch Settings, School Years, Categories, and Departments
@@ -1683,6 +1739,123 @@ const SystemSettings = () => {
                     />
                     <span className="slider round"></span>
                   </label>
+                </div>
+
+                {/* Admin Account Password Update */}
+                <div className="admin-password-section">
+                  <h3><i className="fa-solid fa-key"></i> Change Administrator Password</h3>
+                  <p className="section-desc">
+                    Update your administrator login password directly without email verification.
+                  </p>
+
+                  <form className="admin-password-form" onSubmit={handleChangeAdminPassword}>
+                    <div className="form-group">
+                      <label htmlFor="admin_current_password">
+                        Current Password <span className="required">*</span>
+                      </label>
+                      <div className="password-input-wrap">
+                        <input
+                          type={showPasswords.current ? 'text' : 'password'}
+                          id="admin_current_password"
+                          autoComplete="current-password"
+                          placeholder="Enter your current password"
+                          value={passwordForm.currentPassword}
+                          onChange={(e) =>
+                            setPasswordForm((prev) => ({ ...prev, currentPassword: e.target.value }))
+                          }
+                          required
+                        />
+                        <button
+                          type="button"
+                          className="password-visibility-btn"
+                          onClick={() =>
+                            setShowPasswords((prev) => ({ ...prev, current: !prev.current }))
+                          }
+                          aria-label={showPasswords.current ? 'Hide current password' : 'Show current password'}
+                        >
+                          <i className={`fa-solid ${showPasswords.current ? 'fa-eye-slash' : 'fa-eye'}`}></i>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="form-row">
+                      <div className="form-group col-6">
+                        <label htmlFor="admin_new_password">
+                          New Password <span className="required">*</span>
+                        </label>
+                        <div className="password-input-wrap">
+                          <input
+                            type={showPasswords.next ? 'text' : 'password'}
+                            id="admin_new_password"
+                            autoComplete="new-password"
+                            placeholder={`At least ${Math.max(8, Number(settings.min_password_length) || 8)} characters`}
+                            value={passwordForm.newPassword}
+                            onChange={(e) =>
+                              setPasswordForm((prev) => ({ ...prev, newPassword: e.target.value }))
+                            }
+                            required
+                          />
+                          <button
+                            type="button"
+                            className="password-visibility-btn"
+                            onClick={() =>
+                              setShowPasswords((prev) => ({ ...prev, next: !prev.next }))
+                            }
+                            aria-label={showPasswords.next ? 'Hide new password' : 'Show new password'}
+                          >
+                            <i className={`fa-solid ${showPasswords.next ? 'fa-eye-slash' : 'fa-eye'}`}></i>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="form-group col-6">
+                        <label htmlFor="admin_confirm_password">
+                          Confirm New Password <span className="required">*</span>
+                        </label>
+                        <div className="password-input-wrap">
+                          <input
+                            type={showPasswords.confirm ? 'text' : 'password'}
+                            id="admin_confirm_password"
+                            autoComplete="new-password"
+                            placeholder="Re-enter new password"
+                            value={passwordForm.confirmPassword}
+                            onChange={(e) =>
+                              setPasswordForm((prev) => ({ ...prev, confirmPassword: e.target.value }))
+                            }
+                            required
+                          />
+                          <button
+                            type="button"
+                            className="password-visibility-btn"
+                            onClick={() =>
+                              setShowPasswords((prev) => ({ ...prev, confirm: !prev.confirm }))
+                            }
+                            aria-label={showPasswords.confirm ? 'Hide confirm password' : 'Show confirm password'}
+                          >
+                            <i className={`fa-solid ${showPasswords.confirm ? 'fa-eye-slash' : 'fa-eye'}`}></i>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="admin-password-actions">
+                      <button
+                        type="submit"
+                        className="btn btn-primary"
+                        disabled={changingPassword}
+                      >
+                        {changingPassword ? (
+                          <>
+                            <i className="fa-solid fa-circle-notch fa-spin"></i> Updating...
+                          </>
+                        ) : (
+                          <>
+                            <i className="fa-solid fa-key"></i> Update Password
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </form>
                 </div>
               </section>
             )}

@@ -788,6 +788,7 @@
 }
 
 .system-settings-page .form-group input[type="text"],
+.system-settings-page .form-group input[type="password"],
 .system-settings-page .form-group input[type="number"],
 .system-settings-page .form-group input[type="date"],
 .system-settings-page .form-group select,
@@ -1260,6 +1261,7 @@
   }
 
   .system-settings-page .form-group input[type="text"],
+  .system-settings-page .form-group input[type="password"],
   .system-settings-page .form-group input[type="number"],
   .system-settings-page .form-group input[type="date"],
   .system-settings-page .form-group select,
@@ -4277,4 +4279,59 @@
   .system-settings-page .sy-history-filters {
     grid-template-columns: 1fr;
   }
+}
+
+/* Admin Change Password Section (Security Tab) */
+.system-settings-page .admin-password-section {
+  margin-top: 2rem;
+  padding-top: 1.75rem;
+  border-top: 1px solid #e2e8f0;
+}
+
+.system-settings-page .admin-password-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0 0 0.35rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.system-settings-page .admin-password-section h3 i {
+  color: #881337;
+}
+
+.system-settings-page .password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.system-settings-page .password-input-wrap input {
+  padding-right: 2.5rem;
+}
+
+.system-settings-page .password-visibility-btn {
+  position: absolute;
+  right: 0.65rem;
+  background: transparent;
+  border: none;
+  color: #64748b;
+  cursor: pointer;
+  padding: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+}
+
+.system-settings-page .password-visibility-btn:hover {
+  color: #1e293b;
+}
+
+.system-settings-page .admin-password-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.75rem;
 }
