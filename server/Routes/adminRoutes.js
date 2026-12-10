@@ -141,7 +141,7 @@ async function getOrCreateAdminPageId(adminUserId = null) {
         await pool.query(
             `INSERT INTO page_members (page_id, user_id, role_on_page, assigned_by, status)
              VALUES ($1, $2, 'Admin', $2, 'Active')
-             ON CONFLICT (page_id, user_id)
+             ON CONFLICT (page_id, user_id) WHERE status = 'Active'
              DO UPDATE SET status = 'Active'`,
             [pageId, ownerId]
         );
@@ -2575,7 +2575,7 @@ router.post('/staff-access', async (req, res) => {
             const ins = await client.query(
                 `INSERT INTO page_members (page_id, user_id, role_on_page, assigned_by, status)
                  VALUES ($1, $2, $3, $4, 'Active')
-                 ON CONFLICT (page_id, user_id)
+                 ON CONFLICT (page_id, user_id) WHERE status = 'Active'
                  DO UPDATE SET role_on_page = EXCLUDED.role_on_page, status = 'Active', assigned_at = NOW()
                  RETURNING *`,
                 [Number(pageId), Number(userId), roleScope, req.user.user_id]
@@ -3014,7 +3014,7 @@ router.post('/pages/:pageId/staff', async (req, res) => {
         const ins = await pool.query(
             `INSERT INTO page_members (page_id, user_id, role_on_page, assigned_by, status)
              VALUES ($1, $2, $3, $4, 'Active')
-             ON CONFLICT (page_id, user_id)
+             ON CONFLICT (page_id, user_id) WHERE status = 'Active'
              DO UPDATE SET role_on_page = EXCLUDED.role_on_page, status = 'Active'
              RETURNING *`,
             [pageId, targetUserId, role, req.user.user_id]

@@ -347,7 +347,7 @@ router.post('/create-page', async (req, res) => {
         await client.query(
             `INSERT INTO page_members (page_id, user_id, role_on_page, assigned_by, status)
              VALUES ($1, $2, 'Admin', $2, 'Active')
-             ON CONFLICT (page_id, user_id) DO NOTHING`,
+             ON CONFLICT (page_id, user_id) WHERE status = 'Active' DO NOTHING`,
             [newPage.page_id, user.user_id]
         );
 
