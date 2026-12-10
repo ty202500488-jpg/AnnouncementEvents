@@ -18,6 +18,7 @@ import {
   isPostPinEligible,
   pinPagePostRequest,
   unpinPagePostRequest,
+  normalizeEditableAudience,
 } from '../../../assets/components/PortalShellElements';
 import EventRegistrationModal from '../../../assets/components/EventRegistrationModal';
 import EventRegistrationsManagerModal from '../../../assets/components/EventRegistrationsManagerModal';
@@ -34,10 +35,13 @@ export default function MyPageEvents() {
   const [editingPost, setEditingPost] = useState(null);
   const [postTitle, setPostTitle] = useState('');
   const [postContent, setPostContent] = useState('');
+  const [postAudience, setPostAudience] = useState('All Campus');
   const [submittingPost, setSubmittingPost] = useState(false);
   const [deletingPost, setDeletingPost] = useState(null);
   const [filter] = useState('all');
   const [myPageId, setMyPageId] = useState(null);
+  const [pageDepartmentId, setPageDepartmentId] = useState(null);
+  const [pageCollegeCode, setPageCollegeCode] = useState('');
   const [currentPinnedPost, setCurrentPinnedPost] = useState(null);
   const [pinLoadingId, setPinLoadingId] = useState(null);
   const [pendingPinTarget, setPendingPinTarget] = useState(null);
@@ -123,6 +127,7 @@ export default function MyPageEvents() {
     setEditingPost(item);
     setPostTitle(item.title || '');
     setPostContent(item.content || item.description || '');
+    setPostAudience(normalizeEditableAudience(item.audience));
     setActiveMenuKey(null);
   };
 
@@ -131,21 +136,44 @@ export default function MyPageEvents() {
     if (!editingPost) return;
     setSubmittingPost(true);
     try {
-      const result = await updatePostRequest(editingPost, { title: postTitle, content: postContent });
+      const result = await updatePostRequest(editingPost, {
+        title: postTitle,
+        content: postContent,
+        audience: postAudience,
+      });
       if (result.ok) {
+        const updatedRow = result.data?.event || result.data?.announcement || {};
         setEvents((prev) =>
           prev.map((p) =>
             (p.id || p.post_id) === result.id
-              ? { ...p, title: postTitle, content: postContent, description: postContent }
+              ? {
+                  ...p,
+                  title: postTitle,
+                  content: postContent,
+                  description: postContent,
+                  audience: updatedRow.audience ?? postAudience,
+                  moderation_status: updatedRow.moderation_status ?? p.moderation_status,
+                  status: updatedRow.status ?? p.status,
+                  is_pinned: updatedRow.is_pinned !== undefined ? updatedRow.is_pinned : p.is_pinned,
+                }
               : p
           )
         );
         setEditingPost(null);
+        if (String(updatedRow.moderation_status || '').toLowerCase() === 'pending') {
+          showToast(
+            'Submitted for Approval',
+            'Changes saved and submitted for Admin approval before appearing publicly.',
+            'info'
+          );
+        } else {
+          showToast('Event Updated', 'Your event has been updated.', 'success');
+        }
       } else {
-        alert(result.message || 'Failed to update post.');
+        showToast('Update Failed', result.message || 'Failed to update event.', 'error');
       }
     } catch {
-      alert('Network error while updating post.');
+      showToast('Network Error', 'Network error while updating event.', 'error');
     } finally {
       setSubmittingPost(false);
     }
@@ -218,6 +246,8 @@ export default function MyPageEvents() {
         const statusData = statusRes.ok ? await statusRes.json().catch(() => ({})) : {};
         if (statusData.exists && statusData.pageId) {
           setMyPageId(statusData.pageId);
+          setPageDepartmentId(statusData.departmentId || statusData.department_id || null);
+          setPageCollegeCode(statusData.collegeCode || '');
           const pinRes = await fetch(`/api/pages/${statusData.pageId}/pinned-post`, { headers });
           if (pinRes.ok) {
             const pinData = await pinRes.json().catch(() => ({}));
@@ -383,8 +413,12 @@ export default function MyPageEvents() {
         editingPost={editingPost}
         postTitle={postTitle}
         postContent={postContent}
+        postAudience={postAudience}
+        allowCollegeOnly={Boolean(pageDepartmentId)}
+        collegeLabel={pageCollegeCode ? `${pageCollegeCode} Only` : 'College Only'}
         onChangeTitle={setPostTitle}
         onChangeContent={setPostContent}
+        onChangeAudience={setPostAudience}
         onCloseEdit={() => setEditingPost(null)}
         onSubmitEdit={handleSavePostEdit}
         submitting={submittingPost}

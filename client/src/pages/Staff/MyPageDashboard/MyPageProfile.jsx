@@ -4,7 +4,7 @@ import '../../styles/PageView.css';
 import '../../styles/StudentDashboard.css';
 import StaffDashboardLayout from '../../../assets/components/StaffDashboardLayout';
 import MyPageDashboardLayout from '../../../assets/components/MyPageDashboardLayout';
-import { PortalNavbar, PortalMobileBottomNav, PortalToast, PortalFeedPostCard, PostOwnerActionMenu, PinReplaceConfirmModal, EventDetailsModal, buildPortalProfileMenuItems, EventPostActionBar, getInitials, getPostApprovalState, isPostPinEligible, sortPostsWithPinnedFirst, pinPagePostRequest, unpinPagePostRequest } from '../../../assets/components/PortalShellElements';
+import { PortalNavbar, PortalMobileBottomNav, PortalToast, PortalFeedPostCard, PostOwnerActionMenu, PinReplaceConfirmModal, EventDetailsModal, buildPortalProfileMenuItems, EventPostActionBar, getInitials, getPostApprovalState, isPostPinEligible, sortPostsWithPinnedFirst, pinPagePostRequest, unpinPagePostRequest, normalizeEditableAudience } from '../../../assets/components/PortalShellElements';
 import EventRegistrationsManagerModal from '../../../assets/components/EventRegistrationsManagerModal';
 import PostComposerModal from '../../../assets/components/PostComposerModal';
 import AvatarCropField from '../../../assets/components/AvatarCropField';
@@ -44,6 +44,7 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
   const [editingPost, setEditingPost] = useState(null);
   const [postTitle, setPostTitle] = useState('');
   const [postType, setPostType] = useState('Announcement');
+  const [postAudience, setPostAudience] = useState('All Campus');
   const [postContent, setPostContent] = useState('');
   const [postImagePreview, setPostImagePreview] = useState(null);
   const [removePostImage, setRemovePostImage] = useState(false);
@@ -169,6 +170,9 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
           profileImage: imgUrl,
           coverUrl: data.cover_url || '',
           followersCount: data.followers_count || data.followersCount || 0,
+          departmentId: data.departmentId || data.department_id || null,
+          collegeName: data.collegeName || '',
+          collegeCode: data.collegeCode || '',
         };
 
         setPageData(loadedPage);
@@ -320,6 +324,7 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
     setEditingPost(post);
     setPostTitle(post.title || post.event_title || '');
     setPostType(post.type || 'Announcement');
+    setPostAudience(normalizeEditableAudience(post.audience));
     setPostContent(post.content || post.description || post.event_description || '');
     setPostImagePreview(post.image_url || post.image || null);
     setRemovePostImage(false);
@@ -385,12 +390,14 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
         ? {
             event_title: postTitle,
             event_description: postContent,
+            audience: postAudience,
             image_data: postImagePreview,
             remove_image: removePostImage,
           }
         : {
             title: postTitle,
             content: postContent,
+            audience: postAudience,
             image_data: postImagePreview,
             remove_image: removePostImage,
           };
@@ -404,22 +411,46 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
         body: JSON.stringify(bodyData),
       });
 
+      const resData = await res.json().catch(() => ({}));
       if (res.ok) {
-        const resData = await res.json().catch(() => ({}));
+        const updatedRow = resData.announcement || resData.event || {};
         const updatedImg =
-          resData.announcement?.image_url ??
-          resData.event?.image_url ??
+          updatedRow.image_url ??
           (removePostImage ? null : postImagePreview);
+        const updatedAudience = updatedRow.audience ?? postAudience;
         setPosts((prev) =>
-          prev.map((p) => {
-            const pId = isEvent ? p.event_id || p.id : p.announcement_id || p.id;
-            return pId === targetId
-              ? { ...p, title: postTitle, content: postContent, description: postContent, image_url: updatedImg }
-              : p;
-          })
+          sortPostsWithPinnedFirst(
+            prev.map((p) => {
+              const pId = isEvent ? p.event_id || p.id : p.announcement_id || p.id;
+              return pId === targetId
+                ? {
+                    ...p,
+                    title: postTitle,
+                    event_title: isEvent ? postTitle : p.event_title,
+                    content: postContent,
+                    description: postContent,
+                    event_description: isEvent ? postContent : p.event_description,
+                    audience: updatedAudience,
+                    image_url: updatedImg,
+                    moderation_status: updatedRow.moderation_status ?? p.moderation_status,
+                    status: updatedRow.status ?? p.status,
+                    is_pinned: updatedRow.is_pinned !== undefined ? updatedRow.is_pinned : p.is_pinned,
+                  }
+                : p;
+            })
+          )
         );
+        if (String(updatedRow.moderation_status || '').toLowerCase() === 'pending') {
+          showToast(
+            'Submitted for Approval',
+            'Changes saved and submitted for Admin approval before appearing publicly.',
+            'info'
+          );
+        } else {
+          showToast('Post Updated', 'Your post changes have been saved.', 'success');
+        }
       } else {
-        showToast('Update Failed', 'Failed to update post.', 'error');
+        showToast('Update Failed', resData.message || 'Failed to update post.', 'error');
       }
     } catch (err) {
       console.error('Error editing post:', err);
@@ -996,6 +1027,25 @@ export default function MyPageProfile({ onSwitchToStaffDashboard, fromStaffDashb
                 >
                   <option value="Announcement">Announcement</option>
                   <option value="Event">Event</option>
+                </select>
+              </div>
+
+              <div style={{ marginBottom: '1rem' }}>
+                <label htmlFor="editPostAudience" style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#334155', marginBottom: '0.25rem' }}>Audience</label>
+                <select
+                  id="editPostAudience"
+                  style={{ width: '100%', padding: '0.625rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', fontSize: '0.875rem', boxSizing: 'border-box', backgroundColor: '#ffffff', color: '#0f172a' }}
+                  value={postAudience}
+                  onChange={(e) => setPostAudience(e.target.value)}
+                >
+                  <option value="All Campus">Public (All Campus)</option>
+                  {(pageData?.departmentId || postAudience === 'College Only') && (
+                    <option value="College Only">
+                      {pageData?.collegeCode ? `${pageData.collegeCode} Only` : 'College Only'}
+                    </option>
+                  )}
+                  <option value="Followers Only">Followers Only</option>
+                  <option value="Private">Private</option>
                 </select>
               </div>
 
