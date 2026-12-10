@@ -1940,13 +1940,13 @@ router.get('/users', async (req, res) => {
                         (sp.student_id_image IS NOT NULL) AS has_student_id_image,
                         (sp.student_id_back_image IS NOT NULL) AS has_student_id_back_image,
                         CASE WHEN sp.cor_image IS NOT NULL
-                             THEN 'data:' || COALESCE(sp.cor_mime_type, 'image/jpeg') || ';base64,' || encode(sp.cor_image, 'base64')
+                             THEN 'data:' || COALESCE(sp.cor_mime_type, 'image/jpeg') || ';base64,' || REPLACE(encode(sp.cor_image, 'base64'), E'\n', '')
                              ELSE NULL END AS cor_image_data,
                         CASE WHEN sp.student_id_image IS NOT NULL
-                             THEN 'data:' || COALESCE(sp.student_id_mime_type, 'image/jpeg') || ';base64,' || encode(sp.student_id_image, 'base64')
+                             THEN 'data:' || COALESCE(sp.student_id_mime_type, 'image/jpeg') || ';base64,' || REPLACE(encode(sp.student_id_image, 'base64'), E'\n', '')
                              ELSE NULL END AS student_id_image_data,
                         CASE WHEN sp.student_id_back_image IS NOT NULL
-                             THEN 'data:' || COALESCE(sp.student_id_back_mime_type, 'image/jpeg') || ';base64,' || encode(sp.student_id_back_image, 'base64')
+                             THEN 'data:' || COALESCE(sp.student_id_back_mime_type, 'image/jpeg') || ';base64,' || REPLACE(encode(sp.student_id_back_image, 'base64'), E'\n', '')
                              ELSE NULL END AS student_id_back_image_data,
                         sp.verification_status,
                         sp.verification_status AS status,
@@ -2239,33 +2239,35 @@ const handleVerifyStudent = async (req, res) => {
             );
         }
 
-        // Best-effort Gmail notification if notify_student_verification is enabled
-        try {
-            const [studentInfoRes, notifySettingRes] = await Promise.all([
-                pool.query(`SELECT email, first_name FROM users WHERE user_id = $1 LIMIT 1`, [targetUserId]),
-                pool.query(`SELECT setting_value FROM system_settings WHERE setting_key = 'notify_student_verification' LIMIT 1`)
-            ]);
-            const notifyEnabled =
-                notifySettingRes.rows.length === 0
-                    ? true
-                    : parseRequireStudentVerification(notifySettingRes.rows[0].setting_value);
-            if (notifyEnabled && studentInfoRes.rows.length > 0) {
-                const targetStudent = studentInfoRes.rows[0];
-                const emailDecision =
-                    finalVerifStatus === 'Pending' && normalizedDecision.includes('correction')
-                        ? 'Correction'
-                        : finalVerifStatus;
-                await sendStudentVerificationDecisionEmail({
-                    toEmail: targetStudent.email,
-                    firstName: targetStudent.first_name,
-                    decisionStatus: emailDecision,
-                    remarks: reason || remarks || null,
-                    portalUrl: process.env.CLIENT_URL || 'http://localhost:5173'
-                });
-            }
-        } catch (emailNotifyErr) {
-            console.warn('Non-fatal error sending verification decision email:', emailNotifyErr.message);
-        }
+        // Best-effort Gmail notification (non-blocking so verification responds immediately)
+        Promise.all([
+            pool.query(`SELECT email, first_name FROM users WHERE user_id = $1 LIMIT 1`, [targetUserId]),
+            pool.query(`SELECT setting_value FROM system_settings WHERE setting_key = 'notify_student_verification' LIMIT 1`)
+        ])
+            .then(([studentInfoRes, notifySettingRes]) => {
+                const notifyEnabled =
+                    notifySettingRes.rows.length === 0
+                        ? true
+                        : parseRequireStudentVerification(notifySettingRes.rows[0].setting_value);
+                if (notifyEnabled && studentInfoRes.rows.length > 0) {
+                    const targetStudent = studentInfoRes.rows[0];
+                    const emailDecision =
+                        finalVerifStatus === 'Pending' && normalizedDecision.includes('correction')
+                            ? 'Correction'
+                            : finalVerifStatus;
+                    return sendStudentVerificationDecisionEmail({
+                        toEmail: targetStudent.email,
+                        firstName: targetStudent.first_name,
+                        decisionStatus: emailDecision,
+                        remarks: reason || remarks || null,
+                        portalUrl: process.env.CLIENT_URL || 'http://localhost:5173'
+                    });
+                }
+                return null;
+            })
+            .catch((emailNotifyErr) => {
+                console.warn('Non-fatal error sending verification decision email:', emailNotifyErr.message);
+            });
 
         await logAudit(req, {
             action: `Student Verification ${finalVerifStatus}`,

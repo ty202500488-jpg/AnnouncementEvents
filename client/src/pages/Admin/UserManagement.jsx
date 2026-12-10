@@ -54,6 +54,7 @@ const UserManagement = () => {
 
   // Form States
   const [reviewReason, setReviewReason] = useState('');
+  const [modalError, setModalError] = useState('');
   const [grantFormData, setGrantFormData] = useState({ userId: '', pageId: '', roleScope: 'page_manager' });
   const [editFormData, setEditFormData] = useState({ firstName: '', lastName: '', studentId: '', college: '', program: '' });
   const [createFormData, setCreateFormData] = useState({
@@ -179,8 +180,9 @@ const UserManagement = () => {
   // Execute Student Verification Decision (Approve / Reject / Correction)
   const handleVerificationDecision = async (decisionType) => {
     if (!selectedUser) return;
+    setModalError('');
     if ((decisionType === 'reject' || decisionType === 'correction') && !reviewReason.trim()) {
-      setFeedback({ type: 'error', message: 'A reason or instruction is required for rejection/correction.' });
+      setModalError('A reason or instruction is required for rejection or correction.');
       return;
     }
 
@@ -207,13 +209,14 @@ const UserManagement = () => {
         setActiveModal(null);
         setSelectedUser(null);
         setReviewReason('');
+        setModalError('');
         fetchTabData();
       } else {
         throw new Error(data.message || 'Verification update failed.');
       }
     } catch (err) {
       console.error('Verification Decision Error:', err);
-      setFeedback({ type: 'error', message: err.message });
+      setModalError(err.message || 'Verification update failed.');
     } finally {
       setSubmitting(false);
     }
@@ -942,6 +945,8 @@ const UserManagement = () => {
                               aria-label="Review Submissions"
                               onClick={() => {
                                 setSelectedUser(item);
+                                setReviewReason('');
+                                setModalError('');
                                 setActiveModal('verify_review');
                               }}
                             >
@@ -1201,21 +1206,54 @@ const UserManagement = () => {
 
                 {/* Bottom: Decision Reason Field */}
                 <div className="form-group">
-                  <label htmlFor="review-reason">Review Comments / Reason (For Rejection or Correction) *</label>
+                  <label htmlFor="review-reason">Review Comments / Reason (Required for Rejection or Correction)</label>
                   <textarea 
                     id="review-reason"
                     rows="3"
                     value={reviewReason}
-                    onChange={(e) => setReviewReason(e.target.value)}
+                    onChange={(e) => {
+                      setReviewReason(e.target.value);
+                      if (modalError) setModalError('');
+                    }}
                     placeholder="Specify clear instructions if requesting corrections or state rejection details..."
                     className="um-textarea"
                   ></textarea>
+                  {modalError && (
+                    <div
+                      role="alert"
+                      style={{
+                        marginTop: '0.5rem',
+                        padding: '0.55rem 0.75rem',
+                        borderRadius: '0.5rem',
+                        backgroundColor: '#fff1f2',
+                        border: '1px solid #fecdd3',
+                        color: '#be123c',
+                        fontSize: '0.8rem',
+                        fontWeight: 600,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.45rem'
+                      }}
+                    >
+                      <i className="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+                      <span>{modalError}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
               {/* Action Buttons */}
               <div className="modal-footer flex-between">
-                <button type="button" className="btn-um-secondary" onClick={() => setActiveModal(null)}>
+                <button
+                  type="button"
+                  className="btn-um-secondary"
+                  disabled={submitting}
+                  onClick={() => {
+                    setActiveModal(null);
+                    setReviewReason('');
+                    setModalError('');
+                  }}
+                >
                   Cancel
                 </button>
 
@@ -1227,7 +1265,7 @@ const UserManagement = () => {
                     onClick={() => handleVerificationDecision('correction')}
                   >
                     <i className="fa-solid fa-rotate-left" aria-hidden="true"></i>
-                    <span>Request Corrections</span>
+                    <span>{submitting ? 'Processing...' : 'Request Corrections'}</span>
                   </button>
                   <button 
                     type="button" 
@@ -1236,7 +1274,7 @@ const UserManagement = () => {
                     onClick={() => handleVerificationDecision('reject')}
                   >
                     <i className="fa-solid fa-xmark" aria-hidden="true"></i>
-                    <span>Reject</span>
+                    <span>{submitting ? 'Processing...' : 'Reject'}</span>
                   </button>
                   <button 
                     type="button" 
@@ -1245,7 +1283,7 @@ const UserManagement = () => {
                     onClick={() => handleVerificationDecision('approve')}
                   >
                     <i className="fa-solid fa-check" aria-hidden="true"></i>
-                    <span>Approve</span>
+                    <span>{submitting ? 'Processing...' : 'Approve'}</span>
                   </button>
                 </div>
               </div>
