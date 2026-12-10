@@ -541,9 +541,16 @@ const VALID_PAGE_TABS = ['all', 'pending', 'active', 'suspended', 'archived', 'r
                       </td>
                       <td>
                         <div className="page-profile-cell">
-                          <div className="page-avatar">
-                            {page.logo_url ? (
-                              <img src={page.logo_url} alt={page.name} />
+                          <div
+                            className="page-avatar"
+                            style={{ borderRadius: '50%', overflow: 'hidden', flexShrink: 0 }}
+                          >
+                            {page.avatar_url || page.logo_url ? (
+                              <img
+                                src={page.avatar_url || page.logo_url}
+                                alt={page.name}
+                                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                              />
                             ) : (
                               <i className="fa-solid fa-building-columns"></i>
                             )}
