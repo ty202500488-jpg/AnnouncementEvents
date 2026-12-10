@@ -1900,9 +1900,15 @@ router.get('/users', async (req, res) => {
             const params = [];
             const clauses = [];
 
-            if (status && status !== 'all') {
-                params.push(status);
+            const normStatus = String(status || 'all').trim().toLowerCase();
+            if (normStatus === 'correction') {
+                clauses.push(`LOWER(sp.verification_status) = 'pending' AND COALESCE(TRIM(sp.verification_remarks), '') != ''`);
+            } else if (normStatus && normStatus !== 'all') {
+                params.push(normStatus);
                 clauses.push(`LOWER(sp.verification_status) = LOWER($${params.length})`);
+            } else {
+                // Default Verification Queue excludes already-verified students
+                clauses.push(`LOWER(COALESCE(sp.verification_status, 'pending')) != 'verified'`);
             }
             if (college && college !== 'all') {
                 params.push(college);
@@ -1950,6 +1956,7 @@ router.get('/users', async (req, res) => {
                              ELSE NULL END AS student_id_back_image_data,
                         sp.verification_status,
                         sp.verification_status AS status,
+                        u.account_status,
                         sp.verification_remarks,
                         sp.verified_at,
                         u.created_at
@@ -2188,6 +2195,18 @@ const handleVerifyStudent = async (req, res) => {
             finalVerifStatus = 'Rejected';
         } else if (normalizedDecision.includes('correction') || normalizedDecision === 'pending') {
             finalVerifStatus = 'Pending';
+        }
+
+        // Prevent rejecting or returning an already-verified student; admins should suspend the account instead
+        const existingSpRes = await pool.query(
+            `SELECT verification_status FROM student_profiles WHERE user_id = $1 LIMIT 1`,
+            [targetUserId]
+        );
+        const currentVerifStatus = String(existingSpRes.rows[0]?.verification_status || '').trim().toLowerCase();
+        if (currentVerifStatus === 'verified' && finalVerifStatus !== 'Verified') {
+            return res.status(400).json({
+                message: 'This student is already verified and cannot be rejected or returned for correction. Suspend the account instead if needed.'
+            });
         }
 
         const activeAcademicYearId =

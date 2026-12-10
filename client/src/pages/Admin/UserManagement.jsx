@@ -84,6 +84,7 @@ const UserManagement = () => {
   const handleTabChange = (tabName) => {
     setActiveTab(tabName);
     setSearchQuery('');
+    setStatusFilter('all');
     setPagination(prev => ({ ...prev, page: 1 }));
     setSearchParams({ tab: tabName });
   };
@@ -205,7 +206,15 @@ const UserManagement = () => {
       const data = await response.json();
 
       if (response.ok) {
+        const verifiedUserId = selectedUser.id;
         setFeedback({ type: 'success', message: data.message || `Verification ${decisionType} updated.` });
+        if (decisionType === 'approve') {
+          setVerificationQueue((prev) => prev.filter((item) => item.id !== verifiedUserId));
+          setSummaryCounts((prev) => ({
+            ...prev,
+            pendingVerifications: Math.max(0, (prev.pendingVerifications || 0) - 1)
+          }));
+        }
         setActiveModal(null);
         setSelectedUser(null);
         setReviewReason('');
@@ -618,11 +627,11 @@ const UserManagement = () => {
                     setPagination(prev => ({ ...prev, page: 1 }));
                   }}
                 >
-                  <option value="all">All Submissions</option>
+                  <option value="all">Pending Queue (All Unverified)</option>
                   <option value="pending">Pending Review</option>
-                  <option value="verified">Verified</option>
                   <option value="correction">Correction Required</option>
                   <option value="rejected">Rejected</option>
+                  <option value="verified">Verified History</option>
                 </select>
               </div>
             )}
@@ -1204,7 +1213,26 @@ const UserManagement = () => {
                   </div>
                 </div>
 
-                {/* Bottom: Decision Reason Field */}
+                {/* Bottom: Decision Reason Field (hidden once student is already Verified) */}
+                {String(selectedUser.verification_status || selectedUser.status || '').toLowerCase() === 'verified' ? (
+                  <div
+                    style={{
+                      padding: '0.75rem 0.9rem',
+                      borderRadius: '0.625rem',
+                      backgroundColor: '#ecfdf5',
+                      border: '1px solid #a7f3d0',
+                      color: '#065f46',
+                      fontSize: '0.82rem',
+                      fontWeight: 600,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.5rem'
+                    }}
+                  >
+                    <i className="fa-solid fa-circle-check" aria-hidden="true"></i>
+                    <span>This student is already verified and cannot be rejected. You may suspend the account instead if needed.</span>
+                  </div>
+                ) : (
                 <div className="form-group">
                   <label htmlFor="review-reason">Review Comments / Reason (Required for Rejection or Correction)</label>
                   <textarea 
@@ -1240,6 +1268,7 @@ const UserManagement = () => {
                     </div>
                   )}
                 </div>
+                )}
               </div>
 
               {/* Action Buttons */}
@@ -1254,37 +1283,55 @@ const UserManagement = () => {
                     setModalError('');
                   }}
                 >
-                  Cancel
+                  {String(selectedUser.verification_status || selectedUser.status || '').toLowerCase() === 'verified' ? 'Close' : 'Cancel'}
                 </button>
 
                 <div className="action-button-group">
-                  <button 
-                    type="button" 
-                    className="btn-um-amber" 
-                    disabled={submitting}
-                    onClick={() => handleVerificationDecision('correction')}
-                  >
-                    <i className="fa-solid fa-rotate-left" aria-hidden="true"></i>
-                    <span>{submitting ? 'Processing...' : 'Request Corrections'}</span>
-                  </button>
-                  <button 
-                    type="button" 
-                    className="btn-um-rose" 
-                    disabled={submitting}
-                    onClick={() => handleVerificationDecision('reject')}
-                  >
-                    <i className="fa-solid fa-xmark" aria-hidden="true"></i>
-                    <span>{submitting ? 'Processing...' : 'Reject'}</span>
-                  </button>
-                  <button 
-                    type="button" 
-                    className="btn-um-emerald" 
-                    disabled={submitting}
-                    onClick={() => handleVerificationDecision('approve')}
-                  >
-                    <i className="fa-solid fa-check" aria-hidden="true"></i>
-                    <span>{submitting ? 'Processing...' : 'Approve'}</span>
-                  </button>
+                  {String(selectedUser.verification_status || selectedUser.status || '').toLowerCase() === 'verified' ? (
+                    String(selectedUser.account_status || '').toLowerCase() !== 'suspended' && (
+                      <button
+                        type="button"
+                        className="btn-um-rose"
+                        onClick={() => {
+                          setPendingAccountAction('suspend');
+                          setActiveModal('account_status');
+                        }}
+                      >
+                        <i className="fa-solid fa-ban" aria-hidden="true"></i>
+                        <span>Suspend Account</span>
+                      </button>
+                    )
+                  ) : (
+                    <>
+                      <button 
+                        type="button" 
+                        className="btn-um-amber" 
+                        disabled={submitting}
+                        onClick={() => handleVerificationDecision('correction')}
+                      >
+                        <i className="fa-solid fa-rotate-left" aria-hidden="true"></i>
+                        <span>{submitting ? 'Processing...' : 'Request Corrections'}</span>
+                      </button>
+                      <button 
+                        type="button" 
+                        className="btn-um-rose" 
+                        disabled={submitting}
+                        onClick={() => handleVerificationDecision('reject')}
+                      >
+                        <i className="fa-solid fa-xmark" aria-hidden="true"></i>
+                        <span>{submitting ? 'Processing...' : 'Reject'}</span>
+                      </button>
+                      <button 
+                        type="button" 
+                        className="btn-um-emerald" 
+                        disabled={submitting}
+                        onClick={() => handleVerificationDecision('approve')}
+                      >
+                        <i className="fa-solid fa-check" aria-hidden="true"></i>
+                        <span>{submitting ? 'Processing...' : 'Approve'}</span>
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
