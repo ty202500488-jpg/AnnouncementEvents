@@ -5,6 +5,8 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   server: {
+    host: true,
+    cors: true,
     proxy: {
       '/api': {
         target: 'http://localhost:5000',
@@ -15,5 +17,8 @@ export default defineConfig({
         changeOrigin: true,
       },
     },
+  },
+  preview: {
+    host: true,
   },
 })

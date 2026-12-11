@@ -33,9 +33,12 @@ const allowedOrigins = (process.env.CORS_ORIGINS || process.env.CLIENT_URL || 'h
     .map((o) => o.trim())
     .filter(Boolean);
 
+const allowAllOrigins = allowedOrigins.includes('*');
+const LOCAL_AND_LAN_ORIGIN_RE = /^https?:\/\/(localhost|127\.0\.0\.1|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|169\.254\.\d{1,3}\.\d{1,3}|[a-z0-9-]+\.local)(:\d+)?$/i;
+
 app.use(cors({
     origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) {
+        if (!origin || allowAllOrigins || allowedOrigins.includes(origin) || LOCAL_AND_LAN_ORIGIN_RE.test(origin)) {
             return callback(null, true);
         }
         return callback(new Error('Not allowed by CORS'));
@@ -99,9 +102,10 @@ app.use((err, req, res, next) => {
 });
 
 const PORT = Number(process.env.PORT || 5000);
+const HOST = process.env.HOST || '0.0.0.0';
 if (require.main === module) {
-    app.listen(PORT, () => {
-        console.log(`🚀 WMSU Campus Portal Server running on http://localhost:${PORT}`);
+    app.listen(PORT, HOST, () => {
+        console.log(`🚀 WMSU Campus Portal Server running on http://${HOST}:${PORT}`);
         startAttendanceWorker();
     });
 }
